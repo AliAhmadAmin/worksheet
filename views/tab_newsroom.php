@@ -74,6 +74,11 @@
                 <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">⚡ In Progress</div>
                 <div id="news-stat-inprogress" style="font-size: 24px; font-weight: 800; color: #8b5cf6; margin-top: 4px; line-height: 1;">0</div>
             </div>
+
+            <div id="card-news-stat-scheduled" class="news-kpi-card" onclick="filterNewsByCard('Scheduled')" style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 14px; border-left: 4px solid #0284c7;" title="Click to filter Scheduled posts">
+                <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">🕒 Scheduled</div>
+                <div id="news-stat-scheduled" style="font-size: 24px; font-weight: 800; color: #0284c7; margin-top: 4px; line-height: 1;">0</div>
+            </div>
         </div>
     </div>
 
@@ -106,6 +111,7 @@
                     <option value="all">All Statuses</option>
                     <option value="Pending">⏳ Pending</option>
                     <option value="In Progress">⚡ In Progress</option>
+                    <option value="Scheduled">🕒 Scheduled</option>
                     <option value="published">🟢 Published (All)</option>
                     <option value="published_dp">🟢 DP Published</option>
                     <option value="published_pt">🔴 PT Published</option>
@@ -309,9 +315,10 @@
                     <div class="form-grid-2">
                         <div class="form-group">
                             <label class="form-label">Publishing Status</label>
-                            <select id="edit-news-status" class="input-control" style="font-weight: 700;">
+                            <select id="edit-news-status" class="input-control" style="font-weight: 700;" onchange="toggleEditNewsScheduleInput(this.value)">
                                 <option value="" style="background: #334155; color: #f8fafc;">⏳ Pending</option>
                                 <option value="In Progress" style="background: #d97706; color: #fff;">⚡ In Progress</option>
+                                <option value="Scheduled" style="background: #0284c7; color: #fff;">🕒 Scheduled</option>
                                 <option value="Published" style="background: #16a34a; color: #fff;">🟢 Published</option>
                                 <option value="Move to PT" style="background: #b45309; color: #fff;">🟤 Move to PT</option>
                                 <option value="Violation" style="background: #dc2626; color: #fff;">🔴 Violation</option>
@@ -324,6 +331,16 @@
                         <div class="form-group">
                             <label class="form-label">Publishing Time</label>
                             <input type="text" id="edit-news-publish-time" class="input-control" placeholder="e.g. 03:45:00 PM">
+                        </div>
+                    </div>
+
+                    <div class="form-group" id="edit-news-scheduled-wrap" style="display: none; background: rgba(2, 132, 199, 0.06); border: 1px solid rgba(2, 132, 199, 0.25); border-radius: 8px; padding: 10px 14px;">
+                        <label class="form-label" style="color: #0284c7; font-weight: 800; display: flex; align-items: center; gap: 6px;">
+                            <span>🕒</span> Scheduled Publish Date & Time (PKT)
+                        </label>
+                        <input type="datetime-local" id="edit-news-scheduled-at" class="input-control" style="border: 2px solid #0284c7; font-weight: 700; width: 100%;">
+                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">
+                            Post will automatically publish when this scheduled time is reached.
                         </div>
                     </div>
 

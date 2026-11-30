@@ -2204,6 +2204,78 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
         </div>
     </div>
 
+    <!-- MODAL: SCHEDULE DISPATCH POST PUBLISHING -->
+    <div id="schedule-dispatch-modal" class="modal-overlay" style="z-index: 10050;">
+        <div class="modal-card" style="max-width: 520px; border-radius: 16px; overflow: hidden; box-shadow: 0 25px 60px rgba(0,0,0,0.35); border: 1px solid var(--border-color);">
+            <div class="modal-header" style="background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span style="font-size: 20px;">🕒</span>
+                    <h3 style="font-size: 16px; font-weight: 800; color: #fff; margin: 0; letter-spacing: 0.3px;">
+                        Schedule Post Publishing
+                    </h3>
+                </div>
+                <button type="button" class="btn-modal-close" onclick="closeScheduleDispatchModal()" style="color: #fff; background: rgba(255,255,255,0.15); border: none; border-radius: 6px; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 14px; font-weight: 700;">✕</button>
+            </div>
+
+            <form id="schedule-dispatch-form" onsubmit="handleConfirmScheduleDispatch(event)">
+                <input type="hidden" id="schedule-dispatch-id" value="">
+                <input type="hidden" id="schedule-dispatch-type" value="newsroom">
+                <input type="hidden" id="schedule-dispatch-revert-val" value="">
+
+                <div class="modal-body" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;">
+                    <!-- Story Preview Context Box -->
+                    <div style="background: var(--bg-card-elevated, rgba(2, 132, 199, 0.05)); border: 1px solid rgba(2, 132, 199, 0.2); border-radius: 10px; padding: 12px 14px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+                            <span id="schedule-dispatch-channel-badge" style="display: inline-block;"></span>
+                            <span id="schedule-dispatch-module-badge" style="font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px;"></span>
+                        </div>
+                        <div id="schedule-dispatch-title" style="font-size: 13.5px; font-weight: 800; color: var(--text-main); line-height: 1.35; margin-bottom: 4px;"></div>
+                        <div id="schedule-dispatch-meta" style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 6px;"></div>
+                    </div>
+
+                    <!-- Date & Time Input -->
+                    <div>
+                        <label for="schedule-dispatch-datetime" style="display: block; font-size: 11.5px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
+                            📅 Set Scheduled Date & Time (PKT)
+                        </label>
+                        <input type="datetime-local" id="schedule-dispatch-datetime" class="input-control" required style="width: 100%; font-size: 14px; font-weight: 700; padding: 10px 14px; border-radius: 8px; border: 2px solid #0284c7; background: var(--bg-input);">
+                    </div>
+
+                    <!-- Quick Preset Buttons -->
+                    <div>
+                        <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; display: flex; align-items: center; gap: 4px;">
+                            <span>⚡</span> Quick Schedule Presets
+                        </div>
+                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;">
+                            <button type="button" class="btn btn-outline" onclick="setSchedulePreset('15m')" style="padding: 6px 4px; font-size: 11px; font-weight: 700; border-radius: 6px; text-align: center;">+15 Mins</button>
+                            <button type="button" class="btn btn-outline" onclick="setSchedulePreset('30m')" style="padding: 6px 4px; font-size: 11px; font-weight: 700; border-radius: 6px; text-align: center;">+30 Mins</button>
+                            <button type="button" class="btn btn-outline" onclick="setSchedulePreset('1h')" style="padding: 6px 4px; font-size: 11px; font-weight: 700; border-radius: 6px; text-align: center;">+1 Hour</button>
+                            <button type="button" class="btn btn-outline" onclick="setSchedulePreset('2h')" style="padding: 6px 4px; font-size: 11px; font-weight: 700; border-radius: 6px; text-align: center;">+2 Hours</button>
+                            <button type="button" class="btn btn-outline" onclick="setSchedulePreset('today_6pm')" style="padding: 6px 4px; font-size: 11px; font-weight: 700; border-radius: 6px; text-align: center;">Today 6 PM</button>
+                            <button type="button" class="btn btn-outline" onclick="setSchedulePreset('today_9pm')" style="padding: 6px 4px; font-size: 11px; font-weight: 700; border-radius: 6px; text-align: center;">Today 9 PM</button>
+                            <button type="button" class="btn btn-outline" onclick="setSchedulePreset('tomorrow_10am')" style="padding: 6px 4px; font-size: 11px; font-weight: 700; border-radius: 6px; text-align: center;">Tmrw 10 AM</button>
+                            <button type="button" class="btn btn-outline" onclick="setSchedulePreset('tomorrow_2pm')" style="padding: 6px 4px; font-size: 11px; font-weight: 700; border-radius: 6px; text-align: center;">Tmrw 2 PM</button>
+                        </div>
+                    </div>
+
+                    <!-- Information banner -->
+                    <div style="background: rgba(2, 132, 199, 0.08); border-left: 3px solid #0284c7; padding: 8px 12px; border-radius: 0 6px 6px 0; font-size: 11.5px; color: var(--text-muted); line-height: 1.4;">
+                        💡 <strong>Auto-Publish:</strong> When this scheduled time arrives, the status will automatically change from <em>Scheduled</em> to <strong>Published</strong> with this time recorded.
+                    </div>
+                </div>
+
+                <div class="modal-footer" style="padding: 12px 20px; background: var(--bg-card-elevated, #f8fafc); border-top: 1px solid var(--border-color); display: flex; align-items: center; justify-content: flex-end; gap: 8px;">
+                    <button type="button" class="btn btn-outline" onclick="closeScheduleDispatchModal()" style="padding: 8px 16px; font-size: 12.5px; font-weight: 600; border-radius: 6px;">
+                        Cancel
+                    </button>
+                    <button type="submit" id="btn-submit-schedule-dispatch" class="btn btn-primary" style="background: linear-gradient(135deg, #0284c7, #0369a1); border: none; padding: 8px 18px; font-size: 12.5px; font-weight: 700; border-radius: 6px; color: #fff; display: inline-flex; align-items: center; gap: 6px;">
+                        <span>🕒</span> Confirm & Schedule
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
 
 
 

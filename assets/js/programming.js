@@ -153,6 +153,7 @@ function updateProgKpis(stats) {
     const elCorr = document.getElementById('prog-stat-corrections');
     const elPend = document.getElementById('prog-stat-pending');
     const elProg = document.getElementById('prog-stat-inprogress');
+    const elSched = document.getElementById('prog-stat-scheduled');
 
     if (elTotal) elTotal.textContent = stats.total_dispatches || 0;
     if (elDp) elDp.textContent = stats.dp_published || 0;
@@ -161,6 +162,7 @@ function updateProgKpis(stats) {
     if (elCorr) elCorr.textContent = stats.total_corrections || 0;
     if (elPend) elPend.textContent = (stats.pending_count !== undefined) ? stats.pending_count : (stats.pending_queue || 0);
     if (elProg) elProg.textContent = stats.in_progress_count || 0;
+    if (elSched) elSched.textContent = stats.scheduled_count || 0;
 
     // Update sidebar badge for Programming Handover
     const progBadges = [document.getElementById('pending-programming-badge'), document.getElementById('pending-prog-badge-pg')].filter(Boolean);
@@ -179,6 +181,7 @@ function getStatusBadgeStyle(status, isPT = false, isBoth = false) {
     }
     const map = {
         'In Progress': { bg: 'rgba(217, 119, 6, 0.12)', border: '1px solid rgba(217, 119, 6, 0.3)', color: '#b45309', label: '⚡ In Progress' },
+        'Scheduled': { bg: 'rgba(2, 132, 199, 0.12)', border: '1px solid rgba(2, 132, 199, 0.3)', color: '#0284c7', label: '🕒 Scheduled' },
         'Move to PT': { bg: 'rgba(180, 83, 9, 0.12)', border: '1px solid rgba(180, 83, 9, 0.3)', color: '#92400e', label: '➔ Move to PT' },
         'Violation': { bg: 'rgba(220, 38, 38, 0.12)', border: '1px solid rgba(220, 38, 38, 0.3)', color: '#dc2626', label: '● Violation' },
         'Correction': { bg: 'rgba(37, 99, 235, 0.12)', border: '1px solid rgba(37, 99, 235, 0.3)', color: '#2563eb', label: '● Correction' },
@@ -220,6 +223,8 @@ function renderProgrammingMatrix(dispatches) {
             currentStatus = 'Published';
         } else if (isMovedToPt) {
             currentStatus = 'Move to PT';
+        } else if (d.dp_status === 'Scheduled' || d.pt_status === 'Scheduled') {
+            currentStatus = 'Scheduled';
         } else if (d.dp_status === 'In Progress' || d.pt_status === 'In Progress') {
             currentStatus = 'In Progress';
         } else if (d.dp_status === 'Correction' || d.pt_status === 'Correction') {
@@ -259,6 +264,10 @@ function renderProgrammingMatrix(dispatches) {
             // Moved to PT: soft warm amber tint
             rowBg = 'rgba(245, 158, 11, 0.055)';
             rowBorderLeft = '4px solid #f59e0b';
+        } else if (currentStatus === 'Scheduled') {
+            // Scheduled: clean sky blue tint
+            rowBg = 'rgba(2, 132, 199, 0.05)';
+            rowBorderLeft = '4px solid #0284c7';
         }
 
         const statusStyle = getStatusBadgeStyle(currentStatus, isPTChannel, isBothChannel);
@@ -356,9 +365,10 @@ function renderProgrammingMatrix(dispatches) {
 
         const statusHtml = canManage 
             ? `
-                <select class="prog-status-select" style="background: ${statusStyle.bg}; color: ${statusStyle.color}; border: ${statusStyle.border};" onchange="quickUpdateProgStatus(${d.id}, 'status', this.value)" title="Change Publishing Status">
+                <select class="prog-status-select" data-prev-val="${escapeHtml(currentStatus)}" style="background: ${statusStyle.bg}; color: ${statusStyle.color}; border: ${statusStyle.border}; font-weight: 700;" onfocus="this.dataset.prevVal = this.value" onchange="handleProgStatusSelectChangeQuick(event, ${d.id}, this)" title="Change Publishing Status">
                     <option value="Pending" ${currentStatus === 'Pending' ? 'selected' : ''}>⏳ Pending</option>
                     <option value="In Progress" ${currentStatus === 'In Progress' ? 'selected' : ''}>⚡ In Progress</option>
+                    <option value="Scheduled" ${currentStatus === 'Scheduled' ? 'selected' : ''}>🕒 Scheduled</option>
                     <option value="Published" ${currentStatus === 'Published' ? 'selected' : ''}>● ${isPTChannel ? 'Published (PT)' : (isBothChannel ? 'Published (Both)' : 'Published (DP)')}</option>
                     <option value="Move to PT" ${currentStatus === 'Move to PT' ? 'selected' : ''}>➔ Move to PT</option>
                     <option value="Violation" ${currentStatus === 'Violation' ? 'selected' : ''}>● Violation</option>
@@ -439,8 +449,16 @@ function renderProgrammingMatrix(dispatches) {
                 </td>
 
                 <!-- 8. Publishing Time -->
-                <td style="text-align: center; font-size: 11px; font-family: monospace; color: ${publishTime !== '-' ? 'var(--text-main, #334155)' : 'var(--text-dim)'}; font-weight: 600; white-space: nowrap; padding: 6px 4px;">
-                    ${escapeHtml(publishTime)}
+                <td style="text-align: center; white-space: nowrap; padding: 6px 4px;">
+                    ${currentStatus === 'Scheduled' ? `
+                        <button type="button" class="btn-scheduled-time-pill" onclick="openScheduleDispatchModal(${d.id}, 'programming')" title="Scheduled for ${escapeHtml(formatScheduledDisplay(d.scheduled_at, publishTime))}. Click to adjust schedule." style="background: rgba(2, 132, 199, 0.12); border: 1px dashed rgba(2, 132, 199, 0.45); color: #0284c7; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px; cursor: ${canManage ? 'pointer' : 'default'}; display: inline-flex; align-items: center; gap: 4px;">
+                            🕒 ${escapeHtml(formatScheduledDisplay(d.scheduled_at, publishTime))}
+                        </button>
+                    ` : `
+                        <span style="font-size: 11px; font-family: monospace; color: ${publishTime !== '-' ? 'var(--text-main, #334155)' : 'var(--text-dim)'}; font-weight: 600;">
+                            ${escapeHtml(publishTime)}
+                        </span>
+                    `}
                 </td>
 
                 <!-- 9. Digital Publisher / Claim Action -->
@@ -541,6 +559,18 @@ function fallbackProgCopy(text) {
         }
     } catch (e) {
         window.prompt('Copy path (Ctrl+C, Enter):', text);
+    }
+}
+
+// 🕒 Handle dropdown status selection (triggers modal if 'Scheduled' selected)
+function handleProgStatusSelectChangeQuick(event, id, selectEl) {
+    if (!selectEl) return;
+    const val = selectEl.value;
+    if (val === 'Scheduled') {
+        openScheduleDispatchModal(id, 'programming', selectEl);
+    } else {
+        selectEl.dataset.prevVal = val;
+        quickUpdateProgStatus(id, 'status', val);
     }
 }
 
@@ -758,6 +788,8 @@ function openEditDispatchModal(id) {
         modalStatus = 'Published';
     } else if (isMovedToPt) {
         modalStatus = 'Move to PT';
+    } else if (item.dp_status === 'Scheduled' || item.pt_status === 'Scheduled') {
+        modalStatus = 'Scheduled';
     } else if (item.dp_status === 'In Progress' || item.pt_status === 'In Progress') {
         modalStatus = 'In Progress';
     } else if (item.dp_status === 'Correction' || item.pt_status === 'Correction') {
@@ -794,7 +826,37 @@ function openEditDispatchModal(id) {
     if (ptLinkInput) ptLinkInput.value = item.pt_link || '';
     updateEditProgLinkButton(item.pt_link || '', 'edit-prog-pt-link-btn');
 
+    // Handle Scheduled Date & Time field
+    const schedInput = document.getElementById('edit-prog-scheduled-at');
+    const schedWrap = document.getElementById('edit-prog-scheduled-wrap');
+    if (schedInput) {
+        if (item.scheduled_at) {
+            schedInput.value = item.scheduled_at.substring(0, 16).replace(' ', 'T');
+        } else {
+            schedInput.value = '';
+        }
+    }
+    if (schedWrap) {
+        schedWrap.style.display = (modalStatus === 'Scheduled') ? 'block' : 'none';
+    }
+
     openModal('edit-dispatch-modal');
+}
+
+function toggleEditProgScheduleInput(status) {
+    const wrap = document.getElementById('edit-prog-scheduled-wrap');
+    if (!wrap) return;
+    if (status === 'Scheduled') {
+        wrap.style.display = 'block';
+        const input = document.getElementById('edit-prog-scheduled-at');
+        if (input && !input.value) {
+            const defaultDate = new Date(Date.now() + 30 * 60 * 1000);
+            const localIso = new Date(defaultDate.getTime() - defaultDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+            input.value = localIso;
+        }
+    } else {
+        wrap.style.display = 'none';
+    }
 }
 
 function updateEditProgLinkButton(val, btnId = 'edit-prog-link-btn') {
@@ -853,6 +915,7 @@ async function handleEditDispatchSubmit(event) {
         link: document.getElementById('edit-prog-link')?.value.trim(),
         pt_link: document.getElementById('edit-prog-pt-link')?.value.trim(),
         status: document.getElementById('edit-prog-status')?.value || '',
+        scheduled_at: document.getElementById('edit-prog-scheduled-at')?.value || '',
         publish_time: document.getElementById('edit-prog-publish-time')?.value.trim() || '',
         moved_to_pt: document.getElementById('edit-prog-moved-to-pt')?.checked ? 1 : 0,
         dp_status: document.getElementById('edit-prog-dp-status')?.value || '',
@@ -940,6 +1003,8 @@ function filterProgByCard(cardType) {
         statusSelect.value = 'Pending';
     } else if (cardType === 'In Progress' || cardType === 'in_progress') {
         statusSelect.value = 'In Progress';
+    } else if (cardType === 'Scheduled' || cardType === 'scheduled') {
+        statusSelect.value = 'Scheduled';
     }
 
     highlightActiveProgCard(statusSelect.value);
@@ -964,6 +1029,7 @@ function highlightActiveProgCard(statusVal) {
     else if (statusVal === 'Correction' || statusVal === 'Violation') activeCardId = 'card-prog-stat-corrections';
     else if (statusVal === 'Pending' || statusVal === 'pending') activeCardId = 'card-prog-stat-pending';
     else if (statusVal === 'In Progress' || statusVal === 'in_progress') activeCardId = 'card-prog-stat-inprogress';
+    else if (statusVal === 'Scheduled' || statusVal === 'scheduled') activeCardId = 'card-prog-stat-scheduled';
 
     if (activeCardId) {
         const el = document.getElementById(activeCardId);
@@ -1014,6 +1080,8 @@ function exportProgrammingCsv() {
             status = 'Published';
         } else if (isMovedToPt) {
             status = 'Move to PT';
+        } else if (d.dp_status === 'Scheduled' || d.pt_status === 'Scheduled') {
+            status = 'Scheduled';
         } else if (d.dp_status === 'In Progress' || d.pt_status === 'In Progress') {
             status = 'In Progress';
         } else {
@@ -1054,3 +1122,18 @@ function exportProgrammingCsv() {
 function printProgrammingReport() {
     window.print();
 }
+
+// 🕒 Real-time client checker for due scheduled programming content
+setInterval(() => {
+    if (!ProgState.dispatches || ProgState.dispatches.length === 0) return;
+    const now = new Date();
+    const hasDueScheduled = ProgState.dispatches.some(d => {
+        const isSched = (d.dp_status === 'Scheduled' || d.pt_status === 'Scheduled');
+        if (!isSched || !d.scheduled_at) return false;
+        const schedTime = new Date(d.scheduled_at.replace(' ', 'T'));
+        return schedTime <= now;
+    });
+    if (hasDueScheduled) {
+        loadProgrammingDispatches(true);
+    }
+}, 30000);

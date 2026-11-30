@@ -50,6 +50,11 @@ if (!$isAdmin && !$isDigital && !$isNews) {
     exit;
 }
 
+// Auto-publish any scheduled dispatches that have reached their scheduled time
+if (function_exists('autoPublishScheduledDispatches')) {
+    autoPublishScheduledDispatches($pdo, 'newsroom_dispatches');
+}
+
 // Release session lock on read actions to allow parallel requests without locking
 if (in_array($action, ['list', 'get_meta'])) {
     session_write_close();
@@ -101,11 +106,11 @@ switch ($action) {
                     (
                         ((nd.channel != 'Pakistan Today' AND (nd.moved_to_pt = 0 OR nd.moved_to_pt IS NULL))
                          AND (nd.dp_status IS NULL OR nd.dp_status = '' OR nd.dp_status = 'Pending')
-                         AND nd.dp_status NOT IN ('In Progress', 'Published', 'Published on PT', 'Move to PT', 'Correction', 'Violation', 'Expire', 'Rejected'))
+                         AND nd.dp_status NOT IN ('In Progress', 'Scheduled', 'Published', 'Published on PT', 'Move to PT', 'Correction', 'Violation', 'Expire', 'Rejected'))
                         OR
                         ((nd.channel = 'Pakistan Today' OR nd.channel = 'All Channels' OR nd.channel = 'Both' OR nd.moved_to_pt = 1)
                          AND (nd.pt_status IS NULL OR nd.pt_status = '' OR nd.pt_status = 'Pending')
-                         AND nd.pt_status NOT IN ('In Progress', 'Published', 'Move to PT', 'Correction', 'Violation', 'Expire', 'Rejected'))
+                         AND nd.pt_status NOT IN ('In Progress', 'Scheduled', 'Published', 'Move to PT', 'Correction', 'Violation', 'Expire', 'Rejected'))
                     )
                     AND (nd.dp_status != 'Published' AND nd.pt_status != 'Published' AND nd.dp_status != 'Published on PT')
                 )";
@@ -114,6 +119,12 @@ switch ($action) {
                     (nd.dp_status = 'In Progress' OR nd.pt_status = 'In Progress')
                     AND nd.dp_status NOT IN ('Published', 'Published on PT', 'Move to PT', 'Correction', 'Violation', 'Expire', 'Rejected')
                     AND nd.pt_status NOT IN ('Published', 'Move to PT', 'Correction', 'Violation', 'Expire', 'Rejected')
+                )";
+            } elseif ($status === 'Scheduled' || $status === 'scheduled') {
+                $whereClauses[] = "(
+                    (nd.dp_status = 'Scheduled' OR nd.pt_status = 'Scheduled')
+                    AND nd.dp_status NOT IN ('Published', 'Published on PT', 'Expire', 'Rejected')
+                    AND nd.pt_status NOT IN ('Published', 'Expire', 'Rejected')
                 )";
             } elseif ($status === 'published') {
                 $whereClauses[] = "(nd.dp_status = 'Published' OR nd.pt_status = 'Published' OR nd.dp_status = 'Published on PT')";
@@ -208,11 +219,11 @@ switch ($action) {
                     WHEN (
                         ((channel != 'Pakistan Today' AND (moved_to_pt = 0 OR moved_to_pt IS NULL))
                          AND (dp_status IS NULL OR dp_status = '' OR dp_status = 'Pending')
-                         AND dp_status NOT IN ('In Progress', 'Published', 'Published on PT', 'Move to PT', 'Correction', 'Violation', 'Expire', 'Rejected'))
+                         AND dp_status NOT IN ('In Progress', 'Scheduled', 'Published', 'Published on PT', 'Move to PT', 'Correction', 'Violation', 'Expire', 'Rejected'))
                         OR
                         ((channel = 'Pakistan Today' OR channel = 'All Channels' OR channel = 'Both' OR moved_to_pt = 1)
                          AND (pt_status IS NULL OR pt_status = '' OR pt_status = 'Pending')
-                         AND pt_status NOT IN ('In Progress', 'Published', 'Move to PT', 'Correction', 'Violation', 'Expire', 'Rejected'))
+                         AND pt_status NOT IN ('In Progress', 'Scheduled', 'Published', 'Move to PT', 'Correction', 'Violation', 'Expire', 'Rejected'))
                     )
                     AND (dp_status != 'Published' AND pt_status != 'Published' AND dp_status != 'Published on PT')
                     THEN 1 ELSE 0 END), 0) as pending_count,
@@ -220,7 +231,12 @@ switch ($action) {
                     WHEN (dp_status = 'In Progress' OR pt_status = 'In Progress')
                      AND (dp_status NOT IN ('Published', 'Published on PT', 'Move to PT', 'Correction', 'Violation', 'Expire', 'Rejected'))
                      AND (pt_status NOT IN ('Published', 'Move to PT', 'Correction', 'Violation', 'Expire', 'Rejected'))
-                    THEN 1 ELSE 0 END), 0) as in_progress_count
+                    THEN 1 ELSE 0 END), 0) as in_progress_count,
+                COALESCE(SUM(CASE 
+                    WHEN (dp_status = 'Scheduled' OR pt_status = 'Scheduled')
+                     AND (dp_status NOT IN ('Published', 'Published on PT', 'Expire', 'Rejected'))
+                     AND (pt_status NOT IN ('Published', 'Expire', 'Rejected'))
+                    THEN 1 ELSE 0 END), 0) as scheduled_count
             FROM newsroom_dispatches nd
             WHERE {$statsWhereSql}
         ");
@@ -228,6 +244,7 @@ switch ($action) {
         $rawStats = $statsStmt->fetch() ?: [];
         $pendingCount = (int)($rawStats['pending_count'] ?? 0);
         $inProgressCount = (int)($rawStats['in_progress_count'] ?? 0);
+        $scheduledCount = (int)($rawStats['scheduled_count'] ?? 0);
 
         $stats = [
             'total_dispatches' => (int)($rawStats['total_dispatches'] ?? 0),
@@ -237,7 +254,8 @@ switch ($action) {
             'total_corrections' => (int)($rawStats['total_corrections'] ?? 0),
             'pending_count' => $pendingCount,
             'in_progress_count' => $inProgressCount,
-            'pending_queue' => ($pendingCount + $inProgressCount)
+            'scheduled_count' => $scheduledCount,
+            'pending_queue' => ($pendingCount + $inProgressCount + $scheduledCount)
         ];
 
         echo json_encode([
@@ -364,6 +382,15 @@ switch ($action) {
             $movedToPt = (int)$data['moved_to_pt'];
         }
 
+        $scheduledAt = !empty($data['scheduled_at']) ? trim($data['scheduled_at']) : ($dispatch['scheduled_at'] ?? null);
+        $scheduledAtSql = null;
+        if (!empty($scheduledAt)) {
+            $ts = strtotime($scheduledAt);
+            if ($ts !== false) {
+                $scheduledAtSql = date('Y-m-d H:i:s', $ts);
+            }
+        }
+
         $dpStatus = isset($data['dp_status']) ? trim($data['dp_status']) : $dispatch['dp_status'];
         $dpTime = isset($data['dp_time']) ? trim($data['dp_time']) : $dispatch['dp_time'];
         $ptStatus = isset($data['pt_status']) ? trim($data['pt_status']) : $dispatch['pt_status'];
@@ -383,7 +410,29 @@ switch ($action) {
                 $dpStatus = 'Move to PT';
                 $ptStatus = 'Move to PT';
                 if (empty($dpTime)) $dpTime = $nowFormatted;
+                $scheduledAtSql = null;
+            } elseif ($unifiedStatus === 'Scheduled') {
+                if (empty($scheduledAtSql)) {
+                    $scheduledAtSql = date('Y-m-d H:i:s', strtotime('+1 hour'));
+                }
+                $schedTimeFormatted = date('h:i:s A', strtotime($scheduledAtSql));
+                if ($dispatch['channel'] === 'Pakistan Today' || $movedToPt === 1) {
+                    $ptStatus = 'Scheduled';
+                    $ptTime = $schedTimeFormatted;
+                    $dpStatus = 'Scheduled';
+                    $dpTime = $schedTimeFormatted;
+                } elseif ($dispatch['channel'] === 'All Channels' || $dispatch['channel'] === 'Both') {
+                    $dpStatus = 'Scheduled';
+                    $ptStatus = 'Scheduled';
+                    $dpTime = $schedTimeFormatted;
+                    $ptTime = $schedTimeFormatted;
+                } else {
+                    $dpStatus = 'Scheduled';
+                    $dpTime = $schedTimeFormatted;
+                    $ptStatus = 'N/A';
+                }
             } elseif ($unifiedStatus === 'Published') {
+                $scheduledAtSql = null;
                 if ($dispatch['channel'] === 'Pakistan Today' || $movedToPt === 1) {
                     $ptStatus = 'Published';
                     $ptTime = $nowFormatted;
@@ -400,6 +449,7 @@ switch ($action) {
                     $ptStatus = 'N/A';
                 }
             } else {
+                $scheduledAtSql = null;
                 if ($dispatch['channel'] === 'Pakistan Today' || $movedToPt === 1) {
                     $ptStatus = $unifiedStatus;
                     if ($unifiedStatus !== 'Pending' && empty($ptTime)) $ptTime = $nowFormatted;
@@ -411,19 +461,28 @@ switch ($action) {
         } else {
             // Auto-sync status: When published on PT, automatically mark DP status as 'Published on PT'
             if ($ptStatus === 'Published' || $ptStatus === 'Published on PT') {
+                $scheduledAtSql = null;
                 if (empty($dpStatus) || $dpStatus === 'Pending' || $dpStatus === 'Move to PT' || $dpStatus === 'N/A') {
                     $dpStatus = 'Published on PT';
                     if (empty($dpTime)) $dpTime = $nowFormatted;
                 }
             } elseif ($dpStatus === 'Published on PT') {
+                $scheduledAtSql = null;
                 if (empty($ptStatus) || $ptStatus === 'Pending' || $ptStatus === 'N/A') {
                     $ptStatus = 'Published';
                     if (empty($ptTime)) $ptTime = $nowFormatted;
                 }
             } elseif ($dpStatus === 'Published') {
+                $scheduledAtSql = null;
                 if ($dispatch['channel'] === 'Discover Pakistan' && (empty($ptStatus) || $ptStatus === 'Pending')) {
                     $ptStatus = 'N/A';
                 }
+            } elseif ($dpStatus === 'Scheduled' || $ptStatus === 'Scheduled') {
+                if (empty($scheduledAtSql)) {
+                    $scheduledAtSql = date('Y-m-d H:i:s', strtotime('+1 hour'));
+                }
+            } else {
+                $scheduledAtSql = null;
             }
             if (!empty($dpStatus) && $dpStatus !== $dispatch['dp_status'] && empty($dpTime)) {
                 $dpTime = $nowFormatted;
@@ -442,11 +501,11 @@ switch ($action) {
         $stmtUpdate = $pdo->prepare("
             UPDATE newsroom_dispatches
             SET dp_status = ?, dp_time = ?, pt_status = ?, pt_time = ?, moved_to_pt = ?,
-                publisher_id = ?, publisher_name = ?, remarks = ?, rating = ?, link = ?, pt_link = ?,
+                scheduled_at = ?, publisher_id = ?, publisher_name = ?, remarks = ?, rating = ?, link = ?, pt_link = ?,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
         ");
-        $stmtUpdate->execute([$dpStatus, $dpTime, $ptStatus, $ptTime, $movedToPt, $publisherId, $publisherName, $remarks, $rating, $link, $ptLink, $id]);
+        $stmtUpdate->execute([$dpStatus, $dpTime, $ptStatus, $ptTime, $movedToPt, $scheduledAtSql, $publisherId, $publisherName, $remarks, $rating, $link, $ptLink, $id]);
 
         // Recalculate stats for live response
         $statsStmt = $pdo->query("
@@ -568,6 +627,14 @@ switch ($action) {
         $remarks = trim($data['remarks'] ?? '');
         $rating = trim($data['rating'] ?? '');
         $movedToPt = isset($data['moved_to_pt']) ? (int)$data['moved_to_pt'] : 0;
+        $scheduledAt = !empty($data['scheduled_at']) ? trim($data['scheduled_at']) : null;
+        $scheduledAtSql = null;
+        if (!empty($scheduledAt)) {
+            $ts = strtotime($scheduledAt);
+            if ($ts !== false) {
+                $scheduledAtSql = date('Y-m-d H:i:s', $ts);
+            }
+        }
 
         if (isset($data['status'])) {
             $unifiedStatus = trim($data['status']);
@@ -575,7 +642,29 @@ switch ($action) {
                 $movedToPt = 1;
                 $dpStatus = 'Move to PT';
                 $ptStatus = 'Move to PT';
+                $scheduledAtSql = null;
+            } elseif ($unifiedStatus === 'Scheduled') {
+                if (empty($scheduledAtSql)) {
+                    $scheduledAtSql = date('Y-m-d H:i:s', strtotime('+1 hour'));
+                }
+                $schedTimeFormatted = date('h:i:s A', strtotime($scheduledAtSql));
+                if ($channel === 'Pakistan Today' || $movedToPt === 1) {
+                    $ptStatus = 'Scheduled';
+                    $ptTime = $schedTimeFormatted;
+                    $dpStatus = 'Scheduled';
+                    $dpTime = $schedTimeFormatted;
+                } elseif ($channel === 'All Channels' || $channel === 'Both') {
+                    $dpStatus = 'Scheduled';
+                    $ptStatus = 'Scheduled';
+                    $dpTime = $schedTimeFormatted;
+                    $ptTime = $schedTimeFormatted;
+                } else {
+                    $dpStatus = 'Scheduled';
+                    $dpTime = $schedTimeFormatted;
+                    $ptStatus = 'N/A';
+                }
             } elseif ($unifiedStatus === 'Published') {
+                $scheduledAtSql = null;
                 if ($channel === 'Pakistan Today' || $movedToPt === 1) {
                     $ptStatus = 'Published';
                     $dpStatus = 'Published on PT';
@@ -587,6 +676,7 @@ switch ($action) {
                     $ptStatus = 'N/A';
                 }
             } else {
+                $scheduledAtSql = null;
                 if ($channel === 'Pakistan Today' || $movedToPt === 1) {
                     $ptStatus = $unifiedStatus;
                 } else {
@@ -600,7 +690,7 @@ switch ($action) {
             SET title = ?, path_whatsapp = ?, channel = ?, dispatch_date = ?,
                 sender_id = ?, sender_name = ?, dispatch_time = ?, link = ?, pt_link = ?,
                 dp_status = ?, dp_time = ?, pt_status = ?, pt_time = ?, moved_to_pt = ?,
-                publisher_id = ?, remarks = ?, rating = ?,
+                scheduled_at = ?, publisher_id = ?, remarks = ?, rating = ?,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
         ");
@@ -608,7 +698,7 @@ switch ($action) {
             $title, $pathWhatsapp, $channel, $dispatchDate,
             $senderId, $senderName, $dispatchTime, $link, $ptLink,
             $dpStatus, $dpTime, $ptStatus, $ptTime, $movedToPt,
-            $publisherId, $remarks, $rating, $id
+            $scheduledAtSql, $publisherId, $remarks, $rating, $id
         ]);
 
         echo json_encode([
@@ -673,6 +763,7 @@ switch ($action) {
 
         $dpStatuses = [
             ['value' => 'In Progress', 'label' => '⚡ In Progress', 'bg' => '#d97706', 'color' => '#ffffff'],
+            ['value' => 'Scheduled', 'label' => '🕒 Scheduled', 'bg' => '#0284c7', 'color' => '#ffffff'],
             ['value' => 'Published', 'label' => 'Published', 'bg' => '#16a34a', 'color' => '#ffffff'],
             ['value' => 'Violation', 'label' => 'Violation', 'bg' => '#dc2626', 'color' => '#ffffff'],
             ['value' => 'Correction', 'label' => 'Correction', 'bg' => '#2563eb', 'color' => '#ffffff'],
@@ -684,6 +775,7 @@ switch ($action) {
 
         $ptStatuses = [
             ['value' => 'In Progress', 'label' => '⚡ In Progress', 'bg' => '#d97706', 'color' => '#ffffff'],
+            ['value' => 'Scheduled', 'label' => '🕒 Scheduled', 'bg' => '#0284c7', 'color' => '#ffffff'],
             ['value' => 'Published', 'label' => 'Published', 'bg' => '#16a34a', 'color' => '#ffffff'],
             ['value' => 'Violation', 'label' => 'Violation', 'bg' => '#dc2626', 'color' => '#ffffff'],
             ['value' => 'Correction', 'label' => 'Correction', 'bg' => '#2563eb', 'color' => '#ffffff'],

@@ -152,6 +152,7 @@ function updateNewsKpis(stats) {
     const elCorr = document.getElementById('news-stat-corrections');
     const elPend = document.getElementById('news-stat-pending');
     const elProg = document.getElementById('news-stat-inprogress');
+    const elSched = document.getElementById('news-stat-scheduled');
 
     if (elTotal) elTotal.textContent = stats.total_dispatches || 0;
     if (elDp) elDp.textContent = stats.dp_published || 0;
@@ -160,6 +161,7 @@ function updateNewsKpis(stats) {
     if (elCorr) elCorr.textContent = stats.total_corrections || 0;
     if (elPend) elPend.textContent = (stats.pending_count !== undefined) ? stats.pending_count : (stats.pending_queue || 0);
     if (elProg) elProg.textContent = stats.in_progress_count || 0;
+    if (elSched) elSched.textContent = stats.scheduled_count || 0;
 
     // Update sidebar badge for News Handover
     const newsBadges = [document.getElementById('pending-news-badge'), document.getElementById('pending-news-badge-nr')].filter(Boolean);
@@ -178,6 +180,7 @@ function getNewsStatusBadgeStyle(status, isPT = false, isBoth = false) {
     }
     const map = {
         'In Progress': { bg: 'rgba(217, 119, 6, 0.12)', border: '1px solid rgba(217, 119, 6, 0.3)', color: '#b45309', label: '⚡ In Progress' },
+        'Scheduled': { bg: 'rgba(2, 132, 199, 0.12)', border: '1px solid rgba(2, 132, 199, 0.3)', color: '#0284c7', label: '🕒 Scheduled' },
         'Move to PT': { bg: 'rgba(180, 83, 9, 0.12)', border: '1px solid rgba(180, 83, 9, 0.3)', color: '#92400e', label: '➔ Move to PT' },
         'Violation': { bg: 'rgba(220, 38, 38, 0.12)', border: '1px solid rgba(220, 38, 38, 0.3)', color: '#dc2626', label: '● Violation' },
         'Correction': { bg: 'rgba(37, 99, 235, 0.12)', border: '1px solid rgba(37, 99, 235, 0.3)', color: '#2563eb', label: '● Correction' },
@@ -219,6 +222,8 @@ function renderNewsroomMatrix(dispatches) {
             currentStatus = 'Published';
         } else if (isMovedToPt) {
             currentStatus = 'Move to PT';
+        } else if (d.dp_status === 'Scheduled' || d.pt_status === 'Scheduled') {
+            currentStatus = 'Scheduled';
         } else if (d.dp_status === 'In Progress' || d.pt_status === 'In Progress') {
             currentStatus = 'In Progress';
         } else if (d.dp_status === 'Correction' || d.pt_status === 'Correction') {
@@ -258,6 +263,10 @@ function renderNewsroomMatrix(dispatches) {
             // Moved to PT: soft warm amber tint
             rowBg = 'rgba(245, 158, 11, 0.055)';
             rowBorderLeft = '4px solid #f59e0b';
+        } else if (currentStatus === 'Scheduled') {
+            // Scheduled: clean sky blue tint
+            rowBg = 'rgba(2, 132, 199, 0.05)';
+            rowBorderLeft = '4px solid #0284c7';
         }
 
         const statusStyle = getNewsStatusBadgeStyle(currentStatus, isPTChannel, isBothChannel);
@@ -352,9 +361,10 @@ function renderNewsroomMatrix(dispatches) {
 
         const statusHtml = canManage 
             ? `
-                <select class="news-status-select" style="background: ${statusStyle.bg}; color: ${statusStyle.color}; border: ${statusStyle.border};" onchange="quickUpdateNewsStatus(${d.id}, 'status', this.value)" title="Change Publishing Status">
+                <select class="news-status-select" data-prev-val="${escapeHtml(currentStatus)}" style="background: ${statusStyle.bg}; color: ${statusStyle.color}; border: ${statusStyle.border}; font-weight: 700;" onfocus="this.dataset.prevVal = this.value" onchange="handleNewsStatusSelectChangeQuick(event, ${d.id}, this)" title="Change Publishing Status">
                     <option value="Pending" ${currentStatus === 'Pending' ? 'selected' : ''}>⏳ Pending</option>
                     <option value="In Progress" ${currentStatus === 'In Progress' ? 'selected' : ''}>⚡ In Progress</option>
+                    <option value="Scheduled" ${currentStatus === 'Scheduled' ? 'selected' : ''}>🕒 Scheduled</option>
                     <option value="Published" ${currentStatus === 'Published' ? 'selected' : ''}>● ${isPTChannel ? 'Published (PT)' : (isBothChannel ? 'Published (Both)' : 'Published (DP)')}</option>
                     <option value="Move to PT" ${currentStatus === 'Move to PT' ? 'selected' : ''}>➔ Move to PT</option>
                     <option value="Violation" ${currentStatus === 'Violation' ? 'selected' : ''}>● Violation</option>
@@ -435,8 +445,16 @@ function renderNewsroomMatrix(dispatches) {
                 </td>
 
                 <!-- 8. Publishing Time -->
-                <td style="text-align: center; font-size: 11px; font-family: monospace; color: ${publishTime !== '-' ? 'var(--text-main, #334155)' : 'var(--text-dim)'}; font-weight: 600; white-space: nowrap; padding: 6px 4px;">
-                    ${escapeHtml(publishTime)}
+                <td style="text-align: center; white-space: nowrap; padding: 6px 4px;">
+                    ${currentStatus === 'Scheduled' ? `
+                        <button type="button" class="btn-scheduled-time-pill" onclick="openScheduleDispatchModal(${d.id}, 'newsroom')" title="Scheduled for ${escapeHtml(formatScheduledDisplay(d.scheduled_at, publishTime))}. Click to adjust schedule." style="background: rgba(2, 132, 199, 0.12); border: 1px dashed rgba(2, 132, 199, 0.45); color: #0284c7; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px; cursor: ${canManage ? 'pointer' : 'default'}; display: inline-flex; align-items: center; gap: 4px;">
+                            🕒 ${escapeHtml(formatScheduledDisplay(d.scheduled_at, publishTime))}
+                        </button>
+                    ` : `
+                        <span style="font-size: 11px; font-family: monospace; color: ${publishTime !== '-' ? 'var(--text-main, #334155)' : 'var(--text-dim)'}; font-weight: 600;">
+                            ${escapeHtml(publishTime)}
+                        </span>
+                    `}
                 </td>
 
                 <!-- 9. Digital Publisher / Claim Action -->
@@ -537,6 +555,18 @@ function fallbackNewsCopy(text) {
         }
     } catch (e) {
         window.prompt('Copy path (Ctrl+C, Enter):', text);
+    }
+}
+
+// 🕒 Handle dropdown status selection (triggers modal if 'Scheduled' selected)
+function handleNewsStatusSelectChangeQuick(event, id, selectEl) {
+    if (!selectEl) return;
+    const val = selectEl.value;
+    if (val === 'Scheduled') {
+        openScheduleDispatchModal(id, 'newsroom', selectEl);
+    } else {
+        selectEl.dataset.prevVal = val;
+        quickUpdateNewsStatus(id, 'status', val);
     }
 }
 
@@ -752,6 +782,8 @@ function openEditNewsDispatchModal(id) {
         modalStatus = 'Published';
     } else if (isMovedToPt) {
         modalStatus = 'Move to PT';
+    } else if (item.dp_status === 'Scheduled' || item.pt_status === 'Scheduled') {
+        modalStatus = 'Scheduled';
     } else if (item.dp_status === 'In Progress' || item.pt_status === 'In Progress') {
         modalStatus = 'In Progress';
     } else if (item.dp_status === 'Correction' || item.pt_status === 'Correction') {
@@ -788,7 +820,37 @@ function openEditNewsDispatchModal(id) {
     if (ptLinkInput) ptLinkInput.value = item.pt_link || '';
     updateEditNewsLinkButton(item.pt_link || '', 'edit-news-pt-link-btn');
 
+    // Handle Scheduled Date & Time field
+    const schedInput = document.getElementById('edit-news-scheduled-at');
+    const schedWrap = document.getElementById('edit-news-scheduled-wrap');
+    if (schedInput) {
+        if (item.scheduled_at) {
+            schedInput.value = item.scheduled_at.substring(0, 16).replace(' ', 'T');
+        } else {
+            schedInput.value = '';
+        }
+    }
+    if (schedWrap) {
+        schedWrap.style.display = (modalStatus === 'Scheduled') ? 'block' : 'none';
+    }
+
     openModal('edit-news-dispatch-modal');
+}
+
+function toggleEditNewsScheduleInput(status) {
+    const wrap = document.getElementById('edit-news-scheduled-wrap');
+    if (!wrap) return;
+    if (status === 'Scheduled') {
+        wrap.style.display = 'block';
+        const input = document.getElementById('edit-news-scheduled-at');
+        if (input && !input.value) {
+            const defaultDate = new Date(Date.now() + 30 * 60 * 1000);
+            const localIso = new Date(defaultDate.getTime() - defaultDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+            input.value = localIso;
+        }
+    } else {
+        wrap.style.display = 'none';
+    }
 }
 
 function updateEditNewsLinkButton(val, btnId = 'edit-news-link-btn') {
@@ -844,6 +906,7 @@ async function handleEditNewsSubmit(event) {
         link: document.getElementById('edit-news-link')?.value.trim(),
         pt_link: document.getElementById('edit-news-pt-link')?.value.trim(),
         status: document.getElementById('edit-news-status')?.value || '',
+        scheduled_at: document.getElementById('edit-news-scheduled-at')?.value || '',
         publish_time: document.getElementById('edit-news-publish-time')?.value.trim() || '',
         moved_to_pt: document.getElementById('edit-news-moved-to-pt')?.checked ? 1 : 0,
         dp_status: document.getElementById('edit-news-dp-status')?.value || '',
@@ -932,6 +995,8 @@ function filterNewsByCard(cardType) {
         statusSelect.value = 'Pending';
     } else if (cardType === 'In Progress' || cardType === 'in_progress') {
         statusSelect.value = 'In Progress';
+    } else if (cardType === 'Scheduled' || cardType === 'scheduled') {
+        statusSelect.value = 'Scheduled';
     }
 
     highlightActiveNewsCard(statusSelect.value);
@@ -956,6 +1021,7 @@ function highlightActiveNewsCard(statusVal) {
     else if (statusVal === 'Correction' || statusVal === 'Violation') activeCardId = 'card-news-stat-corrections';
     else if (statusVal === 'Pending' || statusVal === 'pending') activeCardId = 'card-news-stat-pending';
     else if (statusVal === 'In Progress' || statusVal === 'in_progress') activeCardId = 'card-news-stat-inprogress';
+    else if (statusVal === 'Scheduled' || statusVal === 'scheduled') activeCardId = 'card-news-stat-scheduled';
 
     if (activeCardId) {
         const el = document.getElementById(activeCardId);
@@ -1006,6 +1072,8 @@ function exportNewsroomCsv() {
             status = 'Published';
         } else if (isMovedToPt) {
             status = 'Move to PT';
+        } else if (d.dp_status === 'Scheduled' || d.pt_status === 'Scheduled') {
+            status = 'Scheduled';
         } else if (d.dp_status === 'In Progress' || d.pt_status === 'In Progress') {
             status = 'In Progress';
         } else {
@@ -1046,3 +1114,18 @@ function exportNewsroomCsv() {
 function printNewsroomReport() {
     window.print();
 }
+
+// 🕒 Real-time client checker for due scheduled news posts
+setInterval(() => {
+    if (!NewsState.dispatches || NewsState.dispatches.length === 0) return;
+    const now = new Date();
+    const hasDueScheduled = NewsState.dispatches.some(d => {
+        const isSched = (d.dp_status === 'Scheduled' || d.pt_status === 'Scheduled');
+        if (!isSched || !d.scheduled_at) return false;
+        const schedTime = new Date(d.scheduled_at.replace(' ', 'T'));
+        return schedTime <= now;
+    });
+    if (hasDueScheduled) {
+        loadNewsroomDispatches(true);
+    }
+}, 30000);

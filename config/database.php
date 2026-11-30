@@ -523,6 +523,7 @@ function migratePermissionsSchema($pdo) {
             pt_status VARCHAR(50) DEFAULT '',
             moved_to_pt TINYINT(1) DEFAULT 0,
             pt_time VARCHAR(50),
+            scheduled_at DATETIME NULL,
             publisher_id INT NULL,
             publisher_name VARCHAR(150),
             remarks TEXT,
@@ -550,6 +551,7 @@ function migratePermissionsSchema($pdo) {
             pt_status VARCHAR(50) DEFAULT '',
             moved_to_pt TINYINT(1) DEFAULT 0,
             pt_time VARCHAR(50),
+            scheduled_at DATETIME NULL,
             publisher_id INT NULL,
             publisher_name VARCHAR(150),
             remarks TEXT,
@@ -594,6 +596,12 @@ function migratePermissionsSchema($pdo) {
         } catch (Exception $e) {}
         try {
             $pdo->exec("ALTER TABLE programming_dispatches ADD COLUMN moved_to_pt TINYINT(1) DEFAULT 0 AFTER pt_status");
+        } catch (Exception $e) {}
+        try {
+            $pdo->exec("ALTER TABLE newsroom_dispatches ADD COLUMN scheduled_at DATETIME NULL AFTER pt_time");
+        } catch (Exception $e) {}
+        try {
+            $pdo->exec("ALTER TABLE programming_dispatches ADD COLUMN scheduled_at DATETIME NULL AFTER pt_time");
         } catch (Exception $e) {}
 
         // Multi-Department Staff Assignment Schema (Shared Resources across departments)
@@ -1177,4 +1185,67 @@ function getHodManagedDepartmentIds($pdo, $userId, $userDeptId = 0) {
     }
 
     return array_values(array_unique(array_filter($deptIds)));
+}
+
+/**
+ * Auto-publish scheduled dispatches where scheduled_at <= NOW().
+ * Automatically transitions status to 'Published' (or 'Published on PT' for PT),
+ * and sets dp_time / pt_time to the scheduled time.
+ */
+function autoPublishScheduledDispatches(PDO $pdo, string $tableName = 'both') {
+    $tables = ($tableName === 'both') ? ['newsroom_dispatches', 'programming_dispatches'] : [$tableName];
+    
+    foreach ($tables as $tbl) {
+        if (!in_array($tbl, ['newsroom_dispatches', 'programming_dispatches'], true)) {
+            continue;
+        }
+
+        try {
+            // 1. Pakistan Today channel or moved_to_pt = 1
+            $pdo->exec("
+                UPDATE {$tbl}
+                SET pt_status = 'Published',
+                    dp_status = 'Published on PT',
+                    pt_time = COALESCE(DATE_FORMAT(scheduled_at, '%h:%i:%s %p'), DATE_FORMAT(NOW(), '%h:%i:%s %p')),
+                    dp_time = COALESCE(DATE_FORMAT(scheduled_at, '%h:%i:%s %p'), DATE_FORMAT(NOW(), '%h:%i:%s %p')),
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE (dp_status = 'Scheduled' OR pt_status = 'Scheduled')
+                  AND scheduled_at IS NOT NULL
+                  AND scheduled_at <= NOW()
+                  AND (channel = 'Pakistan Today' OR moved_to_pt = 1)
+            ");
+
+            // 2. Both channels (All Channels or Both)
+            $pdo->exec("
+                UPDATE {$tbl}
+                SET dp_status = 'Published',
+                    pt_status = 'Published',
+                    dp_time = COALESCE(DATE_FORMAT(scheduled_at, '%h:%i:%s %p'), DATE_FORMAT(NOW(), '%h:%i:%s %p')),
+                    pt_time = COALESCE(DATE_FORMAT(scheduled_at, '%h:%i:%s %p'), DATE_FORMAT(NOW(), '%h:%i:%s %p')),
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE (dp_status = 'Scheduled' OR pt_status = 'Scheduled')
+                  AND scheduled_at IS NOT NULL
+                  AND scheduled_at <= NOW()
+                  AND (channel = 'All Channels' OR channel = 'Both')
+            ");
+
+            // 3. Discover Pakistan channel
+            $pdo->exec("
+                UPDATE {$tbl}
+                SET dp_status = 'Published',
+                    pt_status = 'N/A',
+                    dp_time = COALESCE(DATE_FORMAT(scheduled_at, '%h:%i:%s %p'), DATE_FORMAT(NOW(), '%h:%i:%s %p')),
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE (dp_status = 'Scheduled' OR pt_status = 'Scheduled')
+                  AND scheduled_at IS NOT NULL
+                  AND scheduled_at <= NOW()
+                  AND channel != 'Pakistan Today'
+                  AND channel != 'All Channels'
+                  AND channel != 'Both'
+                  AND (moved_to_pt = 0 OR moved_to_pt IS NULL)
+            ");
+        } catch (Exception $e) {
+            // Silently ignore if column does not exist yet during migration
+        }
+    }
 }

@@ -488,22 +488,32 @@ class ZKTecoAttendanceService {
         $prevSheet = $stmtPrev->fetch(PDO::FETCH_ASSOC);
 
         $isOvernightCheckout = false;
-        if ($prevSheet) {
+        // CRITICAL GUARD 1: An explicit Check-In punch from the machine is NEVER an overnight check-out!
+        // The employee has arrived to start their new shift today.
+        if ($prevSheet && !$isExplicitCheckIn) {
             $prevInStr = !empty($prevSheet['biometric_in_time']) ? $prevSheet['biometric_in_time'] : (!empty($prevSheet['check_in_time']) ? $prevSheet['check_in_time'] : null);
+            
+            // CRITICAL GUARD 2: Yesterday's shift MUST BE OPEN (unclosed)!
+            // If yesterday's shift already has a check_out_time, biometric_out_time, or is locked,
+            // that shift was ALREADY completed and closed! A new punch next morning must NEVER overwrite it.
+            $prevHasOut = !empty($prevSheet['check_out_time']) || !empty($prevSheet['biometric_out_time']) || !empty($prevSheet['is_locked']);
 
-            if ($prevInStr) {
+            if ($prevInStr && !$prevHasOut) {
                 $prevInTs = strtotime($prevDate . ' ' . $prevInStr);
+                $prevInHour = $prevInTs ? (int)date('H', $prevInTs) : 0;
                 $elapsedSinceIn = ($prevInTs && $curTs > $prevInTs) ? ($curTs - $prevInTs) : 0;
 
                 // Check if today already has its own active check-in prior to this punch
                 $todayHasIn = $sheet && (!empty($sheet['biometric_in_time']) || !empty($sheet['check_in_time']));
 
                 // Overnight shift completion criteria:
-                // 1. Shift duration between 45 minutes and 18 hours (e.g. checked in yesterday, punching out next morning)
-                // 2. Punch is in early morning window (before 10:00 AM) OR machine punch state explicitly says check_out
-                // 3. Today's sheet does not have an active check-in
-                if ($elapsedSinceIn >= 2700 && $elapsedSinceIn <= 64800 && !$todayHasIn) {
-                    if ($punchHour < 10 || $isExplicitCheckOut) {
+                // 1. Yesterday's shift started in afternoon/evening/night (>= 12:00 PM)
+                // 2. Shift duration between 45 minutes and 14 hours (e.g. 4 PM - 12:30 AM, 6 PM - 2 AM, 8 PM - 6 AM)
+                // 3. Punch occurs in early hours (< 08:00 AM) OR machine punch state explicitly says check_out
+                // 4. Today's sheet does not already have an active check-in
+                // 5. Punch state is NOT an explicit check-in
+                if ($prevInHour >= 12 && $elapsedSinceIn >= 2700 && $elapsedSinceIn <= 50400 && !$todayHasIn) {
+                    if ($punchHour < 8 || $isExplicitCheckOut) {
                         $isOvernightCheckout = true;
                     }
                 }
@@ -1014,27 +1024,34 @@ class ZKTecoAttendanceService {
 
                     if ($prevSheet) {
                         $prevInStr = !empty($prevSheet['biometric_in_time']) ? $prevSheet['biometric_in_time'] : (!empty($prevSheet['check_in_time']) ? $prevSheet['check_in_time'] : null);
-                        if ($prevInStr) {
+                        $prevHasOut = !empty($prevSheet['check_out_time']) || !empty($prevSheet['biometric_out_time']) || !empty($prevSheet['is_locked']);
+                        
+                        if ($prevInStr && !$prevHasOut) {
                             $prevInTs = strtotime($prevDate . ' ' . $prevInStr);
+                            $prevInHour = $prevInTs ? (int)date('H', $prevInTs) : 0;
                             $overnightOutTs = $outTs;
                             $dutySecs = max(0, $overnightOutTs - $prevInTs);
-                            $h = floor($dutySecs / 3600);
-                            $m = floor(($dutySecs % 3600) / 60);
-                            $dutyFormatted = sprintf('%02d:%02d:00', $h, $m);
+                            
+                            // Only heal to prevSheet if yesterday started afternoon/evening and duty <= 14 hours
+                            if ($prevInHour >= 12 && $dutySecs >= 2700 && $dutySecs <= 50400) {
+                                $h = floor($dutySecs / 3600);
+                                $m = floor(($dutySecs % 3600) / 60);
+                                $dutyFormatted = sprintf('%02d:%02d:00', $h, $m);
 
-                            $this->pdo->prepare("
-                                UPDATE daily_sheets
-                                SET biometric_out_time = ?,
-                                    biometric_duty_hours = ?,
-                                    biometric_duty_seconds = ?,
-                                    check_out_time = IF(check_out_time IS NULL OR check_out_time = '', ?, check_out_time),
-                                    total_duty_hours = IF(total_duty_hours IS NULL OR total_duty_hours = '', ?, total_duty_hours),
-                                    total_duty_seconds = IF(total_duty_seconds IS NULL OR total_duty_seconds = 0, ?, total_duty_seconds),
-                                    is_locked = 1,
-                                    locked_at = COALESCE(locked_at, CURRENT_TIMESTAMP),
-                                    remarks = CONCAT(COALESCE(remarks, ''), IF(remarks IS NULL OR remarks = '', '', '\n'), ?)
-                                WHERE id = ?
-                            ")->execute([$outStr, $dutyFormatted, $dutySecs, $outStr, $dutyFormatted, $dutySecs, "[Biometric] Overnight Out at {$outStr} (Duty: {$dutyFormatted})", $prevSheet['id']]);
+                                $this->pdo->prepare("
+                                    UPDATE daily_sheets
+                                    SET biometric_out_time = ?,
+                                        biometric_duty_hours = ?,
+                                        biometric_duty_seconds = ?,
+                                        check_out_time = IF(check_out_time IS NULL OR check_out_time = '', ?, check_out_time),
+                                        total_duty_hours = IF(total_duty_hours IS NULL OR total_duty_hours = '', ?, total_duty_hours),
+                                        total_duty_seconds = IF(total_duty_seconds IS NULL OR total_duty_seconds = 0, ?, total_duty_seconds),
+                                        is_locked = 1,
+                                        locked_at = COALESCE(locked_at, CURRENT_TIMESTAMP),
+                                        remarks = CONCAT(COALESCE(remarks, ''), IF(remarks IS NULL OR remarks = '', '', '\n'), ?)
+                                    WHERE id = ?
+                                ")->execute([$outStr, $dutyFormatted, $dutySecs, $outStr, $dutyFormatted, $dutySecs, "[Biometric] Overnight Out at {$outStr} (Duty: {$dutyFormatted})", $prevSheet['id']]);
+                            }
                         }
                     }
 

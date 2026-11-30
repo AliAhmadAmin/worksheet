@@ -509,9 +509,10 @@ switch ($action) {
         $lateExcusedReason = isset($data['late_excused_reason']) ? trim($data['late_excused_reason']) : ($sheet['late_excused_reason'] ?? null);
 
         if ($sheet) {
+            $syncBioOut = !empty($outTime) ? $outTime : null;
             $update = $pdo->prepare("
                 UPDATE daily_sheets 
-                SET check_in_time = ?, check_out_time = ?, total_duty_hours = ?, total_duty_seconds = ?, 
+                SET check_in_time = ?, check_out_time = ?, biometric_out_time = ?, total_duty_hours = ?, total_duty_seconds = ?, 
                     is_late = ?, late_minutes = ?, late_excused = ?, late_excused_reason = ?, effective_shift_timing = ?,
                     day_type = ?, holiday_reason = ?, holiday_marked_by = ?, is_locked = ?, updated_at = CURRENT_TIMESTAMP 
                 WHERE id = ?
@@ -519,6 +520,7 @@ switch ($action) {
             $update->execute([
                 !empty($inTime) ? $inTime : null,
                 !empty($outTime) ? $outTime : null,
+                $syncBioOut,
                 $dutyFormatted,
                 $dutySeconds,
                 $isLate,

@@ -1899,3 +1899,231 @@ setInterval(() => {
         } catch (e) {}
     }
 }, 60000);
+
+// ==========================================
+// 🕒 GLOBAL DISPATCH SCHEDULE MODAL HANDLERS
+// ==========================================
+let _activeScheduleSelectEl = null;
+
+function openScheduleDispatchModal(id, moduleType = 'newsroom', selectEl = null) {
+    _activeScheduleSelectEl = selectEl;
+    const modal = document.getElementById('schedule-dispatch-modal');
+    if (!modal) return;
+
+    let item = null;
+    if (moduleType === 'newsroom' && typeof NewsState !== 'undefined' && NewsState.dispatches) {
+        item = NewsState.dispatches.find(d => d.id == id);
+    } else if (moduleType === 'programming' && typeof ProgState !== 'undefined' && ProgState.dispatches) {
+        item = ProgState.dispatches.find(d => d.id == id);
+    }
+
+    const idInput = document.getElementById('schedule-dispatch-id');
+    const typeInput = document.getElementById('schedule-dispatch-type');
+    const revertInput = document.getElementById('schedule-dispatch-revert-val');
+
+    if (idInput) idInput.value = id;
+    if (typeInput) typeInput.value = moduleType;
+    if (revertInput) revertInput.value = selectEl ? (selectEl.dataset.prevVal || selectEl.value || 'Pending') : '';
+
+    const titleEl = document.getElementById('schedule-dispatch-title');
+    const channelBadgeEl = document.getElementById('schedule-dispatch-channel-badge');
+    const moduleBadgeEl = document.getElementById('schedule-dispatch-module-badge');
+    const metaEl = document.getElementById('schedule-dispatch-meta');
+    const datetimeInput = document.getElementById('schedule-dispatch-datetime');
+
+    if (item) {
+        if (titleEl) titleEl.textContent = item.title || 'Untitled Dispatch';
+        if (moduleBadgeEl) moduleBadgeEl.textContent = (moduleType === 'newsroom') ? '📺 Newsroom Dispatch' : '📡 Programming Dispatch';
+        if (metaEl) {
+            metaEl.innerHTML = `<span>👤 ${escapeHtml(item.sender_name || 'Sender')}</span> • <span>📅 ${escapeHtml(item.dispatch_date || '')}</span>`;
+        }
+        if (channelBadgeEl) {
+            const isPT = (item.channel === 'Pakistan Today' || item.moved_to_pt == 1);
+            const isBoth = (item.channel === 'All Channels' || item.channel === 'Both');
+            channelBadgeEl.innerHTML = isBoth 
+                ? '<span style="background: rgba(99, 102, 241, 0.12); color: #6366f1; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 11px;">🌐 Both</span>'
+                : (isPT 
+                    ? '<span style="background: rgba(220, 38, 38, 0.12); color: #dc2626; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 11px;">🔴 Pakistan Today</span>'
+                    : '<span style="background: rgba(22, 163, 74, 0.12); color: #16a34a; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 11px;">🟢 Discover Pakistan</span>');
+        }
+
+        // Set initial datetime
+        if (datetimeInput) {
+            if (item.scheduled_at) {
+                datetimeInput.value = item.scheduled_at.substring(0, 16).replace(' ', 'T');
+            } else {
+                // Default to +30 minutes rounded to nearest 5 minutes
+                const defaultDate = new Date(Date.now() + 30 * 60 * 1000);
+                defaultDate.setMinutes(Math.ceil(defaultDate.getMinutes() / 5) * 5);
+                defaultDate.setSeconds(0);
+                defaultDate.setMilliseconds(0);
+                const localIso = new Date(defaultDate.getTime() - defaultDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+                datetimeInput.value = localIso;
+            }
+        }
+    } else {
+        if (titleEl) titleEl.textContent = `Dispatch #${id}`;
+        if (datetimeInput && !datetimeInput.value) {
+            const defaultDate = new Date(Date.now() + 30 * 60 * 1000);
+            const localIso = new Date(defaultDate.getTime() - defaultDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+            datetimeInput.value = localIso;
+        }
+    }
+
+    if (typeof openModal === 'function') {
+        openModal('schedule-dispatch-modal');
+    } else {
+        modal.classList.add('active');
+    }
+}
+
+function closeScheduleDispatchModal() {
+    const revertVal = document.getElementById('schedule-dispatch-revert-val')?.value;
+    if (_activeScheduleSelectEl && revertVal && revertVal !== 'Scheduled') {
+        _activeScheduleSelectEl.value = revertVal;
+    }
+    _activeScheduleSelectEl = null;
+
+    if (typeof closeModal === 'function') {
+        closeModal('schedule-dispatch-modal');
+    } else {
+        document.getElementById('schedule-dispatch-modal')?.classList.remove('active');
+    }
+}
+
+function setSchedulePreset(presetKey) {
+    const datetimeInput = document.getElementById('schedule-dispatch-datetime');
+    if (!datetimeInput) return;
+
+    const now = new Date();
+    let target = new Date();
+
+    switch (presetKey) {
+        case '15m':
+            target = new Date(now.getTime() + 15 * 60 * 1000);
+            break;
+        case '30m':
+            target = new Date(now.getTime() + 30 * 60 * 1000);
+            break;
+        case '1h':
+            target = new Date(now.getTime() + 60 * 60 * 1000);
+            break;
+        case '2h':
+            target = new Date(now.getTime() + 120 * 60 * 1000);
+            break;
+        case 'today_6pm':
+            target.setHours(18, 0, 0, 0);
+            if (target <= now) target.setDate(target.getDate() + 1);
+            break;
+        case 'today_9pm':
+            target.setHours(21, 0, 0, 0);
+            if (target <= now) target.setDate(target.getDate() + 1);
+            break;
+        case 'tomorrow_10am':
+            target.setDate(target.getDate() + 1);
+            target.setHours(10, 0, 0, 0);
+            break;
+        case 'tomorrow_2pm':
+            target.setDate(target.getDate() + 1);
+            target.setHours(14, 0, 0, 0);
+            break;
+    }
+
+    const localIso = new Date(target.getTime() - target.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    datetimeInput.value = localIso;
+
+    datetimeInput.style.transition = 'box-shadow 0.2s ease, border-color 0.2s ease';
+    datetimeInput.style.boxShadow = '0 0 0 3px rgba(2, 132, 199, 0.35)';
+    setTimeout(() => {
+        datetimeInput.style.boxShadow = 'none';
+    }, 400);
+}
+
+async function handleConfirmScheduleDispatch(event) {
+    if (event && event.preventDefault) event.preventDefault();
+
+    const id = document.getElementById('schedule-dispatch-id')?.value;
+    const moduleType = document.getElementById('schedule-dispatch-type')?.value || 'newsroom';
+    const datetimeVal = document.getElementById('schedule-dispatch-datetime')?.value;
+
+    if (!id || !datetimeVal) {
+        if (typeof showToast === 'function') showToast("Please pick a valid scheduled date & time.", "warning");
+        return;
+    }
+
+    const apiUrl = (moduleType === 'programming') ? 'api/programming.php' : 'api/newsroom.php';
+    const submitBtn = document.getElementById('btn-submit-schedule-dispatch');
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span>⏳</span> Scheduling...';
+    }
+
+    try {
+        const payload = {
+            action: 'update_status',
+            id: id,
+            status: 'Scheduled',
+            scheduled_at: datetimeVal
+        };
+
+        const res = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+
+        if (data.success) {
+            _activeScheduleSelectEl = null; // Do not revert
+            const d = new Date(datetimeVal);
+            const formattedTime = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+            if (typeof showToast === 'function') {
+                showToast(`Story scheduled to publish at ${formattedTime}!`, "success");
+            }
+            if (typeof closeModal === 'function') {
+                closeModal('schedule-dispatch-modal');
+            } else {
+                document.getElementById('schedule-dispatch-modal')?.classList.remove('active');
+            }
+
+            if (moduleType === 'programming' && typeof loadProgrammingDispatches === 'function') {
+                loadProgrammingDispatches();
+            } else if (typeof loadNewsroomDispatches === 'function') {
+                loadNewsroomDispatches();
+            }
+        } else {
+            if (typeof showToast === 'function') {
+                showToast(data.message || "Failed to schedule story.", "error");
+            }
+        }
+    } catch (err) {
+        console.error("Error scheduling dispatch:", err);
+        if (typeof showToast === 'function') {
+            showToast("Network error scheduling story.", "error");
+        }
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<span>🕒</span> Confirm & Schedule';
+        }
+    }
+}
+
+function formatScheduledDisplay(scheduledAt, fallbackTime) {
+    if (scheduledAt) {
+        try {
+            const dt = new Date(scheduledAt.replace(' ', 'T'));
+            if (!isNaN(dt.getTime())) {
+                const now = new Date();
+                const isToday = dt.toDateString() === now.toDateString();
+                const timeStr = dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+                if (isToday) {
+                    return timeStr;
+                }
+                const dateStr = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                return `${dateStr}, ${timeStr}`;
+            }
+        } catch (e) {}
+    }
+    return fallbackTime || 'Scheduled';
+}
