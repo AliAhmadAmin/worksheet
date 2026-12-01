@@ -5,9 +5,9 @@ if (empty($currentPortal)) {
     $userParentDeptPortal = strtolower($authUser['parent_dept_name'] ?? '');
     $isGlobalAdminPortal = in_array($userRolePortal, ['super_admin', 'admin']);
 
-    if ($isGlobalAdminPortal && !empty($_SESSION['active_portal'])) {
-        $currentPortal = $_SESSION['active_portal'];
-    } elseif ($userRolePortal === 'hr' || (stripos($userDeptPortal, 'hr') !== false && $userRolePortal !== 'hod') || ($userRolePortal === 'hod' && stripos($userDeptPortal, 'hr') !== false)) {
+    if ($isGlobalAdminPortal) {
+        $currentPortal = !empty($_SESSION['active_portal']) ? $_SESSION['active_portal'] : 'hr';
+    } elseif ($userRolePortal === 'hr' || stripos($userDeptPortal, 'hr') !== false || stripos($userDeptPortal, 'human resource') !== false || (!empty($authUser['can_manage_hr']) && !in_array($userRolePortal, ['hod', 'deputy_hod']))) {
         $currentPortal = 'hr';
     } elseif (stripos($userDeptPortal, 'news') !== false || stripos($userParentDeptPortal, 'news') !== false) {
         $currentPortal = 'newsroom';
@@ -25,8 +25,11 @@ $navDesig = htmlspecialchars($authUser['designation'] ?? ($authUser['role'] ?? '
 $navAvatar = $authUser['avatar'] ?? null;
 $navRoleClass = strtolower($authUser['role'] ?? 'employee');
 $userRole = strtolower($authUser['role'] ?? '');
+$navDeptLower = strtolower($authUser['department_name'] ?? '');
+$isGlobalAdminNav = in_array($userRole, ['super_admin', 'admin']);
+$isHrNav = ($userRole === 'hr' || stripos($navDeptLower, 'hr') !== false || stripos($navDeptLower, 'human resource') !== false || (!empty($authUser['can_manage_hr']) && !in_array($userRole, ['hod', 'deputy_hod'])));
 $isHodNav = in_array($userRole, ['hod', 'deputy_hod']);
-$brandHomeUrl = $isHodNav ? 'attendance.php' : 'index.php';
+$brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : ($isHodNav ? 'attendance.php' : 'index.php');
 ?>
 
 <!-- Mobile Top Header Bar -->

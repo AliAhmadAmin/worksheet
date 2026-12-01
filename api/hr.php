@@ -30,9 +30,11 @@ $stmtUserCheck = $pdo->prepare("
 $stmtUserCheck->execute([$currentUserId]);
 $currentUserObj = $stmtUserCheck->fetch() ?: [];
 
-$currentUserRole = $currentUserObj['role'] ?? ($_SESSION['role'] ?? 'employee');
-$isHod = ($currentUserRole === 'hod' || (stripos($currentUserObj['designation'] ?? '', 'HOD') !== false && !in_array($currentUserRole, ['super_admin', 'admin'])));
-$isAdmin = ($currentUserRole === 'admin' || $currentUserRole === 'super_admin' || $currentUserRole === 'hr' || (isset($currentUserObj['department_name']) && strtolower($currentUserObj['department_name']) === 'hr'));
+$currentUserRole = strtolower($currentUserObj['role'] ?? ($_SESSION['role'] ?? 'employee'));
+$currDeptNameLower = strtolower($currentUserObj['department_name'] ?? '');
+$isHrDeptApi = (stripos($currDeptNameLower, 'hr') !== false || stripos($currDeptNameLower, 'human resource') !== false);
+$isAdmin = ($currentUserRole === 'admin' || $currentUserRole === 'super_admin' || $currentUserRole === 'hr' || $isHrDeptApi);
+$isHod = !$isAdmin && ($currentUserRole === 'hod' || $currentUserRole === 'deputy_hod' || stripos($currentUserObj['designation'] ?? '', 'HOD') !== false);
 $canManageHr = ($isAdmin || (!empty($currentUserObj['can_manage_hr']) && !$isHod));
 $userDeptId = (int)($currentUserObj['department_id'] ?? 0);
 
@@ -69,10 +71,17 @@ switch ($action) {
         $stmtActive = $pdo->query("SELECT COUNT(*) FROM employees WHERE is_active = 1");
         $activeStaffCount = (int)$stmtActive->fetchColumn();
 
-        // Today's Checked-In Count
+        // Today's Checked-In Count & Late Arrivals Count
         $stmtTodayPresent = $pdo->prepare("SELECT COUNT(*) FROM daily_sheets WHERE sheet_date = ? AND (check_in_time IS NOT NULL OR total_duty_seconds > 0)");
         $stmtTodayPresent->execute([$todayDate]);
         $todayPresentCount = (int)$stmtTodayPresent->fetchColumn();
+
+        $todayLateCount = 0;
+        try {
+            $stmtTodayLate = $pdo->prepare("SELECT COUNT(*) FROM daily_sheets WHERE sheet_date = ? AND check_in_time IS NOT NULL AND is_late = 1 AND (late_excused = 0 OR late_excused IS NULL)");
+            $stmtTodayLate->execute([$todayDate]);
+            $todayLateCount = (int)$stmtTodayLate->fetchColumn();
+        } catch (Throwable $e) {}
 
         // Today's Staff On Leave
         $stmtOnLeave = $pdo->prepare("
@@ -242,6 +251,7 @@ switch ($action) {
         // Department Attendance Breakdown for Today
         $stmtDeptAtt = $pdo->prepare("
             SELECT 
+                COALESCE(d.id, 0) as department_id,
                 COALESCE(d.name, 'General') as department_name,
                 COUNT(DISTINCT e.id) as total_staff,
                 COUNT(DISTINCT ds.employee_id) as present_staff
@@ -249,11 +259,120 @@ switch ($action) {
             LEFT JOIN departments d ON e.department_id = d.id
             LEFT JOIN daily_sheets ds ON e.id = ds.employee_id AND ds.sheet_date = ? AND (ds.check_in_time IS NOT NULL OR ds.total_duty_seconds > 0)
             WHERE e.is_active = 1
-            GROUP BY d.name
-            ORDER BY total_staff DESC
+            GROUP BY d.id, d.name
+            ORDER BY present_staff DESC, total_staff DESC
         ");
         $stmtDeptAtt->execute([$todayDate]);
         $deptAttendanceStats = $stmtDeptAtt->fetchAll();
+
+        // Pending Fuel, Travel & Food Claims (Count + Top 8 List)
+        $pendingClaimsCount = 0;
+        $pendingClaimsList = [];
+        try {
+            if ($canManageHr) {
+                $pendingClaimsCount = (int)$pdo->query("SELECT COUNT(*) FROM hr_claims WHERE status = 'pending'")->fetchColumn();
+                $stmtClaimsList = $pdo->query("
+                    SELECT c.*, e.name as employee_name, e.designation, e.avatar, d.name as department_name
+                    FROM hr_claims c
+                    JOIN employees e ON c.employee_id = e.id
+                    LEFT JOIN departments d ON e.department_id = d.id
+                    WHERE c.status = 'pending'
+                    ORDER BY c.claim_date DESC, c.id DESC
+                    LIMIT 8
+                ");
+                $pendingClaimsList = $stmtClaimsList ? $stmtClaimsList->fetchAll() : [];
+            } elseif ($isHod) {
+                $stmtCC = $pdo->prepare("SELECT COUNT(*) FROM hr_claims c JOIN employees e ON c.employee_id = e.id WHERE c.status = 'pending' AND e.department_id = ?");
+                $stmtCC->execute([$userDeptId]);
+                $pendingClaimsCount = (int)$stmtCC->fetchColumn();
+                $stmtClaimsList = $pdo->prepare("
+                    SELECT c.*, e.name as employee_name, e.designation, e.avatar, d.name as department_name
+                    FROM hr_claims c
+                    JOIN employees e ON c.employee_id = e.id
+                    LEFT JOIN departments d ON e.department_id = d.id
+                    WHERE c.status = 'pending' AND e.department_id = ?
+                    ORDER BY c.claim_date DESC, c.id DESC
+                    LIMIT 8
+                ");
+                $stmtClaimsList->execute([$userDeptId]);
+                $pendingClaimsList = $stmtClaimsList->fetchAll();
+            }
+        } catch (Throwable $e) {}
+
+        // Monthly Fines Summary
+        $monthFinesCount = 0;
+        $monthFinesTotal = 0.0;
+        try {
+            $stmtMF = $pdo->prepare("SELECT COUNT(*) as cnt, COALESCE(SUM(amount), 0) as total_amt FROM hr_fines WHERE status = 'applied' AND salary_month = ?");
+            $stmtMF->execute([date('Y-m')]);
+            $mfRow = $stmtMF->fetch() ?: [];
+            $monthFinesCount = (int)($mfRow['cnt'] ?? 0);
+            $monthFinesTotal = (float)($mfRow['total_amt'] ?? 0);
+        } catch (Throwable $e) {}
+
+        // 7-Day Attendance & Punctuality Trend (last 7 calendar days including today)
+        $trendStart = date('Y-m-d', strtotime('-6 days'));
+        $trendMap = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $dTs = strtotime("-{$i} days");
+            $dKey = date('Y-m-d', $dTs);
+            $trendMap[$dKey] = [
+                'date' => $dKey,
+                'day_label' => ($i === 0) ? 'Today' : date('D', $dTs),
+                'short_date' => date('M j', $dTs),
+                'on_time' => 0,
+                'late' => 0,
+                'on_leave' => 0,
+                'present' => 0,
+                'attendance_pct' => 0
+            ];
+        }
+
+        try {
+            $stmtTrendSheets = $pdo->prepare("
+                SELECT sheet_date,
+                       COUNT(DISTINCT employee_id) as present_cnt,
+                       COUNT(DISTINCT CASE WHEN is_late = 1 AND (late_excused = 0 OR late_excused IS NULL) THEN employee_id END) as late_cnt
+                FROM daily_sheets
+                WHERE sheet_date BETWEEN ? AND ?
+                  AND (check_in_time IS NOT NULL OR total_duty_seconds > 0)
+                GROUP BY sheet_date
+            ");
+            $stmtTrendSheets->execute([$trendStart, $todayDate]);
+            foreach ($stmtTrendSheets->fetchAll(PDO::FETCH_ASSOC) as $tr) {
+                $dk = $tr['sheet_date'];
+                if (isset($trendMap[$dk])) {
+                    $pCnt = (int)$tr['present_cnt'];
+                    $lCnt = min($pCnt, (int)$tr['late_cnt']);
+                    $trendMap[$dk]['present'] = $pCnt;
+                    $trendMap[$dk]['late'] = $lCnt;
+                    $trendMap[$dk]['on_time'] = max(0, $pCnt - $lCnt);
+                    $trendMap[$dk]['attendance_pct'] = $activeStaffCount > 0 ? (int)round(($pCnt / $activeStaffCount) * 100) : 0;
+                }
+            }
+
+            $stmtTrendLeaves = $pdo->prepare("
+                SELECT employee_id, start_date, end_date
+                FROM hr_leaves
+                WHERE status = 'approved'
+                  AND end_date >= ?
+                  AND start_date <= ?
+            ");
+            $stmtTrendLeaves->execute([$trendStart, $todayDate]);
+            $leaveEmpByDay = [];
+            foreach ($stmtTrendLeaves->fetchAll(PDO::FETCH_ASSOC) as $lv) {
+                foreach ($trendMap as $dk => $_) {
+                    if ($dk >= $lv['start_date'] && $dk <= $lv['end_date']) {
+                        $leaveEmpByDay[$dk][(int)$lv['employee_id']] = true;
+                    }
+                }
+            }
+            foreach ($leaveEmpByDay as $dk => $emps) {
+                $trendMap[$dk]['on_leave'] = count($emps);
+            }
+        } catch (Throwable $e) {}
+
+        $attendanceTrend7d = array_values($trendMap);
 
         // Company-wide Approved Leaves taken this month
         $currentMonth = date('Y-m');
@@ -271,20 +390,32 @@ switch ($action) {
             $companyLeaveStats['total_days'] += (float)$row['total_days'];
         }
 
+        $todayOnLeaveCount = count($todayOnLeaveStaff);
+        $todayOnTimeCount = max(0, $todayPresentCount - $todayLateCount);
+        $todayAbsentCount = max(0, $activeStaffCount - $todayPresentCount - $todayOnLeaveCount);
+
         echo json_encode([
             'success' => true,
             'overview' => [
                 'pending_leaves' => $pendingLeavesCount,
                 'approved_this_month' => $approvedThisMonthCount,
                 'pending_loans' => $pendingLoansCount,
+                'pending_claims' => $pendingClaimsCount,
                 'active_loans_count' => (int)$activeLoanRow['COUNT(*)'],
                 'active_loans_balance' => (float)$activeLoanRow['total_balance'],
+                'month_fines_count' => $monthFinesCount,
+                'month_fines_total' => $monthFinesTotal,
                 'active_staff' => $activeStaffCount,
                 'today_present_count' => $todayPresentCount,
-                'today_on_leave_count' => count($todayOnLeaveStaff),
+                'today_on_time_count' => $todayOnTimeCount,
+                'today_late_count' => $todayLateCount,
+                'today_absent_count' => $todayAbsentCount,
+                'today_on_leave_count' => $todayOnLeaveCount,
                 'today_on_leave_staff' => $todayOnLeaveStaff,
+                'attendance_trend_7d' => $attendanceTrend7d,
                 'pending_leaves_list' => $pendingLeavesList,
                 'pending_loans_list' => $pendingLoansList,
+                'pending_claims_list' => $pendingClaimsList,
                 'active_notices' => $activeNotices,
                 'department_breakdown' => $deptBreakdown,
                 'department_attendance_stats' => $deptAttendanceStats,

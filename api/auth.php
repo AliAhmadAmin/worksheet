@@ -110,11 +110,11 @@ switch ($action) {
 
         $userRole = strtolower($user['role'] ?? '');
         $deptLower = strtolower($user['department_name'] ?? '');
+        $isHrDept = (stripos($deptLower, 'hr') !== false || stripos($deptLower, 'human resource') !== false);
+        $isHrUser = ($userRole === 'hr' || $isHrDept || (!empty($user['can_manage_hr']) && !in_array($userRole, ['hod', 'deputy_hod'])));
 
         // Initialize active portal accurately based on role and department
-        if ($userRole === 'super_admin' || $userRole === 'admin') {
-            $_SESSION['active_portal'] = 'digital';
-        } elseif ($userRole === 'hr' || (stripos($deptLower, 'hr') !== false && $userRole !== 'hod') || ($userRole === 'hod' && stripos($deptLower, 'hr') !== false)) {
+        if ($userRole === 'super_admin' || $userRole === 'admin' || $isHrUser) {
             $_SESSION['active_portal'] = 'hr';
         } elseif (stripos($deptLower, 'news') !== false) {
             $_SESSION['active_portal'] = 'newsroom';

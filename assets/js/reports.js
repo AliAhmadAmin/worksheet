@@ -220,7 +220,7 @@ function exportReportCSV() {
 // Live Attendance Board & Timesheet Analytics System
 let currentAttReportData = null;
 
-function switchAttendanceView(mode) {
+function switchAttendanceView(mode, skipLoad = false) {
     const liveSec = document.getElementById('att-view-live-section');
     const repSec = document.getElementById('att-view-report-section');
     const waSec = document.getElementById('att-view-whatsapp-section');
@@ -257,6 +257,8 @@ function switchAttendanceView(mode) {
         }
     });
 
+    if (skipLoad) return;
+
     if (mode === 'live' && typeof loadLiveAttendance === 'function') {
         loadLiveAttendance();
     } else if (mode === 'report') {
@@ -268,6 +270,37 @@ function switchAttendanceView(mode) {
         ZKTecoAtt.init();
     }
 }
+
+/**
+ * Jump directly from Live Shift Roster to an employee's Detailed Attendance Report & Timesheet.
+ */
+function openEmployeeDetailedAttendance(empId, targetDate = '') {
+    if (!empId) return;
+    switchAttendanceView('report', true);
+
+    // Align report month with the date currently viewed on the live roster
+    const monthInput = document.getElementById('rep-att-month-select');
+    if (monthInput && targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+        monthInput.value = targetDate.slice(0, 7);
+    }
+
+    // Clear any custom range so the full monthly timesheet for that employee displays cleanly
+    const startInput = document.getElementById('rep-att-start-date');
+    const endInput = document.getElementById('rep-att-end-date');
+    if (startInput) startInput.value = '';
+    if (endInput) endInput.value = '';
+
+    // Ensure department filter doesn't hide the clicked employee
+    const deptSelect = document.getElementById('rep-att-dept-select');
+    if (deptSelect && !deptSelect.disabled) {
+        deptSelect.value = 'all';
+    }
+
+    populateAttendanceReportEmployees();
+    selectRepAttEmpFromDropdown(empId);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+window.openEmployeeDetailedAttendance = openEmployeeDetailedAttendance;
 
 // Live Attendance Board for Admin & HR (State & Interactive Filter)
 let currentLiveAttendanceEmployees = [];
@@ -396,7 +429,11 @@ function renderLiveAttendanceTable() {
         AppState.currentUser.role === 'super_admin' ||
         AppState.currentUser.role === 'admin' ||
         AppState.currentUser.role === 'hr' ||
-        (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr')
+        (AppState.currentUser.department_name && (
+            AppState.currentUser.department_name.toLowerCase().includes('hr') ||
+            AppState.currentUser.department_name.toLowerCase().includes('human resource')
+        )) ||
+        (hasPermission('can_manage_hr') && !['hod', 'deputy_hod'].includes(AppState.currentUser.role))
     );
 
     const canAdjustShift = isSuperOrHr || (AppState.currentUser && AppState.currentUser.role === 'hod');
@@ -499,9 +536,16 @@ function renderLiveAttendanceTable() {
                 ? `<span style="font-size: 11px; font-weight: 700; color: #d97706;" title="Employee forgot to checkout. Duty hours not counted.">⚠️ Missing Out</span>`
                 : `<strong style="font-size: 13px; color: var(--text-dim);">-</strong>`);
 
+        const nameClickAction = isSuperOrHr
+            ? `openEmployeeDetailedAttendance(${emp.employee_id}, '${targetDate}')`
+            : (canInspect ? `inspectEmployeeWorksheet(${emp.employee_id}, '${targetDate}')` : '');
+        const nameClickTitle = isSuperOrHr
+            ? `Click to view ${escapeHtml(emp.name)}'s Detailed Attendance & Timesheet`
+            : (canInspect ? `Click to inspect ${escapeHtml(emp.name)}'s worksheet` : '');
+
         tr.innerHTML = `
             <td>
-                <div style="display: flex; align-items: center; gap: 8px; ${canInspect ? 'cursor: pointer;' : ''}" ${canInspect ? `onclick="inspectEmployeeWorksheet(${emp.employee_id}, '${targetDate}')"` : ''} title="${canInspect ? 'Click to inspect ' + escapeHtml(emp.name) + '\'s worksheet' : ''}">
+                <div style="display: flex; align-items: center; gap: 8px; ${nameClickAction ? 'cursor: pointer;' : ''}" ${nameClickAction ? `onclick="${nameClickAction}"` : ''} title="${nameClickTitle}">
                     ${avatarHtml}
                     <div>
                         <strong style="color: var(--text-main); font-size: 13px;">${escapeHtml(emp.name)}</strong>
@@ -582,9 +626,29 @@ function startLiveRosterPoller() {
     }, 15000); // Live real-time refresh every 15 seconds
 }
 
+let _liveAttendanceUrlParamsApplied = false;
 async function loadLiveAttendance(forceSync = false) {
     const tbody = document.getElementById('live-attendance-tbody');
     if (!tbody) return;
+
+    // Apply deep-link URL query filters once on initial page load (e.g. ?filter=late or ?dept_id=2)
+    if (!_liveAttendanceUrlParamsApplied) {
+        _liveAttendanceUrlParamsApplied = true;
+        try {
+            const params = new URLSearchParams(window.location.search);
+            const urlFilter = params.get('filter');
+            const urlDeptId = params.get('dept_id') || params.get('department_id');
+            if (urlFilter && ['all', 'working', 'checked_out', 'missing_out', 'absent', 'late', 'checked', 'pending'].includes(urlFilter)) {
+                currentLiveAttendanceFilter = urlFilter;
+            }
+            if (urlDeptId) {
+                const deptEl = document.getElementById('live-att-dept-filter');
+                if (deptEl && !deptEl.disabled && Array.from(deptEl.options).some(o => o.value == urlDeptId)) {
+                    deptEl.value = urlDeptId;
+                }
+            }
+        } catch (e) {}
+    }
 
     const targetDate = document.getElementById('attendance-board-date')?.value || new Date().toISOString().split('T')[0];
     const deptFilter = document.getElementById('live-att-dept-filter')?.value || 'all';
@@ -784,21 +848,61 @@ function renderRepAttEmpDropdownList(list) {
     container.innerHTML = html;
 }
 
-function toggleRepAttEmpDropdown() {
+function openRepAttEmpDropdown() {
     const menu = document.getElementById('rep-att-emp-dropdown-menu');
     const input = document.getElementById('rep-att-search-input');
     if (!menu) return;
+    menu.style.display = 'block';
+    const currentEmpVal = document.getElementById('rep-att-emp-select')?.value || 'all';
+    // If an employee is already selected, select the text so typing immediately searches, and show full list
+    if (currentEmpVal !== 'all') {
+        if (input) input.select();
+        filterRepAttEmpDropdown('');
+    } else {
+        filterRepAttEmpDropdown(input?.value || '');
+    }
+}
 
-    const isVisible = menu.style.display === 'block';
-    if (isVisible) {
+function handleRepAttSearchInput(query) {
+    const clearBtn = document.getElementById('rep-att-search-clear');
+    if (clearBtn) {
+        clearBtn.style.display = (query && query.trim()) ? 'inline-block' : 'none';
+    }
+    const menu = document.getElementById('rep-att-emp-dropdown-menu');
+    if (menu) menu.style.display = 'block';
+
+    filterRepAttEmpDropdown(query);
+
+    // Live-filter the All Employees Summary matrix just like Live Shift Roster
+    const currentEmpVal = document.getElementById('rep-att-emp-select')?.value || 'all';
+    if (currentEmpVal === 'all' && currentAttReportData) {
+        renderMultiEmployeeAttendanceMatrix(currentAttReportData);
+    }
+}
+
+function clearRepAttSearch() {
+    const input = document.getElementById('rep-att-search-input');
+    const clearBtn = document.getElementById('rep-att-search-clear');
+    const menu = document.getElementById('rep-att-emp-dropdown-menu');
+    if (input) input.value = '';
+    if (clearBtn) clearBtn.style.display = 'none';
+    if (menu) menu.style.display = 'none';
+
+    const currentEmpVal = document.getElementById('rep-att-emp-select')?.value || 'all';
+    if (currentEmpVal !== 'all') {
+        selectRepAttEmpFromDropdown('all');
+    } else if (currentAttReportData) {
+        renderMultiEmployeeAttendanceMatrix(currentAttReportData);
+    }
+}
+
+function toggleRepAttEmpDropdown() {
+    const menu = document.getElementById('rep-att-emp-dropdown-menu');
+    if (!menu) return;
+    if (menu.style.display === 'block') {
         menu.style.display = 'none';
     } else {
-        menu.style.display = 'block';
-        if (input) {
-            input.value = '';
-            filterRepAttEmpDropdown('');
-            setTimeout(() => input.focus(), 60);
-        }
+        openRepAttEmpDropdown();
     }
 }
 
@@ -853,16 +957,21 @@ function selectRepAttEmpFromDropdown(empId) {
     ];
     const currentSelectedEmp = allKnown.find(e => e && e.id == empId);
 
-    const btnLabel = document.getElementById('rep-att-emp-dropdown-selected-name');
-    if (btnLabel) {
+    // Sync unified search input & clear button (matching Live Shift Roster style)
+    const searchInput = document.getElementById('rep-att-search-input');
+    const clearBtn = document.getElementById('rep-att-search-clear');
+    if (searchInput) {
         if (empId === 'all') {
-            btnLabel.textContent = '👥 All Employees Summary';
+            searchInput.value = '';
+            if (clearBtn) clearBtn.style.display = 'none';
         } else if (currentSelectedEmp) {
-            btnLabel.textContent = `👤 ${currentSelectedEmp.name} (${currentSelectedEmp.designation || 'Staff'})`;
+            searchInput.value = currentSelectedEmp.name;
+            if (clearBtn) clearBtn.style.display = 'inline-block';
             const opt = select?.querySelector(`option[value="${empId}"]`);
             if (opt) opt.textContent = `${currentSelectedEmp.name} (${currentSelectedEmp.designation || 'Staff'})`;
         } else {
-            btnLabel.textContent = `👤 Employee #${empId}`;
+            searchInput.value = `Employee #${empId}`;
+            if (clearBtn) clearBtn.style.display = 'inline-block';
         }
     }
 
@@ -883,7 +992,7 @@ async function loadAttendanceReport(targetEmpId = null) {
     const monthSelect = document.getElementById('rep-att-month-select')?.value || new Date().toISOString().slice(0, 7);
     const startDate = document.getElementById('rep-att-start-date')?.value || '';
     const endDate = document.getElementById('rep-att-end-date')?.value || '';
-    const standardHours = document.getElementById('rep-att-standard-hours')?.value || '8';
+    const standardHours = document.getElementById('rep-att-standard-hours')?.value || 'auto';
 
     const clearDatesBtn = document.getElementById('rep-att-clear-dates-btn');
     if (clearDatesBtn) {
@@ -1363,13 +1472,36 @@ function renderMultiEmployeeAttendanceMatrix(data) {
     const container = document.getElementById('rep-att-table-container');
     if (!container) return;
 
-    if (data.report_data.length === 0) {
-        container.innerHTML = '<div style="text-align: center; padding: 40px; color: var(--text-muted);">No employee records found matching current filters.</div>';
+    const searchQuery = (document.getElementById('rep-att-search-input')?.value || '').toLowerCase().trim();
+    let list = data.report_data || [];
+
+    if (searchQuery) {
+        const cleanQ = searchQuery.replace(/[^a-z0-9]/g, '');
+        list = list.filter(item => {
+            const emp = item.employee || {};
+            const name = (emp.name || '').toLowerCase();
+            const desig = (emp.designation || '').toLowerCase();
+            const dept = (emp.department_name || '').toLowerCase();
+            const code = (emp.emp_code || emp.employee_code || '').toLowerCase();
+            const autoCode = `dp-${String(emp.id || '').padStart(3, '0')}`.toLowerCase();
+            const cleanCode = code.replace(/[^a-z0-9]/g, '');
+            const cleanAuto = autoCode.replace(/[^a-z0-9]/g, '');
+            return name.includes(searchQuery) || desig.includes(searchQuery) || dept.includes(searchQuery) ||
+                code.includes(searchQuery) || autoCode.includes(searchQuery) ||
+                (cleanQ && cleanCode.includes(cleanQ)) || (cleanQ && cleanAuto.includes(cleanQ));
+        });
+    }
+
+    if (list.length === 0) {
+        container.innerHTML = `<div style="text-align: center; padding: 40px; color: var(--text-muted);">
+            <div style="font-size: 13.5px; font-weight: 700; margin-bottom: 6px;">${searchQuery ? `No employee matching "<strong>${escapeHtml(searchQuery)}</strong>" found.` : 'No employee records found matching current filters.'}</div>
+            ${searchQuery ? '<button type="button" class="btn btn-outline" style="font-size: 11px; padding: 4px 10px; margin-top: 6px;" onclick="clearRepAttSearch()">Clear Search</button>' : ''}
+        </div>`;
         return;
     }
 
     let rowsHtml = '';
-    data.report_data.forEach(item => {
+    list.forEach(item => {
         const emp = item.employee;
         const sum = item.summary;
 
@@ -1402,12 +1534,6 @@ function renderMultiEmployeeAttendanceMatrix(data) {
                         ${sum.hour_balance >= 0 ? '+' + sum.hour_balance : sum.hour_balance}h
                     </strong>
                 </td>
-                <td style="text-align: center;">
-                    ${(sum.total_mistakes || 0) > 0
-                        ? `<span class="badge" style="background: rgba(239, 68, 68, 0.12); color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.3); font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; cursor: pointer;" onclick="event.stopPropagation(); openMistakesModal(${emp.id}, '${escapeHtml(emp.name)}', AppState.selectedMonth, AppState.selectedYear)" title="Click to view all mistakes for ${escapeHtml(emp.name)}">⚠️ ${sum.total_mistakes}</span>`
-                        : `<span style="color: var(--text-dim); font-size: 11.5px;">0</span>`
-                    }
-                </td>
                 <td style="text-align: right;">
                     <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 700; white-space: nowrap;" onclick="event.stopPropagation(); selectEmployeeForReport(${emp.id})">
                         👁️ View
@@ -1421,7 +1547,7 @@ function renderMultiEmployeeAttendanceMatrix(data) {
         <div style="background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); overflow: hidden;">
             <div style="padding: 12px 18px; background: var(--bg-card-elevated); border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                 <h4 style="margin: 0; font-size: 14px; font-weight: 800; color: var(--text-main);">
-                    🏢 Company-Wide Staff Attendance & Duty Summary (${data.report_data.length} Employees)
+                    🏢 Company-Wide Staff Attendance & Duty Summary (${list.length}${list.length !== data.report_data.length ? ' of ' + data.report_data.length : ''} Employees)
                 </h4>
                 <small style="color: var(--primary); font-size: 11.5px; font-weight: 600;">👆 Click any employee row or "View" to open their full monthly timesheet</small>
             </div>
@@ -1440,7 +1566,6 @@ function renderMultiEmployeeAttendanceMatrix(data) {
                             <th>Duty Hours</th>
                             <th>Expected</th>
                             <th>Balance</th>
-                            <th title="Total Quality Mistakes in this period">⚠️ Mistakes</th>
                             <th style="text-align: right;">Action</th>
                         </tr>
                     </thead>

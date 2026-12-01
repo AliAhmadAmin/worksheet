@@ -224,6 +224,8 @@ async function loadDailyWorksheet(allowOvernightRedirect = true) {
         }
 
         AppState.currentSheet = data.sheet;
+        AppState.currentSheetEmployee = data.employee || null;
+        AppState.lastSheetMeta = data;
         AppState.currentEntries = data.entries || [];
         AppState.currentSheetMistakes = data.mistakes || [];
         AppState.viewingEmployeeId = empId;
@@ -293,6 +295,57 @@ async function loadDailyWorksheet(allowOvernightRedirect = true) {
         AppState.isLoadingSheet = false;
     }
 }
+
+/**
+ * Lightweight background attendance refresh for the currently open worksheet.
+ * Updates check-in/check-out time, late badge, and starts/stops the live duty timer
+ * WITHOUT wiping any unsaved rows the employee is currently typing.
+ */
+async function refreshWorksheetAttendanceSilently() {
+    if (AppState.isLoadingSheet) return;
+    const wsTab = document.getElementById('tab-worksheet');
+    if (!wsTab || !wsTab.classList.contains('active')) return;
+
+    const empId = getActiveWorksheetEmpId();
+    const date = AppState.selectedDate || AppState.currentDate || (typeof getLocalDateString === 'function' ? getLocalDateString() : '');
+    if (!empId || !date) return;
+
+    try {
+        const res = await fetch(`api/attendance.php?action=status&employee_id=${encodeURIComponent(empId)}&date=${encodeURIComponent(date)}`, {
+            cache: 'no-store'
+        });
+        const statusData = await res.json();
+        if (!statusData || !statusData.success || !statusData.sheet) return;
+
+        // Ensure user hasn't switched employee or date while request was in flight
+        if (getActiveWorksheetEmpId() != empId || (AppState.selectedDate || AppState.currentDate) !== date) return;
+
+        const prev = AppState.currentSheet || {};
+        const next = statusData.sheet;
+
+        const inChanged = (prev.check_in_time || '') !== (next.check_in_time || '');
+        const outChanged = (prev.check_out_time || '') !== (next.check_out_time || '');
+        const lockChanged = parseInt(prev.is_locked || 0, 10) !== parseInt(next.is_locked || 0, 10);
+
+        if (inChanged || outChanged || lockChanged) {
+            AppState.currentSheet = Object.assign({}, prev, next);
+            AppState.isLocked = parseInt(next.is_locked || 0, 10);
+            const empData = AppState.currentSheetEmployee || AppState.currentUser;
+            renderWorksheetHero(AppState.currentSheet, empData, AppState.lastSheetMeta || null);
+            updateLockBadge(AppState.isLocked, AppState.lastSheetMeta ? AppState.lastSheetMeta.can_edit : (AppState.isLocked === 0));
+
+            if (inChanged && next.check_in_time && !prev.check_in_time && typeof showToast === 'function') {
+                showToast(`✅ Biometric Check-In synced (${next.check_in_time}) — duty timer started!`, 'success');
+            }
+            if (lockChanged && AppState.isLocked === 1) {
+                loadDailyWorksheet(false);
+            }
+        }
+    } catch (e) {
+        // Silent background check
+    }
+}
+window.refreshWorksheetAttendanceSilently = refreshWorksheetAttendanceSilently;
 
 function renderWorksheetHero(sheet, empData, data = null) {
     const isElevated = AppState.currentUser && (

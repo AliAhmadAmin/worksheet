@@ -126,15 +126,41 @@ async function fetchHrOverview() {
             // 1. Executive Top KPI Cards
             const totalStaffEl = document.getElementById('hr-dash-total-staff');
             const todayPresentEl = document.getElementById('hr-dash-today-present');
+            const presentPctEl = document.getElementById('hr-dash-present-pct');
+            const todayLateEl = document.getElementById('hr-dash-today-late');
             const todayOnLeaveEl = document.getElementById('hr-dash-today-on-leave');
             const pendingLeavesEl = document.getElementById('hr-dash-pending-leaves');
             const pendingLoansEl = document.getElementById('hr-dash-pending-loans');
 
-            if (totalStaffEl) totalStaffEl.textContent = ov.active_staff || 0;
-            if (todayPresentEl) todayPresentEl.textContent = ov.today_present_count || 0;
+            const activeStaffNum = parseInt(ov.active_staff) || 0;
+            const presentNum = parseInt(ov.today_present_count) || 0;
+            const presentPct = activeStaffNum > 0 ? Math.round((presentNum / activeStaffNum) * 100) : 0;
+
+            if (totalStaffEl) totalStaffEl.textContent = activeStaffNum;
+            if (todayPresentEl) todayPresentEl.textContent = presentNum;
+            if (presentPctEl) presentPctEl.textContent = `${presentPct}%`;
+            if (todayLateEl) todayLateEl.textContent = ov.today_late_count || 0;
             if (todayOnLeaveEl) todayOnLeaveEl.textContent = ov.today_on_leave_count || 0;
             if (pendingLeavesEl) pendingLeavesEl.textContent = ov.pending_leaves || 0;
             if (pendingLoansEl) pendingLoansEl.textContent = ov.pending_loans || 0;
+
+            // Update Approvals Inbox tab counters
+            const inboxLeavesBadge = document.getElementById('hr-inbox-badge-leaves');
+            const inboxLoansBadge = document.getElementById('hr-inbox-badge-loans');
+            const inboxClaimsBadge = document.getElementById('hr-inbox-badge-claims');
+            if (inboxLeavesBadge) inboxLeavesBadge.textContent = ov.pending_leaves || 0;
+            if (inboxLoansBadge) inboxLoansBadge.textContent = ov.pending_loans || 0;
+            if (inboxClaimsBadge) inboxClaimsBadge.textContent = ov.pending_claims || 0;
+
+            // Update Monthly HR Snapshot (Active Loans & Monthly Fines)
+            const activeLoansBalEl = document.getElementById('hr-dash-active-loans-bal');
+            const activeLoansCntEl = document.getElementById('hr-dash-active-loans-cnt');
+            const monthFinesAmtEl = document.getElementById('hr-dash-month-fines-amt');
+            const monthFinesCntEl = document.getElementById('hr-dash-month-fines-cnt');
+            if (activeLoansBalEl) activeLoansBalEl.textContent = `PKR ${Math.round(parseFloat(ov.active_loans_balance || 0)).toLocaleString('en-US')}`;
+            if (activeLoansCntEl) activeLoansCntEl.textContent = `${ov.active_loans_count || 0} active plan${(ov.active_loans_count || 0) === 1 ? '' : 's'}`;
+            if (monthFinesAmtEl) monthFinesAmtEl.textContent = `PKR ${Math.round(parseFloat(ov.month_fines_total || 0)).toLocaleString('en-US')}`;
+            if (monthFinesCntEl) monthFinesCntEl.textContent = `${ov.month_fines_count || 0} penalt${(ov.month_fines_count || 0) === 1 ? 'y' : 'ies'}`;
 
             // Update pending badge in navbar for both main portal and HR portal
             const navLeavesBadges = Array.from(document.querySelectorAll('.pending-leaves-badge, #pending-leaves-badge'));
@@ -151,6 +177,13 @@ async function fetchHrOverview() {
                 badge.style.display = loanCount > 0 ? 'inline-block' : 'none';
             });
 
+            const navClaimsBadges = Array.from(document.querySelectorAll('.pending-claims-badge, #pending-claims-badge'));
+            const claimsCount = parseInt(ov.pending_claims) || 0;
+            navClaimsBadges.forEach(badge => {
+                badge.textContent = claimsCount;
+                badge.style.display = claimsCount > 0 ? 'inline-block' : 'none';
+            });
+
             // 2. Company-Wide Monthly Leave Analytics
             const compLeaves = ov.company_leave_stats || {};
             const compCas = document.getElementById('hr-dash-company-casual');
@@ -162,12 +195,18 @@ async function fetchHrOverview() {
             if (compCas) compCas.textContent = compLeaves.casual || 0;
             if (compSick) compSick.textContent = compLeaves.sick || 0;
             if (compAnn) compAnn.textContent = compLeaves.annual || 0;
-            if (compTotal) compTotal.textContent = `${compLeaves.total_days || 0} Days`;
+            if (compTotal) compTotal.textContent = `${compLeaves.total_days || 0}d`;
             if (monthLabel && ov.current_month_name) monthLabel.textContent = ov.current_month_name;
 
-            // 3. Render Dashboard Pending Queues
+            // 2b. Render Visual Charts & Proportion Bars
+            renderHr7DayTrendChart(ov.attendance_trend_7d || [], activeStaffNum);
+            renderHrWorkforceDonut(ov);
+            renderHrFooterVisuals(ov);
+
+            // 3. Render Dashboard Pending Queues (Unified Inbox)
             renderDashboardPendingQueue(ov.pending_leaves_list || []);
             renderDashboardPendingLoansQueue(ov.pending_loans_list || []);
+            renderDashboardPendingClaimsQueue(ov.pending_claims_list || []);
 
             // 4. Render Today's On-Leave Staff
             renderDashboardOnLeaveRoster(ov.today_on_leave_staff || []);
@@ -176,12 +215,58 @@ async function fetchHrOverview() {
             renderDashboardNoticesWidget(ov.active_notices || []);
 
             // 6. Render Department Attendance Breakdown
-            renderDashboardDeptAttendance(ov.department_attendance_stats || []);
+            HrState.lastDeptAttendanceStats = ov.department_attendance_stats || [];
+            renderDashboardDeptAttendance(HrState.lastDeptAttendanceStats);
         }
     } catch (err) {
         console.error("Failed to fetch HR overview:", err);
     }
 }
+
+function getHrDashboardRoleFlags() {
+    const currentUser = HrState.currentUser || AppState.currentUser || window.__INITIAL_USER__ || {};
+    const roleLower = String(currentUser.role || '').toLowerCase();
+    const deptLower = String(currentUser.department_name || '').toLowerCase();
+    const isAdmin = (
+        roleLower === 'super_admin' ||
+        roleLower === 'admin' ||
+        roleLower === 'hr' ||
+        deptLower.includes('hr') ||
+        deptLower.includes('human resource') ||
+        (!!currentUser.can_manage_hr && !['hod', 'deputy_hod'].includes(roleLower))
+    );
+    const isHodOnly = !isAdmin && (currentUser.is_hod === true || roleLower === 'hod' || roleLower === 'deputy_hod');
+    return {
+        currentUser,
+        isAdmin,
+        isHodOnly,
+        currentUserId: currentUser.id || 0,
+        userDeptId: currentUser.department_id || (AppState.currentUser ? AppState.currentUser.department_id : 0)
+    };
+}
+
+function switchHrInboxTab(tabKey) {
+    const tabs = ['leaves', 'loans', 'claims'];
+    const paneMap = {
+        leaves: { elId: 'hr-dash-pending-list', href: 'leaves.php', label: 'View All Leaves →' },
+        loans: { elId: 'hr-dash-pending-loans-list', href: 'loans.php', label: 'View All Loans →' },
+        claims: { elId: 'hr-dash-pending-claims-list', href: 'claims.php', label: 'View All Claims →' }
+    };
+
+    tabs.forEach(t => {
+        const btn = document.getElementById(`hr-inbox-tab-${t}`);
+        const pane = document.getElementById(paneMap[t].elId);
+        if (btn) btn.classList.toggle('active', t === tabKey);
+        if (pane) pane.style.display = (t === tabKey) ? 'flex' : 'none';
+    });
+
+    const viewAllLink = document.getElementById('hr-inbox-view-all-link');
+    if (viewAllLink && paneMap[tabKey]) {
+        viewAllLink.href = paneMap[tabKey].href;
+        viewAllLink.textContent = paneMap[tabKey].label;
+    }
+}
+window.switchHrInboxTab = switchHrInboxTab;
 
 function renderDashboardPendingQueue(pendingList) {
     const container = document.getElementById('hr-dash-pending-list');
@@ -198,11 +283,7 @@ function renderDashboardPendingQueue(pendingList) {
         return;
     }
 
-    const currentUser = HrState.currentUser || AppState.currentUser || {};
-    const isHodOnly = (currentUser.is_hod === true || currentUser.role === 'hod' || (currentUser.designation && (currentUser.designation.includes('HOD') || currentUser.designation.includes('Director'))));
-    const isAdmin = !isHodOnly && !!(currentUser.can_manage_hr || currentUser.role === 'admin' || currentUser.role === 'super_admin' || currentUser.role === 'hr');
-    const currentUserId = currentUser.id || 0;
-    const userDeptId = currentUser.department_id || (AppState.currentUser ? AppState.currentUser.department_id : 0);
+    const { isAdmin, isHodOnly, currentUserId, userDeptId } = getHrDashboardRoleFlags();
 
     let html = '';
     pendingList.forEach(l => {
@@ -285,11 +366,7 @@ function renderDashboardPendingLoansQueue(loanList) {
         return;
     }
 
-    const currentUser = HrState.currentUser || AppState.currentUser || {};
-    const isHodOnly = (currentUser.is_hod === true || currentUser.role === 'hod' || (currentUser.designation && (currentUser.designation.includes('HOD') || currentUser.designation.includes('Director'))));
-    const isAdmin = !isHodOnly && !!(currentUser.can_manage_hr || currentUser.role === 'admin' || currentUser.role === 'super_admin' || currentUser.role === 'hr');
-    const currentUserId = currentUser.id || 0;
-    const userDeptId = currentUser.department_id || (AppState.currentUser ? AppState.currentUser.department_id : 0);
+    const { isAdmin, isHodOnly, currentUserId, userDeptId } = getHrDashboardRoleFlags();
 
     let html = '';
     loanList.forEach(l => {
@@ -362,21 +439,359 @@ function renderDashboardPendingLoansQueue(loanList) {
     container.innerHTML = html;
 }
 
+function renderDashboardPendingClaimsQueue(claimsList) {
+    const container = document.getElementById('hr-dash-pending-claims-list');
+    if (!container) return;
+
+    if (!claimsList || claimsList.length === 0) {
+        container.innerHTML = `
+            <div style="text-align: center; padding: 22px 15px; color: var(--text-muted); background: var(--bg-card-elevated); border-radius: var(--radius-md); border: 1px dashed var(--border-color);">
+                <span style="font-size: 20px;">⛽</span>
+                <div style="font-weight: 700; font-size: 13px; margin-top: 2px; color: var(--text-main);">No Pending Fuel / Food Claims</div>
+                <div style="font-size: 11px; color: var(--text-muted);">All expense reimbursement claims are currently processed.</div>
+            </div>
+        `;
+        return;
+    }
+
+    const { isAdmin, isHodOnly } = getHrDashboardRoleFlags();
+    const canAct = isAdmin || isHodOnly;
+    const typeLabels = {
+        fuel: '⛽ Fuel',
+        travel: '🚗 Travel',
+        food_bills: '🍽️ Food Bills',
+        mobile: '📱 Mobile',
+        incentive: '🏆 Incentive',
+        bonus: '🎁 Bonus',
+        other: '🧾 Other'
+    };
+
+    let html = '';
+    claimsList.forEach(c => {
+        const avatarInitial = c.employee_name ? c.employee_name.charAt(0).toUpperCase() : '👤';
+        const avatarHtml = c.avatar
+            ? `<img src="${escapeHtml(c.avatar)}" style="width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" alt="${escapeHtml(c.employee_name)}">`
+            : `<div class="user-avatar" style="width: 34px; height: 34px; font-size: 13px; flex-shrink: 0;">${escapeHtml(avatarInitial)}</div>`;
+
+        const typeLabel = typeLabels[c.claim_type] || '🧾 Expense';
+        const actionBtnHtml = canAct ? `
+            <div style="display: inline-flex; gap: 6px; align-items: center;">
+                <button type="button" class="btn btn-success" style="padding: 4px 10px; font-size: 11px; font-weight: 700;" onclick="handleDashboardClaimAction(${c.id}, 'approved')" title="Approve Claim">✓ Approve</button>
+                <button type="button" class="btn btn-danger" style="padding: 4px 10px; font-size: 11px; font-weight: 700;" onclick="handleDashboardClaimAction(${c.id}, 'rejected')" title="Reject Claim">✕ Reject</button>
+            </div>
+        ` : `<span style="font-size: 11px; color: #f59e0b; font-weight: 700;">⏳ Pending Review</span>`;
+
+        html += `
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 11px 14px; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); gap: 12px; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 10px; min-width: 180px;">
+                    ${avatarHtml}
+                    <div>
+                        <div style="font-weight: 800; font-size: 13px; color: var(--text-main);">${escapeHtml(c.employee_name)}</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(c.designation || 'Staff')} • ${escapeHtml(c.department_name || 'General')}</div>
+                    </div>
+                </div>
+                <div style="flex: 1; min-width: 150px;">
+                    <div style="font-size: 12.5px; font-weight: 800; color: #10b981;">
+                        PKR ${Math.round(parseFloat(c.amount || 0)).toLocaleString('en-US')} <span style="font-size: 11px; font-weight: 700; color: var(--text-main); margin-left: 4px;">${typeLabel}</span>
+                    </div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
+                        📅 ${escapeHtml(c.claim_date || '')} • "${escapeHtml(c.reason || '')}"
+                    </div>
+                </div>
+                ${actionBtnHtml}
+            </div>
+        `;
+    });
+
+    container.innerHTML = html;
+}
+
+async function handleDashboardClaimAction(claimId, status) {
+    let notes = '';
+    if (status === 'rejected') {
+        const input = await showPromptDialog({
+            title: "Reject Expense Claim",
+            message: "Please enter a brief reason for rejecting this claim (optional):",
+            placeholder: "e.g., Missing receipt...",
+            confirmText: "Reject Claim",
+            required: false,
+            icon: "❌"
+        });
+        if (input === null) return;
+        notes = input;
+    }
+
+    try {
+        const res = await fetch('api/hr.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'update_claim_status',
+                claim_id: claimId,
+                status: status,
+                admin_notes: notes
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message || `Claim ${status}!`, "success");
+            fetchHrOverview();
+        } else {
+            showToast(data.message || "Failed to update claim.", "error");
+        }
+    } catch (e) {
+        showToast("Network error updating claim.", "error");
+    }
+}
+window.handleDashboardClaimAction = handleDashboardClaimAction;
+
+function renderHr7DayTrendChart(trendData, activeStaff) {
+    const container = document.getElementById('hr-chart-7d-trend');
+    const avgPill = document.getElementById('hr-chart-7d-avg-pill');
+    if (!container) return;
+
+    if (!trendData || trendData.length === 0) {
+        container.innerHTML = '<div style="height: 100%; display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: 12px;">No attendance trend data yet.</div>';
+        return;
+    }
+
+    // Calculate average attendance % across days that have punches (or all 7 days)
+    const activeDays = trendData.filter(d => (d.present || 0) > 0);
+    const avgBase = activeDays.length > 0 ? activeDays : trendData;
+    const avgPct = Math.round(avgBase.reduce((acc, d) => acc + (parseInt(d.attendance_pct) || 0), 0) / avgBase.length);
+    if (avgPill) avgPill.textContent = `7d Avg: ${avgPct}%`;
+
+    const maxStack = Math.max(10, ...trendData.map(d => (parseInt(d.on_time) || 0) + (parseInt(d.late) || 0) + (parseInt(d.on_leave) || 0)));
+    const yMax = Math.ceil(maxStack / 10) * 10;
+
+    const W = 640;
+    const H = 205;
+    const padL = 34;
+    const padR = 14;
+    const padT = 20;
+    const padB = 34;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const slotW = plotW / trendData.length;
+    const barW = Math.min(38, Math.max(20, slotW * 0.44));
+
+    let gridHtml = '';
+    const steps = 4;
+    for (let i = 0; i <= steps; i++) {
+        const yVal = Math.round((yMax / steps) * i);
+        const yPos = padT + plotH - (plotH * (i / steps));
+        gridHtml += `
+            <line x1="${padL}" y1="${yPos.toFixed(1)}" x2="${W - padR}" y2="${yPos.toFixed(1)}" stroke="rgba(148, 163, 184, 0.18)" stroke-dasharray="${i === 0 ? '0' : '3 3'}" />
+            <text x="${padL - 7}" y="${(yPos + 3.5).toFixed(1)}" text-anchor="end" fill="var(--text-dim, #94a3b8)" font-size="10" font-weight="600">${yVal}</text>
+        `;
+    }
+
+    let barsHtml = '';
+    let linePoints = [];
+
+    trendData.forEach((d, idx) => {
+        const cx = padL + slotW * idx + slotW / 2;
+        const bx = cx - barW / 2;
+        const onTime = parseInt(d.on_time) || 0;
+        const late = parseInt(d.late) || 0;
+        const onLeave = parseInt(d.on_leave) || 0;
+        const present = parseInt(d.present) || 0;
+        const totalStacked = onTime + late + onLeave;
+        const pct = parseInt(d.attendance_pct) || 0;
+
+        const hOnTime = (onTime / yMax) * plotH;
+        const hLate = (late / yMax) * plotH;
+        const hLeave = (onLeave / yMax) * plotH;
+
+        const yOnTime = padT + plotH - hOnTime;
+        const yLate = yOnTime - hLate;
+        const yLeave = yLate - hLeave;
+        const topY = Math.min(yOnTime, yLate, yLeave);
+
+        linePoints.push(`${cx.toFixed(1)},${(padT + plotH - (present / yMax) * plotH).toFixed(1)}`);
+
+        const isToday = d.day_label === 'Today';
+        const tipPayload = encodeURIComponent(JSON.stringify({
+            date: d.date,
+            label: `${d.day_label}, ${d.short_date}`,
+            onTime, late, onLeave, present, pct, activeStaff
+        }));
+
+        barsHtml += `
+            <g class="hr-svg-bar-group"
+               onclick="window.location.href='attendance.php'"
+               onmouseenter="showHrTrendTooltip(event, '${tipPayload}')"
+               onmousemove="showHrTrendTooltip(event, '${tipPayload}')"
+               onmouseleave="hideHrTrendTooltip()">
+                <rect class="hr-svg-bar-bg" x="${(cx - slotW * 0.42).toFixed(1)}" y="${padT}" width="${(slotW * 0.84).toFixed(1)}" height="${plotH}" rx="6" fill="transparent" />
+                ${totalStacked === 0 ? `<rect x="${bx.toFixed(1)}" y="${(padT + plotH - 3).toFixed(1)}" width="${barW.toFixed(1)}" height="3" rx="1.5" fill="rgba(148,163,184,0.28)" />` : ''}
+                ${hOnTime > 0 ? `<rect x="${bx.toFixed(1)}" y="${yOnTime.toFixed(1)}" width="${barW.toFixed(1)}" height="${hOnTime.toFixed(1)}" rx="${(hLate === 0 && hLeave === 0) ? 5 : 2}" fill="#10b981" />` : ''}
+                ${hLate > 0 ? `<rect x="${bx.toFixed(1)}" y="${yLate.toFixed(1)}" width="${barW.toFixed(1)}" height="${hLate.toFixed(1)}" rx="${hLeave === 0 ? 5 : 2}" fill="#ef4444" />` : ''}
+                ${hLeave > 0 ? `<rect x="${bx.toFixed(1)}" y="${yLeave.toFixed(1)}" width="${barW.toFixed(1)}" height="${hLeave.toFixed(1)}" rx="5" fill="#3b82f6" />` : ''}
+                ${totalStacked > 0 ? `<text x="${cx.toFixed(1)}" y="${Math.max(12, topY - 5).toFixed(1)}" text-anchor="middle" fill="var(--text-main, #334155)" font-size="10.5" font-weight="800">${present}</text>` : ''}
+                <text x="${cx.toFixed(1)}" y="${(H - 16).toFixed(1)}" text-anchor="middle" fill="${isToday ? 'var(--primary, #00b300)' : 'var(--text-main, #475569)'}" font-size="11" font-weight="${isToday ? '800' : '700'}">${escapeHtml(d.day_label)}</text>
+                <text x="${cx.toFixed(1)}" y="${(H - 4).toFixed(1)}" text-anchor="middle" fill="var(--text-dim, #94a3b8)" font-size="9.5" font-weight="600">${escapeHtml(d.short_date)}</text>
+            </g>
+        `;
+    });
+
+    container.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="none" style="overflow: visible; display: block;">
+            ${gridHtml}
+            ${barsHtml}
+            <polyline fill="none" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.55" points="${linePoints.join(' ')}" style="pointer-events: none;" />
+        </svg>
+    `;
+}
+
+function showHrTrendTooltip(evt, encodedPayload) {
+    const tip = document.getElementById('hr-chart-7d-tooltip');
+    const wrap = document.getElementById('hr-chart-7d-wrapper');
+    if (!tip || !wrap) return;
+
+    try {
+        const d = JSON.parse(decodeURIComponent(encodedPayload));
+        tip.innerHTML = `
+            <div style="font-weight: 800; margin-bottom: 4px; color: #fff; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 3px;">${escapeHtml(d.label)} • ${d.pct}%</div>
+            <div style="display: flex; justify-content: space-between; gap: 14px;"><span style="color: #34d399;">● On-Time</span><strong>${d.onTime}</strong></div>
+            <div style="display: flex; justify-content: space-between; gap: 14px;"><span style="color: #f87171;">● Late</span><strong>${d.late}</strong></div>
+            <div style="display: flex; justify-content: space-between; gap: 14px;"><span style="color: #60a5fa;">● On Leave</span><strong>${d.onLeave}</strong></div>
+            <div style="display: flex; justify-content: space-between; gap: 14px; margin-top: 3px; padding-top: 3px; border-top: 1px solid rgba(255,255,255,0.12);"><span style="color: #cbd5e1;">Total Present</span><strong>${d.present} / ${d.activeStaff || 0}</strong></div>
+        `;
+        const rect = wrap.getBoundingClientRect();
+        const x = Math.min(Math.max(70, evt.clientX - rect.left), rect.width - 70);
+        const y = Math.max(55, evt.clientY - rect.top - 10);
+        tip.style.left = `${x}px`;
+        tip.style.top = `${y}px`;
+        tip.style.opacity = '1';
+    } catch (e) {}
+}
+window.showHrTrendTooltip = showHrTrendTooltip;
+
+function hideHrTrendTooltip() {
+    const tip = document.getElementById('hr-chart-7d-tooltip');
+    if (tip) tip.style.opacity = '0';
+}
+window.hideHrTrendTooltip = hideHrTrendTooltip;
+
+function renderHrWorkforceDonut(ov) {
+    const container = document.getElementById('hr-chart-workforce-donut');
+    if (!container) return;
+
+    const total = Math.max(1, parseInt(ov.active_staff) || 0);
+    const present = parseInt(ov.today_present_count) || 0;
+    const late = parseInt(ov.today_late_count) || 0;
+    const onTime = (ov.today_on_time_count !== undefined) ? parseInt(ov.today_on_time_count) : Math.max(0, present - late);
+    const onLeave = parseInt(ov.today_on_leave_count) || 0;
+    const absent = (ov.today_absent_count !== undefined) ? parseInt(ov.today_absent_count) : Math.max(0, total - present - onLeave);
+    const pct = Math.round((present / total) * 100);
+
+    const r = 48;
+    const C = 2 * Math.PI * r;
+    const segments = [
+        { val: onTime, color: '#10b981' },
+        { val: late, color: '#ef4444' },
+        { val: onLeave, color: '#3b82f6' },
+        { val: absent, color: 'rgba(148, 163, 184, 0.25)' }
+    ];
+
+    let offset = 0;
+    let circlesHtml = '';
+    segments.forEach(seg => {
+        if (seg.val <= 0) return;
+        const len = (seg.val / total) * C;
+        circlesHtml += `
+            <circle cx="66" cy="66" r="${r}" fill="none" stroke="${seg.color}" stroke-width="15"
+                stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}"
+                stroke-dashoffset="${(-offset).toFixed(2)}"
+                transform="rotate(-90 66 66)"
+                style="transition: stroke-dasharray 0.5s ease;" />
+        `;
+        offset += len;
+    });
+
+    container.innerHTML = `
+        <div style="position: relative; width: 132px; height: 132px; flex-shrink: 0;">
+            <svg viewBox="0 0 132 132" width="132" height="132">
+                <circle cx="66" cy="66" r="${r}" fill="none" stroke="rgba(148, 163, 184, 0.14)" stroke-width="15" />
+                ${circlesHtml}
+            </svg>
+            <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none;">
+                <span style="font-size: 22px; font-weight: 800; color: var(--text-main); line-height: 1;">${pct}%</span>
+                <span style="font-size: 10px; font-weight: 700; color: var(--text-muted); margin-top: 2px;">${present} / ${ov.active_staff || 0}</span>
+            </div>
+        </div>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0;">
+            <a href="attendance.php" class="hr-donut-legend-row">
+                <span style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981;"></span> On-Time</span>
+                <strong style="color: #10b981;">${onTime}</strong>
+            </a>
+            <a href="attendance.php?filter=late" class="hr-donut-legend-row">
+                <span style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #ef4444;"></span> Late</span>
+                <strong style="color: #ef4444;">${late}</strong>
+            </a>
+            <a href="leaves.php" class="hr-donut-legend-row">
+                <span style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #3b82f6;"></span> On Leave</span>
+                <strong style="color: #3b82f6;">${onLeave}</strong>
+            </a>
+            <a href="attendance.php?filter=absent" class="hr-donut-legend-row">
+                <span style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #94a3b8;"></span> Absent / Pending</span>
+                <strong style="color: var(--text-muted);">${absent}</strong>
+            </a>
+        </div>
+    `;
+}
+
+function renderHrFooterVisuals(ov) {
+    // 1. Segmented Leave Utilization Bar
+    const leaveBar = document.getElementById('hr-leave-segmented-bar');
+    if (leaveBar) {
+        const comp = ov.company_leave_stats || {};
+        const c = parseFloat(comp.casual) || 0;
+        const s = parseFloat(comp.sick) || 0;
+        const a = parseFloat(comp.annual) || 0;
+        const sum = c + s + a;
+        if (sum > 0) {
+            leaveBar.innerHTML = `
+                ${c > 0 ? `<div style="width: ${(c / sum) * 100}%; background: #10b981;" title="Casual: ${c}d"></div>` : ''}
+                ${s > 0 ? `<div style="width: ${(s / sum) * 100}%; background: #f59e0b;" title="Sick: ${s}d"></div>` : ''}
+                ${a > 0 ? `<div style="width: ${(a / sum) * 100}%; background: #3b82f6;" title="Annual: ${a}d"></div>` : ''}
+            `;
+        } else {
+            leaveBar.innerHTML = `<div style="width: 100%; background: rgba(148, 163, 184, 0.16);"></div>`;
+        }
+    }
+
+    // 2. Loans vs Fines Proportion Bar
+    const finBar = document.getElementById('hr-finance-split-bar');
+    if (finBar) {
+        const loansBal = parseFloat(ov.active_loans_balance) || 0;
+        const finesAmt = parseFloat(ov.month_fines_total) || 0;
+        const sum = loansBal + finesAmt;
+        if (sum > 0) {
+            finBar.innerHTML = `
+                ${loansBal > 0 ? `<div style="width: ${(loansBal / sum) * 100}%; background: #8b5cf6;" title="Active Loans: PKR ${Math.round(loansBal).toLocaleString('en-US')}"></div>` : ''}
+                ${finesAmt > 0 ? `<div style="width: ${(finesAmt / sum) * 100}%; background: #ef4444;" title="Month Fines: PKR ${Math.round(finesAmt).toLocaleString('en-US')}"></div>` : ''}
+            `;
+        } else {
+            finBar.innerHTML = `<div style="width: 100%; background: rgba(148, 163, 184, 0.16);"></div>`;
+        }
+    }
+}
+
 function renderDashboardOnLeaveRoster(onLeaveList) {
     const container = document.getElementById('hr-dash-onleave-list');
     const badge = document.getElementById('hr-dash-onleave-badge');
     if (!container) return;
 
+    const count = (onLeaveList || []).length;
     if (badge) {
-        badge.textContent = `${onLeaveList.length} on leave today`;
+        badge.textContent = `${count} today`;
+        badge.style.color = count > 0 ? '#3b82f6' : '#10b981';
     }
 
-    if (!onLeaveList || onLeaveList.length === 0) {
-        container.innerHTML = `
-            <div style="padding: 16px; text-align: center; color: var(--text-muted); font-size: 12px; background: var(--bg-card-elevated); border-radius: var(--radius-sm);">
-                🟢 No staff members on leave today. Full team attendance expected.
-            </div>
-        `;
+    if (!onLeaveList || count === 0) {
+        container.innerHTML = `<span style="font-size: 11.5px; color: var(--text-muted);">🟢 Full team expected today</span>`;
         return;
     }
 
@@ -384,25 +799,14 @@ function renderDashboardOnLeaveRoster(onLeaveList) {
     onLeaveList.forEach(m => {
         const avatarInitial = m.employee_name ? m.employee_name.charAt(0).toUpperCase() : '👤';
         const avatarHtml = m.avatar
-            ? `<img src="${escapeHtml(m.avatar)}" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover;" alt="${escapeHtml(m.employee_name)}">`
-            : `<div class="user-avatar" style="width: 28px; height: 28px; font-size: 11px;">${escapeHtml(avatarInitial)}</div>`;
+            ? `<img src="${escapeHtml(m.avatar)}" style="width: 20px; height: 20px; border-radius: 50%; object-fit: cover;" alt="${escapeHtml(m.employee_name)}">`
+            : `<span style="width: 20px; height: 20px; border-radius: 50%; background: #3b82f6; color: #fff; font-size: 9.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center;">${escapeHtml(avatarInitial)}</span>`;
 
         html += `
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    ${avatarHtml}
-                    <div>
-                        <div style="font-weight: 700; font-size: 12.5px; color: var(--text-main);">${escapeHtml(m.employee_name)}</div>
-                        <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(m.department_name || 'General')}</div>
-                    </div>
-                </div>
-                <div style="text-align: right;">
-                    <span style="font-size: 11px; font-weight: 700; color: #3b82f6; background: rgba(59, 130, 246, 0.1); padding: 2px 8px; border-radius: 10px;">
-                        ${escapeHtml(m.leave_type)}
-                    </span>
-                    <div style="font-size: 10.5px; color: var(--text-muted); margin-top: 2px;">Until ${escapeHtml(m.end_date)}</div>
-                </div>
-            </div>
+            <span style="display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 4px; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: 20px; font-size: 11px; font-weight: 700; color: var(--text-main);" title="${escapeHtml(m.department_name || 'General')} • ${escapeHtml(m.leave_type)} until ${escapeHtml(m.end_date)}">
+                ${avatarHtml}
+                <span>${escapeHtml(m.employee_name)}</span>
+            </span>
         `;
     });
 
@@ -460,30 +864,50 @@ function renderDashboardNoticesWidget(notices) {
     container.innerHTML = html;
 }
 
+let _hrDeptChartMode = 'active';
+function setHrDeptChartMode(mode) {
+    _hrDeptChartMode = mode === 'all' ? 'all' : 'active';
+    const btnActive = document.getElementById('hr-dept-mode-active');
+    const btnAll = document.getElementById('hr-dept-mode-all');
+    if (btnActive) btnActive.classList.toggle('active', _hrDeptChartMode === 'active');
+    if (btnAll) btnAll.classList.toggle('active', _hrDeptChartMode === 'all');
+    renderDashboardDeptAttendance(HrState.lastDeptAttendanceStats || []);
+}
+window.setHrDeptChartMode = setHrDeptChartMode;
+
 function renderDashboardDeptAttendance(deptList) {
     const container = document.getElementById('hr-dash-dept-attendance-list');
     if (!container) return;
 
     if (!deptList || deptList.length === 0) {
-        container.innerHTML = '<div style="font-size: 12px; color: var(--text-muted);">No department attendance records available.</div>';
+        container.innerHTML = '<div style="font-size: 12px; color: var(--text-muted); padding: 12px; text-align: center;">No department attendance records available.</div>';
         return;
     }
 
+    let listToShow = deptList;
+    if (_hrDeptChartMode === 'active') {
+        const activeOnly = deptList.filter(d => (parseInt(d.present_staff) || 0) > 0);
+        // If early morning and nobody has checked in yet, show top 8 largest departments so chart isn't empty
+        listToShow = activeOnly.length > 0 ? activeOnly : deptList.slice(0, 8);
+    }
+
     let html = '';
-    deptList.forEach(d => {
+    listToShow.forEach(d => {
         const total = parseInt(d.total_staff) || 0;
         const present = parseInt(d.present_staff) || 0;
         const pct = total > 0 ? Math.round((present / total) * 100) : 0;
-        const color = pct >= 80 ? '#10b981' : (pct >= 50 ? '#f59e0b' : '#ef4444');
+        const color = pct >= 75 ? '#10b981' : (pct >= 40 ? '#f59e0b' : (pct > 0 ? '#ef4444' : '#94a3b8'));
 
+        const deptIdVal = parseInt(d.department_id) || 0;
+        const clickHref = deptIdVal > 0 ? `attendance.php?dept_id=${deptIdVal}` : 'attendance.php';
         html += `
-            <div>
-                <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 4px;">
-                    <span style="color: var(--text-main);">${escapeHtml(d.department_name)}</span>
-                    <span style="color: ${color};">${present} / ${total} Present (${pct}%)</span>
+            <div class="hr-dept-row" onclick="window.location.href='${clickHref}'" title="Click to inspect ${escapeHtml(d.department_name)} live roster">
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 700; margin-bottom: 4px; gap: 8px;">
+                    <span style="color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(d.department_name)}</span>
+                    <span style="color: ${color}; white-space: nowrap; font-variant-numeric: tabular-nums;">${present}/${total} <span style="opacity: 0.85;">(${pct}%)</span></span>
                 </div>
-                <div style="width: 100%; height: 7px; background: var(--bg-card-elevated); border-radius: 4px; overflow: hidden; border: 1px solid var(--border-color);">
-                    <div style="width: ${pct}%; height: 100%; background: ${color}; border-radius: 4px; transition: width 0.3s ease;"></div>
+                <div style="width: 100%; height: 7px; background: var(--bg-card-elevated); border-radius: 6px; overflow: hidden;">
+                    <div style="width: ${Math.max(pct > 0 ? 4 : 0, pct)}%; height: 100%; background: ${color}; border-radius: 6px; transition: width 0.4s ease;"></div>
                 </div>
             </div>
         `;
@@ -877,11 +1301,7 @@ function renderLeavesTable(leaves, resetPage = false) {
         onPageSizeChange: 'changeLeavesPageSize'
     });
 
-    const currentUser = HrState.currentUser || AppState.currentUser || {};
-    const isHodOnly = (currentUser.is_hod === true || currentUser.role === 'hod' || (currentUser.designation && (currentUser.designation.includes('HOD') || currentUser.designation.includes('Director'))));
-    const isAdmin = !isHodOnly && !!(currentUser.can_manage_hr || currentUser.role === 'admin' || currentUser.role === 'super_admin' || currentUser.role === 'hr');
-    const currentUserId = currentUser.id || 0;
-    const userDeptId = currentUser.department_id || (AppState.currentUser ? AppState.currentUser.department_id : 0);
+    const { isAdmin, isHodOnly, currentUserId, userDeptId } = getHrDashboardRoleFlags();
 
     const leaveTypeBadges = {
         annual: { label: '🏖️ Annual', bg: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6', border: 'rgba(59, 130, 246, 0.3)' },
@@ -1396,11 +1816,7 @@ function renderLoansTable(loans, resetPage = false) {
         onPageSizeChange: 'changeLoansPageSize'
     });
 
-    const currentUser = HrState.currentUser || AppState.currentUser || {};
-    const isHodOnly = (currentUser.is_hod === true || currentUser.role === 'hod' || (currentUser.designation && (currentUser.designation.includes('HOD') || currentUser.designation.includes('Director'))));
-    const isAdmin = !isHodOnly && !!(currentUser.can_manage_hr || currentUser.role === 'admin' || currentUser.role === 'super_admin' || currentUser.role === 'hr');
-    const currentUserId = currentUser.id || 0;
-    const userDeptId = currentUser.department_id || (AppState.currentUser ? AppState.currentUser.department_id : 0);
+    const { isAdmin, isHodOnly, currentUserId, userDeptId } = getHrDashboardRoleFlags();
 
     const loanTypeBadges = {
         advance_salary: { label: '💵 Advance Salary', bg: 'rgba(14, 165, 233, 0.1)', color: '#0ea5e9', border: 'rgba(14, 165, 233, 0.3)' },

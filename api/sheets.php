@@ -44,10 +44,21 @@ switch ($action) {
         // Opportunistic biometric sync when viewing today's sheet
         if ($date === date('Y-m-d')) {
             try {
+                // Fast check: if this employee has not checked in yet today, use a responsive 15s throttle
+                // and wait up to 5s for any in-flight sync so employees immediately see their machine punch on login
+                $stmtPreCheck = $pdo->prepare("SELECT check_in_time FROM daily_sheets WHERE employee_id = ? AND sheet_date = ? LIMIT 1");
+                $stmtPreCheck->execute([$empId, $date]);
+                $existingIn = $stmtPreCheck->fetchColumn();
+                $needsImmediateCheckIn = empty($existingIn);
+
                 require_once __DIR__ . '/../includes/ZKTecoAttendanceService.php';
                 require_once __DIR__ . '/../includes/ZKTecoMdbService.php';
                 $zkMdb = new ZKTecoMdbService($pdo);
-                $zkMdb->syncIncremental(false);
+                if ($needsImmediateCheckIn) {
+                    $zkMdb->syncIncremental(false, 15, true);
+                } else {
+                    $zkMdb->syncIncremental(false);
+                }
             } catch (Throwable $t) {}
         }
 
@@ -88,6 +99,69 @@ switch ($action) {
         $sheetStmt = $pdo->prepare("SELECT * FROM daily_sheets WHERE employee_id = ? AND sheet_date = ?");
         $sheetStmt->execute([$empId, $date]);
         $sheet = $sheetStmt->fetch();
+
+        // Self-heal: Sync biometric_in_time into check_in_time if check_in_time is missing
+        if ($sheet && empty($sheet['check_in_time']) && !empty($sheet['biometric_in_time'])) {
+            try {
+                $pdo->prepare("UPDATE daily_sheets SET check_in_time = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+                    ->execute([$sheet['biometric_in_time'], $sheet['id']]);
+                $sheet['check_in_time'] = $sheet['biometric_in_time'];
+            } catch (Throwable $e) {}
+        }
+
+        // Self-heal: If check_in_time is still missing, check if a valid biometric check-in punch exists in zkteco_attendance_logs for this date
+        if (!$sheet || empty($sheet['check_in_time'])) {
+            try {
+                $curSheetId = $sheet ? (int)$sheet['id'] : 0;
+                $stmtFindIn = $pdo->prepare("
+                    SELECT id, punch_time, punch_state, verify_type
+                    FROM zkteco_attendance_logs
+                    WHERE employee_id = ?
+                      AND punch_date = ?
+                      AND punch_state IN ('check_in', 'auto')
+                      AND (remarks IS NULL OR remarks NOT LIKE '%Overnight%')
+                      AND (
+                          sheet_id IS NULL
+                          OR sheet_id = ?
+                          OR NOT EXISTS (
+                              SELECT 1 FROM daily_sheets ds_other
+                              WHERE ds_other.id = zkteco_attendance_logs.sheet_id
+                                AND ds_other.sheet_date != ?
+                          )
+                      )
+                    ORDER BY punch_time ASC
+                    LIMIT 1
+                ");
+                $stmtFindIn->execute([$empId, $date, $curSheetId, $date]);
+                $foundIn = $stmtFindIn->fetch(PDO::FETCH_ASSOC);
+
+                if ($foundIn && !empty($foundIn['punch_time'])) {
+                    $inTs = strtotime($foundIn['punch_time']);
+                    $inFmt = $inTs ? date('h:i A', $inTs) : null;
+                    if ($inFmt) {
+                        if ($sheet) {
+                            $pdo->prepare("
+                                UPDATE daily_sheets
+                                SET check_in_time = ?,
+                                    biometric_in_time = COALESCE(NULLIF(biometric_in_time, ''), ?),
+                                    updated_at = CURRENT_TIMESTAMP
+                                WHERE id = ?
+                            ")->execute([$inFmt, $inFmt, $sheet['id']]);
+                            $sheet['check_in_time'] = $inFmt;
+                            if (empty($sheet['biometric_in_time'])) $sheet['biometric_in_time'] = $inFmt;
+                        } else {
+                            $vType = $foundIn['verify_type'] ?: 'fingerprint';
+                            $pdo->prepare("
+                                INSERT INTO daily_sheets (employee_id, sheet_date, check_in_time, biometric_in_time, remarks, is_locked)
+                                VALUES (?, ?, ?, ?, ?, 0)
+                            ")->execute([$empId, $date, $inFmt, $inFmt, "[Biometric {$vType}] In at {$inFmt}"]);
+                            $sheetStmt->execute([$empId, $date]);
+                            $sheet = $sheetStmt->fetch();
+                        }
+                    }
+                }
+            } catch (Throwable $e) {}
+        }
 
         // Self-heal: If check_out_time exists but is earlier than check_in_time on the same day (inverted/accidental checkout punch)
         if ($sheet && !empty($sheet['check_in_time']) && !empty($sheet['check_out_time'])) {

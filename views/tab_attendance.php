@@ -182,104 +182,52 @@ try {
 
                 <!-- ================= VIEW 2: DETAILED ATTENDANCE TIMESHEET & REPORTS ================= -->
                 <div id="att-view-report-section" style="display: none;">
-                    <!-- Modern Responsive Filter Controls Container -->
-                    <div class="att-report-filter-bar" style="background: var(--bg-card-elevated); padding: 10px 14px; border-radius: var(--radius-lg); border: 1px solid var(--border-color); margin-bottom: 16px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 10px;">
-                        
-                        <!-- Row 1: Who & Actions (Employee, Department, Shift Policy, CSV, Print) -->
-                        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-                            
-                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1;">
-                                <!-- Searchable Target Employee Combobox -->
-                                <div class="searchable-dropdown-wrapper" id="rep-att-emp-search-wrapper" style="position: relative; min-width: 200px; max-width: 280px; flex: 1;">
-                                    <button type="button" id="rep-att-emp-dropdown-btn" class="input-control" style="font-weight: 700; font-size: 12px; padding: 6px 10px; width: 100%; border-color: var(--border-color); background: var(--bg-card); cursor: pointer; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left;" onclick="toggleRepAttEmpDropdown()">
-                                        <span id="rep-att-emp-dropdown-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">👥 All Employees Summary</span>
-                                        <span style="font-size: 9px; color: var(--text-muted);">▼</span>
-                                    </button>
+                    <!-- Unified Filter Bar (Matching Live Shift Roster Style) -->
+                    <div class="att-report-filter-bar" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; background: var(--bg-card-elevated); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <!-- Month Stepper Pill -->
+                            <div style="display: inline-flex; align-items: center; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1px 3px;">
+                                <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="stepRepAttMonth(-1)" title="Previous Month">◀</button>
+                                <input type="month" id="rep-att-month-select" class="input-control" value="<?= date('Y-m') ?>" onchange="handleRepAttMonthChange()" style="padding: 4px 6px; font-size: 11.5px; font-weight: 700; border: none; background: transparent; width: 132px;" title="Select Month">
+                                <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="stepRepAttMonth(1)" title="Next Month">▶</button>
+                            </div>
 
-                                    <select id="rep-att-emp-select" style="display: none;" onchange="loadAttendanceReport()">
-                                        <option value="all">👥 All Employees Summary</option>
-                                    </select>
+                            <!-- Employee & Code Search Box (Matches Live Shift Roster + Quick Picker) -->
+                            <div class="searchable-dropdown-wrapper" id="rep-att-emp-search-wrapper" style="position: relative; display: inline-flex; align-items: center;">
+                                <input type="text" id="rep-att-search-input" class="input-control" placeholder="🔍 Search name, dept, code..." style="padding: 4px 26px 4px 9px; font-size: 11.5px; width: 230px; border-radius: var(--radius-md);" onfocus="openRepAttEmpDropdown()" oninput="handleRepAttSearchInput(this.value)" autocomplete="off">
+                                <button type="button" id="rep-att-search-clear" onclick="clearRepAttSearch()" style="display: none; position: absolute; right: 7px; background: transparent; border: none; font-size: 11px; cursor: pointer; color: var(--text-muted); line-height: 1;" title="Clear search & show all staff">✕</button>
 
-                                    <!-- Floating Search Dropdown Menu -->
-                                    <div id="rep-att-emp-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; min-width: 280px; width: 100%; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); z-index: 1050; padding: 6px; text-align: left;">
-                                        <div style="padding-bottom: 6px; border-bottom: 1px solid var(--border-color); margin-bottom: 4px;">
-                                            <input type="text" id="rep-att-search-input" class="input-control" placeholder="🔍 Search employee..." style="width: 100%; padding: 5px 9px; font-size: 11.5px;" oninput="filterRepAttEmpDropdown(this.value)" autocomplete="off">
-                                        </div>
-                                        <div id="rep-att-emp-dropdown-list" style="max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;">
-                                            <!-- Populated dynamically via reports.js -->
-                                        </div>
+                                <select id="rep-att-emp-select" style="display: none;" onchange="loadAttendanceReport()">
+                                    <option value="all">👥 All Employees Summary</option>
+                                </select>
+
+                                <!-- Floating Employee Quick-Select Menu -->
+                                <div id="rep-att-emp-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; min-width: 280px; width: 100%; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); z-index: 1050; padding: 6px; text-align: left;">
+                                    <div id="rep-att-emp-dropdown-list" style="max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;">
+                                        <!-- Populated dynamically via reports.js -->
                                     </div>
                                 </div>
-
-                                <!-- Dynamic Department Filter -->
-                                <select id="rep-att-dept-select" class="input-control" style="padding: 6px 10px; font-size: 12px; font-weight: 600; min-width: 150px; max-width: 180px; border-radius: var(--radius-md);" onchange="loadAttendanceReport()" <?= (!$isGlobalAdminAtt && count($deptList) <= 1) ? 'disabled title="Restricted to your department"' : '' ?>>
-                                    <?php if ($isGlobalAdminAtt): ?>
-                                        <option value="all">🏢 All Departments</option>
-                                    <?php endif; ?>
-                                    <?php foreach ($deptList as $d): ?>
-                                        <option value="<?= htmlspecialchars($d['id']) ?>">🏢 <?= htmlspecialchars($d['name']) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-
-                                <!-- Expected Standard Duty Hours -->
-                                <select id="rep-att-standard-hours" class="input-control" style="padding: 6px 10px; font-size: 12px; font-weight: 600; min-width: 135px; max-width: 160px; border-radius: var(--radius-md);" onchange="loadAttendanceReport()">
-                                    <option value="auto" selected>⚙️ Auto (Shift)</option>
-                                    <option value="8">⏱️ 8.0 Hours / Day</option>
-                                    <option value="9">⏱️ 9.0 Hours / Day</option>
-                                    <option value="7">⏱️ 7.0 Hours / Day</option>
-                                    <option value="6">⏱️ 6.0 Hours / Day</option>
-                                    <option value="open">🌐 Flexible Shift</option>
-                                </select>
                             </div>
 
-                            <!-- Right Group: Action Buttons -->
-                            <div style="display: flex; gap: 6px; align-items: center; flex-shrink: 0;">
-                                <button type="button" class="btn btn-outline" onclick="exportAttendanceReportCsv()" style="padding: 6px 12px; font-size: 12px; font-weight: 700; border-color: rgba(16, 185, 129, 0.4); color: #10b981; display: inline-flex; align-items: center; gap: 5px;" title="Export Current Report to CSV">
-                                    <span>📥</span> <span>CSV</span>
-                                </button>
-                                <button type="button" class="btn btn-primary" onclick="printAttendanceReport()" style="padding: 6px 14px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;" title="Print Formatted Monthly Timesheet">
-                                    <span>🖨️</span> <span>Print</span>
-                                </button>
+                            <!-- Compact Custom Date Range Filter -->
+                            <div style="display: inline-flex; align-items: center; gap: 4px; background: var(--bg-card); border: 1px solid var(--border-color); padding: 1px 7px; border-radius: var(--radius-md);">
+                                <span style="font-size: 11px; font-weight: 700; color: var(--text-muted);" title="Filter by custom date range">📅 Range:</span>
+                                <input type="date" id="rep-att-start-date" class="input-control" style="padding: 3px 4px; font-size: 11px; border: none; background: transparent; width: 114px;" title="From Date" onchange="handleRepAttCustomDateChange()">
+                                <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">to</span>
+                                <input type="date" id="rep-att-end-date" class="input-control" style="padding: 3px 4px; font-size: 11px; border: none; background: transparent; width: 114px;" title="To Date" onchange="handleRepAttCustomDateChange()">
+                                <button type="button" id="rep-att-clear-dates-btn" style="background: none; border: none; color: #ef4444; cursor: pointer; font-size: 11.5px; padding: 0 3px; display: none; line-height: 1; font-weight: 800;" onclick="clearRepAttDates()" title="Clear custom dates and show full month">✕</button>
                             </div>
                         </div>
 
-                        <!-- Row 2: Period & Date Range Filter Bar (Clean, Unified & Highly Adjusted) -->
-                        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 8px; border-top: 1px dashed var(--border-color);">
-                            
-                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1;">
-                                <!-- Month Stepper Pill -->
-                                <div style="display: inline-flex; align-items: center; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1px 3px;">
-                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="stepRepAttMonth(-1)" title="Previous Month">◀</button>
-                                    <input type="month" id="rep-att-month-select" class="input-control" value="<?= date('Y-m') ?>" onchange="handleRepAttMonthChange()" style="padding: 4px 6px; font-size: 12px; font-weight: 700; border: none; background: transparent; width: 140px;" title="Select Month">
-                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="stepRepAttMonth(1)" title="Next Month">▶</button>
-                                </div>
-                                <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700;" onclick="jumpRepAttMonthCurrent()" title="Jump to Current Month">⚡ This Month</button>
-
-                                <span style="color: var(--border-color); font-weight: 300;">|</span>
-
-                                <!-- Custom Date Range Filter Pill -->
-                                <div style="display: inline-flex; align-items: center; gap: 4px; background: var(--bg-card); border: 1px solid var(--border-color); padding: 2px 8px; border-radius: var(--radius-md);">
-                                    <span style="font-size: 11px; font-weight: 700; color: var(--text-muted);" title="Filter by custom date range">📅 Range:</span>
-                                    <input type="date" id="rep-att-start-date" class="input-control" style="padding: 3px 5px; font-size: 11.5px; border: none; background: transparent; width: 120px;" title="From Date" onchange="handleRepAttCustomDateChange()">
-                                    <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">to</span>
-                                    <input type="date" id="rep-att-end-date" class="input-control" style="padding: 3px 5px; font-size: 11.5px; border: none; background: transparent; width: 120px;" title="To Date" onchange="handleRepAttCustomDateChange()">
-                                    <button type="button" id="rep-att-clear-dates-btn" style="background: none; border: none; color: #ef4444; cursor: pointer; font-size: 12px; padding: 0 4px; display: none; line-height: 1; font-weight: 800;" onclick="clearRepAttDates()" title="Clear custom dates and show full month">✕</button>
-                                </div>
-
-                                <!-- Quick Presets -->
-                                <div style="display: inline-flex; gap: 4px;">
-                                    <button type="button" class="btn btn-outline" style="padding: 3px 7px; font-size: 10.5px; font-weight: 600;" onclick="setRepAttDatePreset('first_half')" title="1st to 15th of the month">1st - 15th</button>
-                                    <button type="button" class="btn btn-outline" style="padding: 3px 7px; font-size: 10.5px; font-weight: 600;" onclick="setRepAttDatePreset('second_half')" title="16th to end of month">16th - End</button>
-                                </div>
-                            </div>
-
-                            <!-- Live Filter Feedback Badge -->
-                            <div id="rep-att-filter-indicator" style="font-size: 11px; font-weight: 700; color: var(--text-muted); display: inline-flex; align-items: center; gap: 5px;">
-                                <!-- Updated via JS with active date span -->
-                            </div>
-
+                        <!-- Right Group: Action Buttons -->
+                        <div style="display: flex; gap: 6px; align-items: center; flex-shrink: 0;">
+                            <button type="button" class="btn btn-outline" onclick="exportAttendanceReportCsv()" style="padding: 5px 11px; font-size: 11.5px; font-weight: 700; border-color: rgba(16, 185, 129, 0.4); color: #10b981; display: inline-flex; align-items: center; gap: 5px;" title="Export Current Report to CSV">
+                                <span>📥</span> <span>CSV</span>
+                            </button>
+                            <button type="button" class="btn btn-primary" onclick="printAttendanceReport()" style="padding: 5px 12px; font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;" title="Print Formatted Monthly Timesheet">
+                                <span>🖨️</span> <span>Print</span>
+                            </button>
                         </div>
-
                     </div>
 
                     <!-- Attendance Summary KPI Cards -->
@@ -375,7 +323,7 @@ try {
                                 <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="WhatsAppAtt.stepDate(-1)" title="Previous Day">
                                     ◀
                                 </button>
-                                <input type="date" id="wa-logs-date-filter" class="input-control" value="<?= date('Y-m-d') ?>" style="padding: 4px 6px; font-size: 11.5px; font-weight: 700; border: none; background: transparent; width: 125px;" onchange="WhatsAppAtt.onDateChange()">
+                                <input type="date" id="wa-logs-date-filter" class="input-control" value="<?= date('Y-m-d') ?>" style="padding: 4px 6px; font-size: 11.5px; font-weight: 700; border: none; background: transparent; width: 122px;" onchange="WhatsAppAtt.onDateChange()">
                                 <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="WhatsAppAtt.stepDate(1)" title="Next Day">
                                     ▶
                                 </button>
@@ -389,18 +337,14 @@ try {
                                 🌐 All
                             </button>
 
-                            <!-- Instant Search Box -->
-                            <div style="min-width: 170px; max-width: 220px; flex: 1;">
-                                <input type="text" id="wa-logs-search-filter" class="input-control" placeholder="🔍 Search name, code, msg..." style="padding: 4px 9px; font-size: 11.5px; width: 100%; border-radius: var(--radius-md);" oninput="WhatsAppAtt.onSearchInput(this.value)">
+                            <!-- Instant Search Box (with inline clear) -->
+                            <div style="position: relative; display: inline-flex; align-items: center; min-width: 185px; max-width: 235px; flex: 1;">
+                                <input type="text" id="wa-logs-search-filter" class="input-control" placeholder="🔍 Search name, code, msg..." style="padding: 4px 24px 4px 9px; font-size: 11.5px; width: 100%; border-radius: var(--radius-md);" oninput="WhatsAppAtt.onSearchInput(this.value)" autocomplete="off">
+                                <button type="button" id="wa-logs-search-clear" onclick="WhatsAppAtt.clearSearch()" style="display: none; position: absolute; right: 7px; background: transparent; border: none; font-size: 11px; cursor: pointer; color: var(--text-muted); line-height: 1;" title="Clear search">✕</button>
                             </div>
 
-                            <!-- Staff Filter Dropdown -->
-                            <select id="wa-logs-emp-filter" class="input-control" style="padding: 4px 8px; font-size: 11.5px; max-width: 180px; border-radius: var(--radius-md);" onchange="WhatsAppAtt.loadLogs()">
-                                <option value="">👤 All Employees</option>
-                            </select>
-
                             <!-- Action Filter Dropdown -->
-                            <select id="wa-logs-action-filter" class="input-control" style="padding: 4px 8px; font-size: 11.5px; max-width: 145px; border-radius: var(--radius-md);" onchange="WhatsAppAtt.loadLogs()">
+                            <select id="wa-logs-action-filter" class="input-control" style="padding: 4px 8px; font-size: 11.5px; max-width: 140px; border-radius: var(--radius-md);" onchange="WhatsAppAtt.loadLogs()">
                                 <option value="all">⚡ All Actions</option>
                                 <option value="check_in">🟢 Check In</option>
                                 <option value="check_out">🔵 Check Out</option>
@@ -425,7 +369,7 @@ try {
 
                         <!-- Right Group: Counter & Reset -->
                         <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
-                            <span id="wa-filter-count-badge" style="font-size: 11.5px; color: var(--text-muted); font-weight: 600; white-space: nowrap;">
+                            <span id="wa-filter-count-badge" style="font-size: 11px; color: var(--text-muted); font-weight: 600; white-space: nowrap;">
                                 Loading...
                             </span>
                             <button type="button" class="btn btn-outline" style="font-size: 11px; padding: 4px 8px; font-weight: 700;" onclick="WhatsAppAtt.resetFilters()" title="Reset all filters">

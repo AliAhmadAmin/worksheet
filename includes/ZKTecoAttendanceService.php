@@ -37,7 +37,7 @@ class ZKTecoAttendanceService {
                     `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
                     `mdb_default_path` varchar(255) DEFAULT NULL,
                     `mdb_auto_sync_enabled` tinyint(1) DEFAULT 1,
-                    `mdb_sync_interval_mins` int(11) DEFAULT 15,
+                    `mdb_sync_interval_mins` int(11) DEFAULT 1,
                     `mdb_last_sync_time` datetime DEFAULT NULL,
                     `mdb_last_punch_time` datetime DEFAULT NULL,
                     `mdb_last_sync_status` varchar(255) DEFAULT NULL,
@@ -134,7 +134,7 @@ class ZKTecoAttendanceService {
             'push_interval_sec' => isset($settings['push_interval_sec']) ? (int)$settings['push_interval_sec'] : 10,
             'mdb_default_path' => $settings['mdb_default_path'] ?? null,
             'mdb_auto_sync_enabled' => isset($settings['mdb_auto_sync_enabled']) ? (int)$settings['mdb_auto_sync_enabled'] : 1,
-            'mdb_sync_interval_mins' => isset($settings['mdb_sync_interval_mins']) ? (int)$settings['mdb_sync_interval_mins'] : 15,
+            'mdb_sync_interval_mins' => isset($settings['mdb_sync_interval_mins']) ? (int)$settings['mdb_sync_interval_mins'] : 1,
             'mdb_last_sync_time' => $settings['mdb_last_sync_time'] ?? null,
             'mdb_last_punch_time' => $settings['mdb_last_punch_time'] ?? null,
             'mdb_last_sync_status' => $settings['mdb_last_sync_status'] ?? null

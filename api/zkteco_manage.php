@@ -34,6 +34,11 @@ $user = $stmtUser->fetch() ?: [];
 
 $isAdmin = ($user['role'] ?? '') === 'admin' || ($user['role'] ?? '') === 'super_admin' || !empty($user['can_manage_employees']) || !empty($user['can_manage_hr']);
 
+// Release PHP session lock on read/sync endpoints so background biometric sync never blocks other requests
+if (in_array($action, ['get_devices', 'get_logs', 'get_settings', 'check_sync_status', 'trigger_auto_sync'], true)) {
+    session_write_close();
+}
+
 switch ($action) {
     case 'get_devices':
         $stmt = $pdo->query("SELECT * FROM zkteco_devices ORDER BY id ASC");
@@ -356,7 +361,7 @@ switch ($action) {
         }
 
         $enabled = !empty($data['auto_sync_enabled']) ? 1 : 0;
-        $intervalMins = max(1, (int)($data['sync_interval_mins'] ?? 15));
+        $intervalMins = max(1, (int)($data['sync_interval_mins'] ?? 1));
         $mdbPath = trim($data['mdb_path'] ?? '');
 
         $stmtSave = $pdo->prepare("
@@ -405,7 +410,8 @@ switch ($action) {
 
     case 'trigger_auto_sync':
         $force = !empty($data['force']) || !empty($_GET['force']);
-        $res = $mdbService->syncIncremental($force);
+        $quick = !empty($data['quick']) || !empty($_GET['quick']);
+        $res = $mdbService->syncIncremental($force, $quick ? 15 : null, $quick);
         echo json_encode($res);
         break;
 

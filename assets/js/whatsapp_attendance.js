@@ -205,10 +205,22 @@ const WhatsAppAtt = {
     },
 
     onSearchInput(val) {
+        const clearBtn = document.getElementById('wa-logs-search-clear');
+        if (clearBtn) {
+            clearBtn.style.display = (val && val.trim()) ? 'inline-block' : 'none';
+        }
         clearTimeout(this.searchTimer);
         this.searchTimer = setTimeout(() => {
             this.loadLogs();
         }, 300);
+    },
+
+    clearSearch() {
+        const searchInput = document.getElementById('wa-logs-search-filter');
+        const clearBtn = document.getElementById('wa-logs-search-clear');
+        if (searchInput) searchInput.value = '';
+        if (clearBtn) clearBtn.style.display = 'none';
+        this.loadLogs();
     },
 
     resetFilters() {
@@ -222,12 +234,14 @@ const WhatsAppAtt = {
         const actionInput = document.getElementById('wa-logs-action-filter');
         const empInput = document.getElementById('wa-logs-emp-filter');
         const searchInput = document.getElementById('wa-logs-search-filter');
+        const clearBtn = document.getElementById('wa-logs-search-clear');
 
         if (dateInput) dateInput.value = `${yyyy}-${mm}-${dd}`;
         if (statusInput) statusInput.value = 'all';
         if (actionInput) actionInput.value = 'all';
         if (empInput) empInput.value = '';
         if (searchInput) searchInput.value = '';
+        if (clearBtn) clearBtn.style.display = 'none';
 
         this.updateDateBadge();
         this.loadLogs();

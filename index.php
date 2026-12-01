@@ -12,12 +12,26 @@ $isGlobalAdminIdx = in_array($userRoleIdx, ['super_admin', 'admin']);
 $canSwitchPortals = $isGlobalAdminIdx;
 
 $currentPage = 'worksheet';
+$isHrDeptIdx = (stripos($deptLowerIdx, 'hr') !== false || stripos($deptLowerIdx, 'human resource') !== false);
+$isHrUserIdx = ($userRoleIdx === 'hr' || $isHrDeptIdx || (!empty($authUser['can_manage_hr']) && !in_array($userRoleIdx, ['hod', 'deputy_hod'])));
 
-// When HOD lands on the root index page without explicit tab/date/emp inspection query parameters,
-// redirect directly to their Team Dashboard (attendance.php)
-if (in_array($userRoleIdx, ['hod', 'deputy_hod']) && empty($_GET)) {
-    header('Location: attendance.php');
-    exit;
+// When Super Admin / Admin or HR lands on root index.php without explicit query parameters (and not actively in another portal),
+// redirect directly to the HR & People Portal (hr.php)
+if (empty($_GET)) {
+    if ($isGlobalAdminIdx && (empty($_SESSION['active_portal']) || $_SESSION['active_portal'] === 'hr')) {
+        header('Location: hr.php');
+        exit;
+    }
+    if ($isHrUserIdx && !$isGlobalAdminIdx) {
+        header('Location: hr.php');
+        exit;
+    }
+    // When HOD lands on the root index page without explicit tab/date/emp inspection query parameters,
+    // redirect directly to their Team Dashboard (attendance.php)
+    if (in_array($userRoleIdx, ['hod', 'deputy_hod'])) {
+        header('Location: attendance.php');
+        exit;
+    }
 }
 
 // Handle explicit portal switch via ?portal= (Global Admins only)
@@ -29,9 +43,9 @@ if (!empty($_GET['portal']) && $canSwitchPortals) {
 }
 
 // Determine active workspace portal based on admin selection or user department
-if ($canSwitchPortals && !empty($_SESSION['active_portal'])) {
-    $currentPortal = $_SESSION['active_portal'];
-} elseif ($userRoleIdx === 'hr' || (stripos($deptLowerIdx, 'hr') !== false && $userRoleIdx !== 'hod') || ($userRoleIdx === 'hod' && stripos($deptLowerIdx, 'hr') !== false)) {
+if ($canSwitchPortals) {
+    $currentPortal = !empty($_SESSION['active_portal']) ? $_SESSION['active_portal'] : 'hr';
+} elseif ($isHrUserIdx) {
     $currentPortal = 'hr';
 } elseif (stripos($deptLowerIdx, 'news') !== false || stripos($parentDeptLowerIdx, 'news') !== false) {
     $currentPortal = 'newsroom';

@@ -9,8 +9,8 @@ require_once __DIR__ . '/includes/auth_check.php';
 $userRole = strtolower($authUser['role'] ?? '');
 $deptName = strtolower($authUser['department_name'] ?? '');
 $isGlobalAdmin = in_array($userRole, ['super_admin', 'admin']);
-$isHrMember = in_array($userRole, ['hr']) || in_array($deptName, ['hr', 'human resources']);
-$canAccessHr = $isGlobalAdmin || $isHrMember || (!empty($authUser['can_manage_hr']) && $userRole !== 'hod');
+$isHrMember = in_array($userRole, ['hr']) || stripos($deptName, 'hr') !== false || stripos($deptName, 'human resource') !== false;
+$canAccessHr = $isGlobalAdmin || $isHrMember || (!empty($authUser['can_manage_hr']) && !in_array($userRole, ['hod', 'deputy_hod']));
 
 if (!$canAccessHr) {
     header('Location: index.php');

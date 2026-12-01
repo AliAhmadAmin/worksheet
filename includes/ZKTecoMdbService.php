@@ -521,10 +521,11 @@ PS1;
 
     /**
      * Incremental Automated Sync
-     * Safe, lightweight, and configurable (e.g. every 15 mins).
-     * Checks filemtime first and only fetches punches newer than last sync.
+     * Safe, lightweight, and configurable (default 1 min).
+     * Supports $minIntervalSeconds override (e.g. 15s when an un-checked-in employee opens today's sheet)
+     * and $waitForLock (waits up to 5s if another request is already syncing so the caller gets fresh data).
      */
-    public function syncIncremental($forced = false) {
+    public function syncIncremental($forced = false, $minIntervalSeconds = null, $waitForLock = false) {
         $stmt = $this->pdo->query("SELECT * FROM zkteco_settings WHERE id = 1");
         $settings = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : [];
         if (!$settings) {
@@ -537,27 +538,32 @@ PS1;
         $lastSync = $settings['mdb_last_sync_time'] ?? null;
         $lastPunch = $settings['mdb_last_punch_time'] ?? null;
 
-        if (!$enabled && !$forced) {
+        if (!$enabled && !$forced && $minIntervalSeconds === null) {
             return ['success' => true, 'skipped' => true, 'message' => 'Auto-sync is currently disabled.'];
         }
+
+        $effectiveIntervalSec = ($minIntervalSeconds !== null)
+            ? max(5, (int)$minIntervalSeconds)
+            : ($intervalMins * 60);
 
         // Interval elapsed check
         if (!$forced && !empty($lastSync)) {
             $elapsedSec = time() - strtotime($lastSync);
-            if ($elapsedSec < ($intervalMins * 60)) {
-                $waitMins = ceil((($intervalMins * 60) - $elapsedSec) / 60);
+            if ($elapsedSec < $effectiveIntervalSec) {
+                $waitSecs = $effectiveIntervalSec - $elapsedSec;
                 return [
                     'success' => true,
                     'skipped' => true,
-                    'message' => "Next sync in {$waitMins} min(s) (Interval: {$intervalMins}m).",
+                    'message' => "Next sync in {$waitSecs}s (Interval: {$effectiveIntervalSec}s).",
                     'last_sync' => $lastSync
                 ];
             }
         }
 
-        // Concurrency lock using MySQL GET_LOCK (non-blocking, auto-released on disconnect)
+        // Concurrency lock using MySQL GET_LOCK (auto-released on disconnect)
+        $lockTimeout = $waitForLock ? 5 : 0;
         try {
-            $lockStmt = $this->pdo->query("SELECT GET_LOCK('zkteco_sync_lock', 0)");
+            $lockStmt = $this->pdo->query("SELECT GET_LOCK('zkteco_sync_lock', {$lockTimeout})");
             $hasLock = $lockStmt ? (int)$lockStmt->fetchColumn() : 1;
             if ($hasLock !== 1) {
                 return [
@@ -568,6 +574,25 @@ PS1;
             }
         } catch (Throwable $t) {}
 
+        // If we waited for another process's lock, re-check mdb_last_sync_time so we don't duplicate work
+        if ($waitForLock && !$forced) {
+            $stmtRecheck = $this->pdo->query("SELECT mdb_last_sync_time, mdb_last_punch_time FROM zkteco_settings WHERE id = 1");
+            $freshSettings = $stmtRecheck ? $stmtRecheck->fetch(PDO::FETCH_ASSOC) : [];
+            if (!empty($freshSettings['mdb_last_sync_time'])) {
+                $lastSync = $freshSettings['mdb_last_sync_time'];
+                $lastPunch = $freshSettings['mdb_last_punch_time'] ?? $lastPunch;
+                if ((time() - strtotime($lastSync)) < $effectiveIntervalSec) {
+                    $this->releaseSyncLock();
+                    return [
+                        'success' => true,
+                        'skipped' => true,
+                        'message' => 'Just synced by another request.',
+                        'last_sync' => $lastSync
+                    ];
+                }
+            }
+        }
+
         if (empty($mdbPath) || !file_exists($mdbPath)) {
             $this->releaseSyncLock();
             $err = "Database file not accessible at: " . ($mdbPath ?: 'empty path');
@@ -575,30 +600,17 @@ PS1;
             return ['success' => false, 'message' => $err];
         }
 
-        // Fast file modification time check with stat cache cleared
-        // Note: On Windows UNC network shares (\\...), SMB directory caching frequently causes filemtime to remain stale.
-        // Therefore, we only use the filemtime skip optimization for local disk files (e.g. C:\...). For network UNC paths, we rely on the interval check above and the fast timestamp index query.
-        $isNetworkShare = (strpos($mdbPath, '\\\\') === 0 || strpos($mdbPath, '//') === 0);
         @clearstatcache(true, $mdbPath);
         $mtime = @filemtime($mdbPath);
-        $lastFileMtime = isset($settings['mdb_last_file_mtime']) ? (int)$settings['mdb_last_file_mtime'] : null;
 
-        // If file timestamp is identical to our last imported check, and not forced, skip (local files only)
-        if (!$isNetworkShare && $mtime !== false && !empty($lastFileMtime) && $mtime === $lastFileMtime && !$forced) {
-            $this->releaseSyncLock();
-            $this->updateSyncStatus('success', 'File unchanged, no new punches.');
-            return [
-                'success' => true,
-                'skipped' => true,
-                'message' => 'Database file has not changed since last sync.',
-                'last_sync' => date('Y-m-d H:i:s')
-            ];
-        }
-
-        // Incremental starting point
-        $startWindow = null;
+        // Incremental starting point:
+        // Look back 30 minutes from last known punch (capped at current server time to prevent clock-skew blind spots).
+        // Never rely on filemtime to skip because Windows Access (.mdb) files held open by ZKTeco software
+        // and mapped network drives (e.g. Z:\...) frequently return stale filemtime values.
         if (!empty($lastPunch)) {
-            $startWindow = date('Y-m-d H:i:s', strtotime($lastPunch) - 300);
+            $lastPunchTs = strtotime($lastPunch);
+            $safeAnchorTs = ($lastPunchTs && $lastPunchTs <= time()) ? $lastPunchTs : time();
+            $startWindow = date('Y-m-d H:i:s', $safeAnchorTs - 1800);
         } else {
             $startWindow = date('Y-m-d 00:00:00');
         }

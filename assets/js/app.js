@@ -477,34 +477,52 @@ let _zktecoHeartbeatTimer = null;
 function initGlobalZKTecoHeartbeat() {
     if (_zktecoHeartbeatTimer) return;
 
+    function isWaitingForCheckInOnTodayWorksheet() {
+        const wsTab = document.getElementById('tab-worksheet');
+        if (!wsTab || !wsTab.classList.contains('active')) return false;
+        const todayStr = (typeof getLocalDateString === 'function') ? getLocalDateString() : new Date().toISOString().split('T')[0];
+        const curDate = AppState.selectedDate || AppState.currentDate || todayStr;
+        if (curDate !== todayStr) return false;
+        return !(AppState.currentSheet && AppState.currentSheet.check_in_time);
+    }
+
     async function doHeartbeatPing() {
-        if (!AppState.currentUser) return;
+        if (!AppState.currentUser || document.hidden) return;
+        const waitingForCheckIn = isWaitingForCheckInOnTodayWorksheet();
         try {
-            const res = await fetch('api/zkteco_manage.php?action=trigger_auto_sync', {
+            const syncUrl = waitingForCheckIn
+                ? 'api/zkteco_manage.php?action=trigger_auto_sync&quick=1'
+                : 'api/zkteco_manage.php?action=trigger_auto_sync';
+            const res = await fetch(syncUrl, {
                 method: 'GET',
                 cache: 'no-store'
             });
             const data = await res.json();
-            if (data && data.success && !data.skipped) {
-                // If punches were applied, dynamically update active screens
-                if (data.stats && (data.stats.applied > 0 || data.stats.total_processed > 0)) {
-                    // 1. If currently on Worksheet tab, refresh today's sheet timings without losing unsaved edits
-                    if (typeof loadDailySheet === 'function' && document.getElementById('tab-worksheet')?.classList.contains('active')) {
-                        const curDate = AppState.currentDate || new Date().toISOString().split('T')[0];
-                        const todayStr = new Date().toISOString().split('T')[0];
-                        if (curDate === todayStr) {
-                            const empId = AppState.viewingEmployeeId || (AppState.currentUser ? AppState.currentUser.id : null);
-                            if (empId) loadDailySheet(curDate, empId);
-                        }
+
+            const punchesApplied = !!(data && data.success && !data.skipped && data.stats && (data.stats.applied > 0 || data.stats.total_processed > 0));
+
+            // 1. If on today's Worksheet tab and either new punches were applied OR user is waiting for their check-in punch
+            // (even if another user triggered the sync a few seconds earlier), silently refresh attendance & live duty timer!
+            const wsTabActive = document.getElementById('tab-worksheet')?.classList.contains('active');
+            if (wsTabActive && (punchesApplied || waitingForCheckIn)) {
+                const todayStr = (typeof getLocalDateString === 'function') ? getLocalDateString() : new Date().toISOString().split('T')[0];
+                const curDate = AppState.selectedDate || AppState.currentDate || todayStr;
+                if (curDate === todayStr) {
+                    if (typeof refreshWorksheetAttendanceSilently === 'function') {
+                        await refreshWorksheetAttendanceSilently();
+                    } else if (typeof loadDailyWorksheet === 'function') {
+                        await loadDailyWorksheet(false);
                     }
                 }
+            }
 
-                // If ZKTeco tab is currently active on screen, refresh its view
+            if (data && data.success && !data.skipped) {
+                // 2. If ZKTeco tab is currently active on screen, refresh its view
                 if (typeof ZKTecoAtt !== 'undefined' && typeof ZKTecoAtt.loadLogs === 'function') {
                     ZKTecoAtt.loadLogs();
                     ZKTecoAtt.loadSettings();
                 }
-                // If Live Attendance tab is currently active on screen, refresh live shift roster
+                // 3. If Live Attendance tab is currently active on screen, refresh live shift roster
                 if (typeof loadLiveAttendance === 'function' && document.getElementById('tab-attendance')?.classList.contains('active')) {
                     loadLiveAttendance();
                 }
@@ -514,8 +532,8 @@ function initGlobalZKTecoHeartbeat() {
 
     // Ping after 4s initial load
     setTimeout(doHeartbeatPing, 4000);
-    // Recurring ping every 60s
-    _zktecoHeartbeatTimer = setInterval(doHeartbeatPing, 60000);
+    // Recurring ping every 30s (server-side throttle safely respects interval & lock)
+    _zktecoHeartbeatTimer = setInterval(doHeartbeatPing, 30000);
 }
 
 function updateLoginGreeting() {
@@ -1890,15 +1908,185 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('resize', hidePreview);
 })();
 
-// Global ZKTeco Biometric Background Heartbeat:
-// Automatically triggers background biometric incremental sync every 60 seconds whenever any user has the portal active
-setInterval(() => {
-    if (!document.hidden) {
-        try {
-            fetch('api/zkteco_manage.php?action=trigger_auto_sync').catch(() => {});
-        } catch (e) {}
+// ==========================================
+// 👤 GLOBAL MY PROFILE & ACCOUNT SETTINGS MODAL
+// ==========================================
+function openMyProfileModal() {
+    const user = AppState.currentUser || window.__INITIAL_USER__;
+    if (!user) {
+        showToast("Please log in first.", "error");
+        return;
     }
-}, 60000);
+    if (!AppState.currentUser) {
+        AppState.currentUser = user;
+    }
+
+    const nameEl = document.getElementById('my-profile-name');
+    const emailEl = document.getElementById('my-profile-email');
+    const desigEl = document.getElementById('my-profile-designation');
+    const deptTeamEl = document.getElementById('my-profile-dept-team');
+
+    if (nameEl) nameEl.value = user.name || '';
+    if (emailEl) emailEl.value = user.email || '';
+    if (desigEl) desigEl.value = user.designation || '';
+    if (deptTeamEl) deptTeamEl.value = `${user.department_name || 'General'} • ${user.team_name || 'Unassigned'}`;
+
+    const newPwd = document.getElementById('my-profile-new-password');
+    const confPwd = document.getElementById('my-profile-confirm-password');
+    if (newPwd) newPwd.value = '';
+    if (confPwd) confPwd.value = '';
+
+    const hiddenBase64 = document.getElementById('my-profile-avatar-base64');
+    const avatarAction = document.getElementById('my-profile-avatar-action');
+    const fileInput = document.getElementById('my-profile-avatar-file');
+    const preview = document.getElementById('my-profile-avatar-preview');
+
+    if (hiddenBase64) hiddenBase64.value = '';
+    if (avatarAction) avatarAction.value = 'keep';
+    if (fileInput) fileInput.value = '';
+
+    if (preview) {
+        if (user.avatar) {
+            preview.innerHTML = '';
+            preview.style.backgroundImage = `url(${user.avatar})`;
+            preview.style.backgroundSize = 'cover';
+            preview.style.backgroundPosition = 'center';
+        } else {
+            preview.style.backgroundImage = 'none';
+            preview.textContent = user.name ? user.name.charAt(0).toUpperCase() : '👤';
+        }
+    }
+
+    openModal('my-profile-modal');
+}
+window.openMyProfileModal = openMyProfileModal;
+
+function handleMyProfilePhotoSelect(input) {
+    const file = input.files[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+        showToast("Profile image size must be under 5MB.", "error");
+        input.value = '';
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const base64 = e.target.result;
+        const hiddenInput = document.getElementById('my-profile-avatar-base64');
+        const avatarAction = document.getElementById('my-profile-avatar-action');
+        const preview = document.getElementById('my-profile-avatar-preview');
+
+        if (hiddenInput) hiddenInput.value = base64;
+        if (avatarAction) avatarAction.value = 'update';
+
+        if (preview) {
+            preview.innerHTML = '';
+            preview.style.backgroundImage = `url(${base64})`;
+            preview.style.backgroundSize = 'cover';
+            preview.style.backgroundPosition = 'center';
+        }
+    };
+    reader.readAsDataURL(file);
+}
+window.handleMyProfilePhotoSelect = handleMyProfilePhotoSelect;
+
+function handleRemoveMyProfilePhoto() {
+    const preview = document.getElementById('my-profile-avatar-preview');
+    const hiddenBase64 = document.getElementById('my-profile-avatar-base64');
+    const avatarAction = document.getElementById('my-profile-avatar-action');
+    const fileInput = document.getElementById('my-profile-avatar-file');
+
+    if (hiddenBase64) hiddenBase64.value = '';
+    if (avatarAction) avatarAction.value = 'remove';
+    if (fileInput) fileInput.value = '';
+
+    if (preview) {
+        preview.style.backgroundImage = 'none';
+        const user = AppState.currentUser || window.__INITIAL_USER__;
+        preview.textContent = user && user.name ? user.name.charAt(0).toUpperCase() : '👤';
+    }
+}
+window.handleRemoveMyProfilePhoto = handleRemoveMyProfilePhoto;
+
+async function handleMyProfileSubmit(e) {
+    if (e) e.preventDefault();
+
+    const name = document.getElementById('my-profile-name')?.value.trim();
+    const email = document.getElementById('my-profile-email')?.value.trim();
+    const designation = document.getElementById('my-profile-designation')?.value.trim();
+    const avatar = document.getElementById('my-profile-avatar-base64')?.value || '';
+    const avatarAction = document.getElementById('my-profile-avatar-action')?.value || 'keep';
+    const newPassword = document.getElementById('my-profile-new-password')?.value.trim();
+    const confirmPassword = document.getElementById('my-profile-confirm-password')?.value.trim();
+
+    if (!name || !email) {
+        showToast("Full name and email address are required.", "error");
+        return;
+    }
+
+    if (newPassword || confirmPassword) {
+        if (newPassword !== confirmPassword) {
+            showToast("Passwords do not match! Please check your new password.", "error");
+            return;
+        }
+        if (newPassword.length < 6) {
+            showToast("Password must be at least 6 characters.", "error");
+            return;
+        }
+    }
+
+    try {
+        const payload = {
+            action: 'update_profile',
+            name: name,
+            email: email,
+            designation: designation,
+            avatar: avatar,
+            avatar_action: avatarAction
+        };
+        if (newPassword) {
+            payload.password = newPassword;
+        }
+
+        const res = await fetch('api/employees.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+
+        if (data.success) {
+            showToast(data.message, "success");
+            closeModal('my-profile-modal');
+
+            if (data.user) {
+                AppState.currentUser = data.user;
+                if (Array.isArray(AppState.employees)) {
+                    const idx = AppState.employees.findIndex(emp => emp.id == data.user.id);
+                    if (idx !== -1) {
+                        AppState.employees[idx] = { ...AppState.employees[idx], ...data.user };
+                    }
+                }
+            }
+
+            if (typeof renderUserBar === 'function') renderUserBar();
+            if (typeof populateEmailSelectors === 'function') populateEmailSelectors();
+            if (typeof populateAdminEmployeeSelector === 'function') {
+                populateAdminEmployeeSelector();
+            }
+            if (typeof populateTaskEmployeeFilter === 'function') {
+                populateTaskEmployeeFilter();
+            }
+        } else {
+            showToast(data.message, "error");
+        }
+    } catch (err) {
+        showToast("Failed to update profile.", "error");
+    }
+}
+window.handleMyProfileSubmit = handleMyProfileSubmit;
 
 // ==========================================
 // 🕒 GLOBAL DISPATCH SCHEDULE MODAL HANDLERS

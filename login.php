@@ -20,9 +20,10 @@ if (!empty($_SESSION['user_id'])) {
     if ($user) {
         $userRole = strtolower($user['role'] ?? '');
         $deptLower = strtolower($user['department_name'] ?? '');
-        $isHrUser = ($userRole === 'hr' || $userRole === 'super_admin' || $userRole === 'admin' || !empty($user['can_manage_hr']) || $deptLower === 'hr' || $deptLower === 'human resources');
+        $isHrDept = (stripos($deptLower, 'hr') !== false || stripos($deptLower, 'human resource') !== false);
+        $isHrLanding = ($userRole === 'super_admin' || $userRole === 'admin' || $userRole === 'hr' || $isHrDept || (!empty($user['can_manage_hr']) && !in_array($userRole, ['hod', 'deputy_hod'])));
 
-        if ($userRole === 'hr' || $deptLower === 'hr' || $deptLower === 'human resources') {
+        if ($isHrLanding) {
             header('Location: hr.php');
             exit;
         } elseif (in_array($userRole, ['hod', 'deputy_hod'])) {
