@@ -245,6 +245,30 @@ function getHrDashboardRoleFlags() {
     };
 }
 
+function getHrLeaveTypeMeta(leaveType) {
+    const key = String(leaveType || 'other').toLowerCase().trim();
+    const map = {
+        annual:      { label: '🏖️ Annual',       fullLabel: '🏖️ Annual Leave',       bg: 'rgba(59, 130, 246, 0.1)',  color: '#2563eb', border: 'rgba(59, 130, 246, 0.3)' },
+        casual:      { label: '🌴 Casual',       fullLabel: '🌴 Casual Leave',       bg: 'rgba(16, 185, 129, 0.1)',  color: '#059669', border: 'rgba(16, 185, 129, 0.3)' },
+        sick:        { label: '🩺 Sick',         fullLabel: '🩺 Sick Leave',         bg: 'rgba(245, 158, 11, 0.1)',  color: '#d97706', border: 'rgba(245, 158, 11, 0.3)' },
+        short_leave: { label: '⏱️ Short Leave',  fullLabel: '⏱️ Short Leave',        bg: 'rgba(245, 158, 11, 0.12)', color: '#b45309', border: 'rgba(245, 158, 11, 0.35)' },
+        half_day:    { label: '🌓 Half Day',     fullLabel: '🌓 Half Day Leave',     bg: 'rgba(249, 115, 22, 0.12)', color: '#ea580c', border: 'rgba(249, 115, 22, 0.35)' },
+        alt_off:     { label: '⭐ Alternate Off', fullLabel: '⭐ Alternate Day Off',   bg: 'rgba(234, 179, 8, 0.14)',  color: '#a16207', border: 'rgba(234, 179, 8, 0.38)' },
+        swapped_off: { label: '🔄 Swapped Off',  fullLabel: '🔄 Swapped Weekly Off', bg: 'rgba(139, 92, 246, 0.12)', color: '#7c3aed', border: 'rgba(139, 92, 246, 0.35)' },
+        unpaid:      { label: '🚫 Unpaid',       fullLabel: '🚫 Unpaid Leave',       bg: 'rgba(239, 68, 68, 0.1)',   color: '#dc2626', border: 'rgba(239, 68, 68, 0.3)' },
+        other:       { label: '📝 Other',        fullLabel: '📝 Other Leave',        bg: 'rgba(107, 114, 128, 0.1)', color: '#6b7280', border: 'rgba(107, 114, 128, 0.3)' }
+    };
+    return map[key] || { label: `📝 ${key.replace(/_/g, ' ')}`, fullLabel: `${key.replace(/_/g, ' ').toUpperCase()}`, bg: 'rgba(107, 114, 128, 0.1)', color: '#6b7280', border: 'rgba(107, 114, 128, 0.3)' };
+}
+
+function formatLeaveDaysBadge(daysCount, leaveType) {
+    const n = parseFloat(daysCount);
+    if (leaveType === 'short_leave') return '0.25d';
+    if (leaveType === 'half_day') return '0.5d';
+    if (isNaN(n)) return '1d';
+    return (Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)))) + 'd';
+}
+
 function switchHrInboxTab(tabKey) {
     const tabs = ['leaves', 'loans', 'claims'];
     const paneMap = {
@@ -328,11 +352,12 @@ function renderDashboardPendingQueue(pendingList) {
                 </div>
 
                 <div style="flex: 1; min-width: 150px;">
-                    <div style="font-size: 12px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 6px;">
-                        ${l.leave_type.toUpperCase()} LEAVE (${l.days_count} Day${l.days_count > 1 ? 's' : ''})
+                    <div style="font-size: 12px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        <span>${getHrLeaveTypeMeta(l.leave_type).fullLabel}</span>
+                        <span style="font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-muted);">${formatLeaveDaysBadge(l.days_count, l.leave_type)}</span>
                     </div>
                     <div style="font-size: 11px; color: var(--primary); font-weight: 600;">
-                        📅 ${escapeHtml(l.start_date)} ${l.end_date !== l.start_date ? 'to ' + escapeHtml(l.end_date) : ''}
+                        📅 ${escapeHtml(l.start_date)} ${l.end_date !== l.start_date ? 'to ' + escapeHtml(l.end_date) : ''}${l.leave_session ? ' • ' + escapeHtml(l.leave_session) : ''}${l.reference_date ? ' • ' + (l.leave_type === 'swapped_off' ? 'With ' : 'Against ') + escapeHtml(l.reference_date) : ''}
                     </div>
                     <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
                         "${escapeHtml(l.reason)}"
@@ -568,7 +593,7 @@ function renderHr7DayTrendChart(trendData, activeStaff) {
     const H = 205;
     const padL = 34;
     const padR = 14;
-    const padT = 20;
+    const padT = 26;
     const padB = 34;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
@@ -628,7 +653,7 @@ function renderHr7DayTrendChart(trendData, activeStaff) {
                 ${hOnTime > 0 ? `<rect x="${bx.toFixed(1)}" y="${yOnTime.toFixed(1)}" width="${barW.toFixed(1)}" height="${hOnTime.toFixed(1)}" rx="${(hLate === 0 && hLeave === 0) ? 5 : 2}" fill="#10b981" />` : ''}
                 ${hLate > 0 ? `<rect x="${bx.toFixed(1)}" y="${yLate.toFixed(1)}" width="${barW.toFixed(1)}" height="${hLate.toFixed(1)}" rx="${hLeave === 0 ? 5 : 2}" fill="#ef4444" />` : ''}
                 ${hLeave > 0 ? `<rect x="${bx.toFixed(1)}" y="${yLeave.toFixed(1)}" width="${barW.toFixed(1)}" height="${hLeave.toFixed(1)}" rx="5" fill="#3b82f6" />` : ''}
-                ${totalStacked > 0 ? `<text x="${cx.toFixed(1)}" y="${Math.max(12, topY - 5).toFixed(1)}" text-anchor="middle" fill="var(--text-main, #334155)" font-size="10.5" font-weight="800">${present}</text>` : ''}
+                ${totalStacked > 0 ? `<text x="${cx.toFixed(1)}" y="${Math.max(13, topY - 9).toFixed(1)}" text-anchor="middle" fill="var(--text-main, #334155)" font-size="10.5" font-weight="800" style="paint-order: stroke; stroke: var(--bg-card, #ffffff); stroke-width: 3.5px; stroke-linejoin: round;">${present}</text>` : ''}
                 <text x="${cx.toFixed(1)}" y="${(H - 16).toFixed(1)}" text-anchor="middle" fill="${isToday ? 'var(--primary, #00b300)' : 'var(--text-main, #475569)'}" font-size="11" font-weight="${isToday ? '800' : '700'}">${escapeHtml(d.day_label)}</text>
                 <text x="${cx.toFixed(1)}" y="${(H - 4).toFixed(1)}" text-anchor="middle" fill="var(--text-dim, #94a3b8)" font-size="9.5" font-weight="600">${escapeHtml(d.short_date)}</text>
             </g>
@@ -961,20 +986,28 @@ async function populateHrEmployeeDropdowns() {
         loanFilter.value = currentVal;
     }
 
-    // Modal employee select for Leaves
-    const modalLeaveEmpSelect = document.getElementById('hr-leave-form-emp-id');
-    if (modalLeaveEmpSelect) {
-        const currentVal = modalLeaveEmpSelect.value;
-        modalLeaveEmpSelect.innerHTML = '';
-        employees.forEach(emp => {
-            const opt = document.createElement('option');
-            opt.value = emp.id;
-            opt.textContent = `${emp.name} (${emp.designation || 'Staff'})`;
-            if (currentVal ? emp.id == currentVal : (AppState.currentUser && emp.id == AppState.currentUser.id)) {
-                opt.selected = true;
+    // Modal employee picker for Leaves (searchable combobox)
+    const modalLeaveEmpInput = document.getElementById('hr-leave-form-emp-id');
+    if (modalLeaveEmpInput) {
+        if (modalLeaveEmpInput.tagName === 'SELECT') {
+            const currentVal = modalLeaveEmpInput.value;
+            modalLeaveEmpInput.innerHTML = '';
+            employees.forEach(emp => {
+                const opt = document.createElement('option');
+                opt.value = emp.id;
+                opt.textContent = `${emp.name} (${emp.designation || 'Staff'})`;
+                if (currentVal ? emp.id == currentVal : (AppState.currentUser && emp.id == AppState.currentUser.id)) {
+                    opt.selected = true;
+                }
+                modalLeaveEmpInput.appendChild(opt);
+            });
+        } else {
+            const defaultEmpId = modalLeaveEmpInput.value || (AppState.currentUser ? AppState.currentUser.id : (employees[0]?.id || ''));
+            if (defaultEmpId) {
+                selectHrLeaveEmployee(defaultEmpId, false);
             }
-            modalLeaveEmpSelect.appendChild(opt);
-        });
+            renderHrLeaveEmpDropdownList('');
+        }
     }
 
     // Modal employee select for Loans
@@ -1303,14 +1336,6 @@ function renderLeavesTable(leaves, resetPage = false) {
 
     const { isAdmin, isHodOnly, currentUserId, userDeptId } = getHrDashboardRoleFlags();
 
-    const leaveTypeBadges = {
-        annual: { label: '🏖️ Annual', bg: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6', border: 'rgba(59, 130, 246, 0.3)' },
-        casual: { label: '🌴 Casual', bg: 'rgba(16, 185, 129, 0.1)', color: '#10b981', border: 'rgba(16, 185, 129, 0.3)' },
-        sick: { label: '🩺 Sick', bg: 'rgba(245, 158, 11, 0.1)', color: '#f59e0b', border: 'rgba(245, 158, 11, 0.3)' },
-        unpaid: { label: '🚫 Unpaid', bg: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', border: 'rgba(239, 68, 68, 0.3)' },
-        other: { label: '📝 Other', bg: 'rgba(107, 114, 128, 0.1)', color: '#6b7280', border: 'rgba(107, 114, 128, 0.3)' }
-    };
-
     const statusBadges = {
         pending: { label: isHodOnly ? '⏳ Pending' : '⏳ Pending HOD', bg: 'rgba(245, 158, 11, 0.12)', color: '#f59e0b', border: 'rgba(245, 158, 11, 0.35)' },
         approved_by_hod: { label: isHodOnly ? '🟡 Sent to HR' : '🟡 Awaiting HR', bg: 'rgba(14, 165, 233, 0.12)', color: '#0284c7', border: 'rgba(14, 165, 233, 0.35)' },
@@ -1321,7 +1346,7 @@ function renderLeavesTable(leaves, resetPage = false) {
 
     let html = '';
     pagedLeaves.forEach(l => {
-        const typeBadge = leaveTypeBadges[l.leave_type] || leaveTypeBadges.other;
+        const typeBadge = getHrLeaveTypeMeta(l.leave_type);
         const statBadge = statusBadges[l.status] || statusBadges.pending;
 
         const avatarInitial = l.employee_name ? l.employee_name.charAt(0).toUpperCase() : '👤';
@@ -1411,9 +1436,11 @@ function renderLeavesTable(leaves, resetPage = false) {
                 </td>
                 <td>
                     <div style="font-weight: 600; font-size: 12.5px; white-space: nowrap;">${escapeHtml(l.start_date)} ${l.end_date !== l.start_date ? 'to ' + escapeHtml(l.end_date) : ''}</div>
+                    ${l.leave_session ? `<div style="font-size: 11px; color: #d97706; font-weight: 600; margin-top: 2px;">🕒 ${escapeHtml(l.leave_session)}</div>` : ''}
+                    ${l.reference_date ? `<div style="font-size: 11px; color: #7c3aed; font-weight: 600; margin-top: 2px;">${l.leave_type === 'swapped_off' ? '🔄 With:' : '⭐ Against:'} ${escapeHtml(l.reference_date)}</div>` : ''}
                 </td>
                 <td style="text-align: center; font-weight: 700; font-size: 13px;">
-                    ${l.days_count}
+                    ${formatLeaveDaysBadge(l.days_count, l.leave_type)}
                 </td>
                 <td>
                     <div style="font-size: 12.5px; color: var(--text-main);">${escapeHtml(l.reason)}</div>
@@ -1448,45 +1475,272 @@ window.changeLeavesPageSize = function(size) {
     renderLeavesTable(HrState.leavesFiltered || HrState.leaves, false);
 };
 
+// Searchable Employee Picker for Apply Leave Modal
+function renderHrLeaveEmpDropdownList(searchQuery = '') {
+    const listEl = document.getElementById('hr-leave-emp-dropdown-list');
+    if (!listEl) return;
+
+    const employees = AppState.employees || [];
+    const selectedId = String(document.getElementById('hr-leave-form-emp-id')?.value || '');
+    const q = String(searchQuery || '').toLowerCase().trim();
+    const cleanQ = q.replace(/[^a-z0-9]/g, '');
+
+    const matches = employees.filter(emp => {
+        if (!q) return true;
+        const name = (emp.name || '').toLowerCase();
+        const code = (emp.emp_code || '').toLowerCase();
+        const cleanCode = code.replace(/[^a-z0-9]/g, '');
+        const desig = (emp.designation || '').toLowerCase();
+        const dept = (emp.department_name || '').toLowerCase();
+        return name.includes(q) || code.includes(q) || (cleanQ && cleanCode.includes(cleanQ)) || desig.includes(q) || dept.includes(q);
+    });
+
+    if (matches.length === 0) {
+        listEl.innerHTML = `<div style="padding: 12px; text-align: center; color: var(--text-muted); font-size: 12px;">No matching employees found</div>`;
+        return;
+    }
+
+    listEl.innerHTML = '';
+    matches.slice(0, 80).forEach(emp => {
+        const isSelected = String(emp.id) === selectedId;
+        const item = document.createElement('div');
+        item.className = `searchable-emp-item ${isSelected ? 'selected' : ''}`;
+        item.style.cssText = 'display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 12.5px;';
+
+        const initial = emp.name ? emp.name.charAt(0).toUpperCase() : '👤';
+        const avatarHtml = emp.avatar
+            ? `<img src="${escapeHtml(emp.avatar)}" style="width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex-shrink: 0;">`
+            : `<div class="user-avatar" style="width: 26px; height: 26px; font-size: 11px; flex-shrink: 0;">${escapeHtml(initial)}</div>`;
+        const codeChip = emp.emp_code ? `<span style="font-size: 10px; font-weight: 700; color: var(--primary); background: rgba(16, 185, 129, 0.1); padding: 1px 5px; border-radius: 4px; margin-left: 4px;">${escapeHtml(emp.emp_code)}</span>` : '';
+
+        item.innerHTML = `
+            ${avatarHtml}
+            <div style="flex: 1; min-width: 0;">
+                <div style="font-weight: 700; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(emp.name)}${codeChip}</div>
+                <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(emp.designation || 'Staff')} • ${escapeHtml(emp.department_name || 'General')}</div>
+            </div>
+            ${isSelected ? '<span style="color: var(--primary); font-weight: 800; font-size: 13px;">✓</span>' : ''}
+        `;
+        item.onclick = () => selectHrLeaveEmployee(emp.id, true);
+        listEl.appendChild(item);
+    });
+}
+
+function selectHrLeaveEmployee(empId, closeMenu = true) {
+    const hiddenInput = document.getElementById('hr-leave-form-emp-id');
+    const selectedLabel = document.getElementById('hr-leave-emp-selected-name');
+    const avatarEl = document.getElementById('hr-leave-emp-avatar');
+    const menu = document.getElementById('hr-leave-emp-dropdown-menu');
+
+    const employees = AppState.employees || [];
+    const emp = employees.find(e => String(e.id) === String(empId)) || null;
+
+    if (hiddenInput) hiddenInput.value = emp ? emp.id : (empId || '');
+    if (selectedLabel) {
+        if (emp) {
+            const codePart = emp.emp_code ? `[${emp.emp_code}] ` : '';
+            selectedLabel.textContent = `${codePart}${emp.name} (${emp.designation || 'Staff'})`;
+        } else {
+            selectedLabel.textContent = '-- Select Employee --';
+        }
+    }
+    if (avatarEl) {
+        if (emp && emp.avatar) {
+            avatarEl.innerHTML = `<img src="${escapeHtml(emp.avatar)}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" alt="${escapeHtml(emp.name)}">`;
+        } else if (emp && emp.name) {
+            avatarEl.textContent = emp.name.charAt(0).toUpperCase();
+        } else {
+            avatarEl.textContent = '👤';
+        }
+    }
+    if (closeMenu && menu) {
+        menu.style.display = 'none';
+    }
+}
+
+function toggleHrLeaveEmpDropdown() {
+    const menu = document.getElementById('hr-leave-emp-dropdown-menu');
+    const input = document.getElementById('hr-leave-emp-search-input');
+    if (!menu) return;
+
+    const isOpen = menu.style.display === 'block';
+    if (isOpen) {
+        menu.style.display = 'none';
+    } else {
+        menu.style.display = 'block';
+        if (input) {
+            input.value = '';
+            renderHrLeaveEmpDropdownList('');
+            setTimeout(() => input.focus(), 30);
+        }
+    }
+}
+
+function filterHrLeaveEmpDropdown(val) {
+    renderHrLeaveEmpDropdownList(val);
+}
+
+window.toggleHrLeaveEmpDropdown = toggleHrLeaveEmpDropdown;
+window.filterHrLeaveEmpDropdown = filterHrLeaveEmpDropdown;
+window.selectHrLeaveEmployee = selectHrLeaveEmployee;
+
+if (!window._hrLeaveEmpOutsideClickBound) {
+    window._hrLeaveEmpOutsideClickBound = true;
+    document.addEventListener('click', function(e) {
+        const wrapper = document.getElementById('hr-leave-emp-search-wrapper');
+        const menu = document.getElementById('hr-leave-emp-dropdown-menu');
+        if (wrapper && menu && menu.style.display === 'block' && !wrapper.contains(e.target)) {
+            menu.style.display = 'none';
+        }
+    });
+}
+
+function onLeaveFormTypeChange() {
+    const leaveType = document.getElementById('hr-leave-form-type')?.value || 'casual';
+    const sessionGroup = document.getElementById('hr-leave-form-session-group');
+    const sessionLabel = document.getElementById('hr-leave-form-session-label');
+    const sessionSelect = document.getElementById('hr-leave-form-session');
+    const refGroup = document.getElementById('hr-leave-form-ref-date-group');
+    const refLabel = document.getElementById('hr-leave-form-ref-date-label');
+    const refHint = document.getElementById('hr-leave-form-ref-date-hint');
+    const startLabel = document.getElementById('hr-leave-form-start-label');
+    const endGroup = document.getElementById('hr-leave-form-end-date-group');
+    const startInput = document.getElementById('hr-leave-form-start-date');
+    const endInput = document.getElementById('hr-leave-form-end-date');
+
+    const isPartial = (leaveType === 'short_leave' || leaveType === 'half_day');
+    const isRotated = (leaveType === 'alt_off' || leaveType === 'swapped_off');
+
+    if (sessionGroup && sessionSelect) {
+        if (leaveType === 'short_leave') {
+            sessionGroup.style.display = 'block';
+            if (sessionLabel) sessionLabel.textContent = '⏱️ Short Leave Timing';
+            sessionSelect.innerHTML = `
+                <option value="First 2 Hours (Late Arrival)">First 2 Hours (Late Arrival)</option>
+                <option value="Last 2 Hours (Early Departure)">Last 2 Hours (Early Departure)</option>
+                <option value="Mid-Shift (2 Hours)">Mid-Shift (2 Hours)</option>
+                <option value="Custom Timing">Custom Timing (Mention in Notes)</option>
+            `;
+        } else if (leaveType === 'half_day') {
+            sessionGroup.style.display = 'block';
+            if (sessionLabel) sessionLabel.textContent = '🌓 Half Day Session';
+            sessionSelect.innerHTML = `
+                <option value="First Half (Morning)">First Half (Morning)</option>
+                <option value="Second Half (Afternoon)">Second Half (Afternoon)</option>
+            `;
+        } else {
+            sessionGroup.style.display = 'none';
+            sessionSelect.innerHTML = '';
+        }
+    }
+
+    if (refGroup) {
+        if (leaveType === 'alt_off') {
+            refGroup.style.display = 'block';
+            if (refLabel) refLabel.textContent = '⭐ Against Worked Off-Day Date (Optional)';
+            if (refHint) refHint.textContent = 'Select the extra weekly off / holiday date worked to claim this Alternate Day Off (auto-links to Attendance).';
+        } else if (leaveType === 'swapped_off') {
+            refGroup.style.display = 'block';
+            if (refLabel) refLabel.textContent = '🔄 Swapped With Weekly Off Date (Optional)';
+            if (refHint) refHint.textContent = 'Select the scheduled weekly off date being worked instead (auto-links to Attendance).';
+        } else {
+            refGroup.style.display = 'none';
+        }
+    }
+
+    if (isPartial) {
+        if (startLabel) startLabel.textContent = 'Leave Date';
+        if (endGroup) {
+            endGroup.style.opacity = '0.55';
+        }
+        if (startInput && endInput) {
+            endInput.value = startInput.value;
+            endInput.readOnly = true;
+        }
+    } else {
+        if (startLabel) startLabel.textContent = isRotated ? 'Off Date' : 'Start Date';
+        if (endGroup) {
+            endGroup.style.opacity = '1';
+        }
+        if (endInput) {
+            endInput.readOnly = false;
+            if (isRotated && startInput) {
+                endInput.value = startInput.value;
+            }
+        }
+    }
+
+    calculateLeaveFormDays();
+}
+window.onLeaveFormTypeChange = onLeaveFormTypeChange;
+
+function onLeaveFormStartDateChange() {
+    const leaveType = document.getElementById('hr-leave-form-type')?.value || 'casual';
+    const startInput = document.getElementById('hr-leave-form-start-date');
+    const endInput = document.getElementById('hr-leave-form-end-date');
+    if (startInput && endInput) {
+        if (leaveType === 'short_leave' || leaveType === 'half_day' || leaveType === 'alt_off' || leaveType === 'swapped_off' || !endInput.value || endInput.value < startInput.value) {
+            endInput.value = startInput.value;
+        }
+    }
+    calculateLeaveFormDays();
+}
+window.onLeaveFormStartDateChange = onLeaveFormStartDateChange;
+
 async function openApplyLeaveModal() {
     await populateHrEmployeeDropdowns();
     const today = getLocalDateString();
+    const typeSelect = document.getElementById('hr-leave-form-type');
     const startInput = document.getElementById('hr-leave-form-start-date');
     const endInput = document.getElementById('hr-leave-form-end-date');
+    const refInput = document.getElementById('hr-leave-form-ref-date');
     const reasonInput = document.getElementById('hr-leave-form-reason');
     const autoApproveInput = document.getElementById('hr-leave-form-auto-approve');
     const autoApproveWrapper = document.getElementById('hr-leave-form-auto-approve-wrapper');
     const empWrapper = document.getElementById('hr-leave-form-emp-wrapper');
-    const empSelect = document.getElementById('hr-leave-form-emp-id');
+    const menu = document.getElementById('hr-leave-emp-dropdown-menu');
 
+    if (typeSelect) typeSelect.value = 'casual';
     if (startInput) startInput.value = today;
     if (endInput) endInput.value = today;
+    if (refInput) refInput.value = '';
     if (reasonInput) reasonInput.value = '';
     if (autoApproveInput) autoApproveInput.checked = false;
+    if (menu) menu.style.display = 'none';
 
-    // Strict HR Admin check: ONLY main HR / Super Admin (NOT HOD, NOT regular Employee)
-    const currentUser = AppState.currentUser || {};
-    const isMainHrAdmin = (currentUser.role === 'super_admin' || currentUser.role === 'admin' || (currentUser.can_manage_hr && currentUser.role !== 'hod')) && currentUser.role !== 'hod';
+    const { isAdmin, currentUser } = getHrDashboardRoleFlags();
 
     if (autoApproveWrapper) {
-        autoApproveWrapper.style.display = isMainHrAdmin ? 'block' : 'none';
+        autoApproveWrapper.style.display = isAdmin ? 'block' : 'none';
     }
     if (empWrapper) {
-        empWrapper.style.display = isMainHrAdmin ? 'block' : 'none';
+        empWrapper.style.display = isAdmin ? 'block' : 'none';
     }
-    if (empSelect && !isMainHrAdmin && currentUser.id) {
-        empSelect.value = currentUser.id;
+    if (currentUser && currentUser.id) {
+        selectHrLeaveEmployee(currentUser.id, true);
     }
 
-    calculateLeaveFormDays();
+    onLeaveFormTypeChange();
     openModal('hr-apply-leave-modal');
 }
 
 function calculateLeaveFormDays() {
+    const leaveType = document.getElementById('hr-leave-form-type')?.value || 'casual';
     const sVal = document.getElementById('hr-leave-form-start-date')?.value;
-    const eVal = document.getElementById('hr-leave-form-end-date')?.value;
+    const eVal = document.getElementById('hr-leave-form-end-date')?.value || sVal;
     const label = document.getElementById('hr-leave-form-calculated-days');
-    if (!sVal || !eVal || !label) return;
+    if (!sVal || !label) return;
+
+    if (leaveType === 'short_leave') {
+        label.innerHTML = `<span>⏱️ Duration: 0.25 Day (Short Leave ~2 hrs)</span><span style="font-size: 11px; opacity: 0.85;">Syncs to Attendance</span>`;
+        label.style.color = '#b45309';
+        return;
+    }
+    if (leaveType === 'half_day') {
+        label.innerHTML = `<span>🌓 Duration: 0.5 Day (Half Day Shift)</span><span style="font-size: 11px; opacity: 0.85;">Syncs to Attendance</span>`;
+        label.style.color = '#ea580c';
+        return;
+    }
 
     const s = new Date(sVal);
     const e = new Date(eVal);
@@ -1498,8 +1752,11 @@ function calculateLeaveFormDays() {
 
     const diffTime = Math.abs(e - s);
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-    label.textContent = `Duration: ${diffDays} Day(s)`;
-    label.style.color = 'var(--primary)';
+    const syncHint = (leaveType === 'alt_off' || leaveType === 'swapped_off')
+        ? `<span style="font-size: 11px; opacity: 0.85;">Syncs to Attendance</span>`
+        : '';
+    label.innerHTML = `<span>Duration: ${diffDays} Day(s)</span>${syncHint}`;
+    label.style.color = (leaveType === 'swapped_off') ? '#7c3aed' : ((leaveType === 'alt_off') ? '#a16207' : 'var(--primary)');
 }
 
 async function handleApplyLeaveSubmit(e) {
@@ -1508,10 +1765,19 @@ async function handleApplyLeaveSubmit(e) {
     const empId = document.getElementById('hr-leave-form-emp-id')?.value || AppState.currentUser?.id;
     const leaveType = document.getElementById('hr-leave-form-type')?.value || 'casual';
     const startDate = document.getElementById('hr-leave-form-start-date')?.value;
-    const endDate = document.getElementById('hr-leave-form-end-date')?.value || startDate;
+    const isPartial = (leaveType === 'short_leave' || leaveType === 'half_day');
+    const endDate = isPartial ? startDate : (document.getElementById('hr-leave-form-end-date')?.value || startDate);
+    const leaveSession = isPartial ? (document.getElementById('hr-leave-form-session')?.value || '') : '';
+    const referenceDate = (leaveType === 'alt_off' || leaveType === 'swapped_off')
+        ? (document.getElementById('hr-leave-form-ref-date')?.value || '')
+        : '';
     const reason = document.getElementById('hr-leave-form-reason')?.value.trim();
     const autoApprove = document.getElementById('hr-leave-form-auto-approve')?.checked ? 1 : 0;
 
+    if (!empId) {
+        showToast("Please select an employee.", "error");
+        return;
+    }
     if (!startDate || !reason) {
         showToast("Please fill in all required fields.", "error");
         return;
@@ -1527,6 +1793,8 @@ async function handleApplyLeaveSubmit(e) {
                 leave_type: leaveType,
                 start_date: startDate,
                 end_date: endDate,
+                leave_session: leaveSession,
+                reference_date: referenceDate,
                 reason: reason,
                 auto_approve: autoApprove
             })

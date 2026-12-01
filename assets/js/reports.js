@@ -358,7 +358,7 @@ function renderLiveAttendanceTable() {
     } else if (currentLiveAttendanceFilter === 'missing_out') {
         filteredEmployees = filteredEmployees.filter(e => e.status === 'missing_out');
     } else if (currentLiveAttendanceFilter === 'absent') {
-        filteredEmployees = filteredEmployees.filter(e => e.status === 'not_arrived' || e.status === 'absent' || e.status === 'holiday');
+        filteredEmployees = filteredEmployees.filter(e => ['not_arrived', 'absent', 'holiday', 'on_leave', 'swapped_off', 'alt_off', 'short_leave', 'half_day'].includes(e.status));
     } else if (currentLiveAttendanceFilter === 'late') {
         filteredEmployees = filteredEmployees.filter(e => (e.is_late == 1 && !e.late_excused && e.check_in_time));
     } else if (currentLiveAttendanceFilter === 'checked') {
@@ -450,14 +450,31 @@ function renderLiveAttendanceTable() {
         const tr = document.createElement('tr');
 
         let statusBadge = '';
+        const partialPill = emp.partial_leave_type === 'short_leave'
+            ? `<span class="badge" style="background: rgba(245, 158, 11, 0.14); color: #b45309; border: 1px solid rgba(245, 158, 11, 0.35); font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 10px; margin-left: 4px; white-space: nowrap;" title="${escapeHtml(emp.holiday_reason || emp.leave_reason || 'Approved Short Leave')}">⏱️ Short</span>`
+            : (emp.partial_leave_type === 'half_day'
+                ? `<span class="badge" style="background: rgba(249, 115, 22, 0.14); color: #ea580c; border: 1px solid rgba(249, 115, 22, 0.35); font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 10px; margin-left: 4px; white-space: nowrap;" title="${escapeHtml(emp.holiday_reason || emp.leave_reason || 'Approved Half Day')}">🌓 Half Day</span>`
+                : '');
+
         if (emp.status === 'holiday') {
             statusBadge = '<span class="attendance-status-pill holiday" style="background: rgba(139, 92, 246, 0.15); color: #8b5cf6; border: 1px solid rgba(139, 92, 246, 0.3); font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">🏖️ Day Off</span>';
+        } else if (emp.status === 'swapped_off') {
+            statusBadge = `<span class="attendance-status-pill" style="background: rgba(139, 92, 246, 0.14); color: #7c3aed; border: 1px solid rgba(139, 92, 246, 0.35); font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="${escapeHtml(emp.holiday_reason || emp.leave_reason || 'Swapped Weekly Off')}">🔄 Swapped Off</span>`;
+        } else if (emp.status === 'alt_off') {
+            statusBadge = `<span class="attendance-status-pill" style="background: rgba(234, 179, 8, 0.16); color: #a16207; border: 1px solid rgba(234, 179, 8, 0.4); font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="${escapeHtml(emp.holiday_reason || emp.leave_reason || 'Alternate Day Off (Comp Off)')}">⭐ Alternate Off</span>`;
+        } else if (emp.status === 'on_leave') {
+            const lvLabel = emp.leave_type ? (emp.leave_type.charAt(0).toUpperCase() + emp.leave_type.slice(1)) : 'Approved';
+            statusBadge = `<span class="attendance-status-pill" style="background: rgba(59, 130, 246, 0.14); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.35); font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="${escapeHtml(emp.leave_reason || 'Approved HR Leave')}">🌴 ${escapeHtml(lvLabel)} Leave</span>`;
+        } else if (emp.status === 'short_leave') {
+            statusBadge = `<span class="attendance-status-pill" style="background: rgba(245, 158, 11, 0.14); color: #b45309; border: 1px solid rgba(245, 158, 11, 0.35); font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="${escapeHtml(emp.holiday_reason || emp.leave_reason || 'Approved Short Leave')}">⏱️ Short Leave</span>`;
+        } else if (emp.status === 'half_day') {
+            statusBadge = `<span class="attendance-status-pill" style="background: rgba(249, 115, 22, 0.14); color: #ea580c; border: 1px solid rgba(249, 115, 22, 0.35); font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="${escapeHtml(emp.holiday_reason || emp.leave_reason || 'Approved Half Day')}">🌓 Half Day</span>`;
         } else if (emp.status === 'working') {
-            statusBadge = '<span class="attendance-status-pill working" style="white-space: nowrap; font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">🟢 On Duty</span>';
+            statusBadge = `<span class="attendance-status-pill working" style="white-space: nowrap; font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">🟢 On Duty</span>${partialPill}`;
         } else if (emp.status === 'checked_out') {
-            statusBadge = '<span class="attendance-status-pill checked_out" style="white-space: nowrap; font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">🔵 Checked Out</span>';
+            statusBadge = `<span class="attendance-status-pill checked_out" style="white-space: nowrap; font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">🔵 Checked Out</span>${partialPill}`;
         } else if (emp.status === 'missing_out') {
-            statusBadge = '<span class="attendance-status-pill missing-out" style="background: rgba(245, 158, 11, 0.15); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.4); font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="Employee checked in but forgot to punch/checkout. Click ⏱️ to adjust.">⚠️ Missing Out</span>';
+            statusBadge = `<span class="attendance-status-pill missing-out" style="background: rgba(245, 158, 11, 0.15); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.4); font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="Employee checked in but forgot to punch/checkout. Click ⏱️ to adjust.">⚠️ Missing Out</span>${partialPill}`;
         } else if (emp.status === 'not_arrived') {
             statusBadge = '<span class="attendance-status-pill not-arrived" style="background: rgba(245, 158, 11, 0.12); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.3); font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">⏳ Shift Pending</span>';
         } else {
@@ -578,7 +595,7 @@ function renderLiveAttendanceTable() {
                         </button>
                     ` : ''}
                     ${canAdjustShift ? `
-                        <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; ${isMissingOut ? 'border-color: #f59e0b; background: rgba(245, 158, 11, 0.12); color: #b45309; font-weight: 700;' : 'border-color: rgba(59,130,246,0.4); color: var(--primary); font-weight: 600;'} white-space: nowrap;" onclick="openAdminShiftModal(${emp.employee_id}, '${targetDate}', '${escapeHtml(emp.name)}', '${escapeHtml(emp.designation || 'Staff')}', '${escapeHtml(emp.department_name || 'Digital')}', '${emp.check_in_time || ''}', '${emp.check_out_time || ''}', ${emp.is_locked ? 1 : 0})" title="${isMissingOut ? 'Missing Checkout! Click to record employee departure time' : 'Adjust Check-In/Out Times'}">
+                        <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; ${isMissingOut ? 'border-color: #f59e0b; background: rgba(245, 158, 11, 0.12); color: #b45309; font-weight: 700;' : 'border-color: rgba(59,130,246,0.4); color: var(--primary); font-weight: 600;'} white-space: nowrap;" onclick="openAdminShiftModal(${emp.employee_id}, '${targetDate}', '${escapeHtml(emp.name)}', '${escapeHtml(emp.designation || 'Staff')}', '${escapeHtml(emp.department_name || 'Digital')}', '${emp.check_in_time || ''}', '${emp.check_out_time || ''}', ${emp.is_locked ? 1 : 0}, '${escapeHtml(emp.day_type || emp.partial_leave_type || (emp.status === 'swapped_off' ? 'swapped_off' : (emp.status === 'alt_off' ? 'alt_off' : '')))}', '${escapeHtml(emp.holiday_reason || emp.leave_reason || '')}', ${emp.status === 'swapped_off' ? 1 : 0}, '', ${emp.is_late || 0}, ${emp.late_minutes || 0}, ${emp.late_excused || 0}, '${escapeHtml(emp.late_excused_reason || '')}', '${escapeHtml(emp.effective_shift_timing || emp.shift_timing || '')}')" title="${isMissingOut ? 'Missing Checkout! Click to record employee departure time' : 'Adjust Check-In/Out Times & Day Status'}">
                             ⏱️${isMissingOut ? ' Fix Out' : ''}
                         </button>
                     ` : ''}
@@ -1235,14 +1252,15 @@ function renderSingleEmployeeTimesheet(item, globalData) {
 
         const rowBg = r.is_weekend ? 'style="background: rgba(0,0,0,0.015);"' : '';
 
-        const isLeaveDay = (r.status === 'approved_leave' || !!r.leave_type);
+        const isLeaveDay = (r.status === 'approved_leave');
         const isSwappedOff = (r.status === 'swapped_off' || r.is_swapped_off);
         const isAltOff = (r.status === 'alt_off' || r.is_alt_off);
         const isDayOff = (r.status === 'day_off' || r.status === 'holiday' || isSwappedOff || isAltOff);
-        const isWeekendOff = (r.is_weekend && !r.check_in && !r.check_out && !isSwappedOff && !isAltOff);
+        const isWeekendOff = (r.is_weekend && !r.check_in && !r.check_out && !isSwappedOff && !isAltOff && r.status !== 'short_leave' && r.status !== 'half_leave');
         const isMergedDay = (isLeaveDay || isDayOff || isWeekendOff);
 
-        const adjustArgs = `${emp.id}, '${r.date}', '${escapeHtml(emp.name)}', '${escapeHtml(emp.designation || 'Staff')}', '${escapeHtml(emp.department_name || 'Digital')}', '${r.check_in || ''}', '${r.check_out || ''}', ${r.is_locked ? 1 : 0}, '${r.day_type || (isSwappedOff ? 'swapped_off' : (isAltOff ? 'alt_off' : (r.status === 'absent' ? 'absent' : '')))}', '${escapeHtml(r.holiday_reason || r.swapped_note || '')}', ${isSwappedOff ? 1 : 0}, '${escapeHtml(r.swapped_with_date || '')}', ${r.is_late || 0}, ${r.late_minutes || 0}, ${r.late_excused || 0}, '${escapeHtml(r.late_excused_reason || '')}', '${escapeHtml(r.effective_shift_timing || '')}'`;
+        const inferredDayType = r.day_type || (isSwappedOff ? 'swapped_off' : (isAltOff ? 'alt_off' : (r.status === 'short_leave' ? 'short_leave' : (r.status === 'half_leave' ? 'half_day' : (r.status === 'absent' ? 'absent' : '')))));
+        const adjustArgs = `${emp.id}, '${r.date}', '${escapeHtml(emp.name)}', '${escapeHtml(emp.designation || 'Staff')}', '${escapeHtml(emp.department_name || 'Digital')}', '${r.check_in || ''}', '${r.check_out || ''}', ${r.is_locked ? 1 : 0}, '${inferredDayType}', '${escapeHtml(r.holiday_reason || r.swapped_note || r.leave_reason || '')}', ${isSwappedOff ? 1 : 0}, '${escapeHtml(r.swapped_with_date || '')}', ${r.is_late || 0}, ${r.late_minutes || 0}, ${r.late_excused || 0}, '${escapeHtml(r.late_excused_reason || '')}', '${escapeHtml(r.effective_shift_timing || '')}'`;
 
         if (isMergedDay) {
             let mergedContentHtml = '';
@@ -1284,8 +1302,8 @@ function renderSingleEmployeeTimesheet(item, globalData) {
             let cleanStatusText = (r.status_label || 'Scheduled').replace(/\s*\([^)]*\)/g, '').trim();
             if (r.status === 'full_day') cleanStatusText = '🟢 Full Day';
             else if (r.status === 'working') cleanStatusText = r.status_label || '🟢 Working';
-            else if (r.status === 'short_leave') cleanStatusText = '🟡 Short Leave';
-            else if (r.status === 'half_leave') cleanStatusText = '🟠 Half Day';
+            else if (r.status === 'short_leave') cleanStatusText = r.leave_session ? `🟡 Short Leave (${r.leave_session})` : '🟡 Short Leave';
+            else if (r.status === 'half_leave') cleanStatusText = r.leave_session ? `🟠 Half Day (${r.leave_session})` : '🟠 Half Day';
             else if (r.status === 'today_pending') cleanStatusText = '⏳ Shift Pending';
             else if (r.status === 'incomplete') cleanStatusText = '🔴 Incomplete';
             else if (r.status === 'absent') cleanStatusText = '🔴 Absent';
@@ -1751,9 +1769,11 @@ function printAttendanceReport() {
                 }
             }
 
-            const isLeaveDay = (r.status === 'approved_leave' || !!r.leave_type);
-            const isDayOff = (r.status === 'day_off' || r.status === 'holiday');
-            const isWeekendOff = (r.is_weekend && !r.check_in && !r.check_out);
+            const isLeaveDay = (r.status === 'approved_leave');
+            const isSwappedOffP = (r.status === 'swapped_off' || r.is_swapped_off);
+            const isAltOffP = (r.status === 'alt_off' || r.is_alt_off);
+            const isDayOff = (r.status === 'day_off' || r.status === 'holiday' || isSwappedOffP || isAltOffP);
+            const isWeekendOff = (r.is_weekend && !r.check_in && !r.check_out && !isSwappedOffP && !isAltOffP && r.status !== 'short_leave' && r.status !== 'half_leave');
             const isMergedDay = (isLeaveDay || isDayOff || isWeekendOff);
 
             if (isMergedDay) {
@@ -1764,6 +1784,14 @@ function printAttendanceReport() {
                     const reasonStr = r.leave_reason ? ` • ${escapeHtml(r.leave_reason)}` : ' (HR Approved)';
                     mergedContentHtml = `<span class="status-badge badge-leave" style="font-size: 11px; padding: 3px 12px;">🌴 ${lType} LEAVE${reasonStr}</span>`;
                     mergedStyle = 'background: #eff6ff;';
+                } else if (isSwappedOffP) {
+                    const noteStr = r.swapped_note ? ` • ${escapeHtml(r.swapped_note)}` : '';
+                    mergedContentHtml = `<span class="status-badge badge-holiday" style="font-size: 11px; padding: 3px 12px;">🔄 Swapped Weekly Off${noteStr}</span>`;
+                    mergedStyle = 'background: #f5f3ff;';
+                } else if (isAltOffP) {
+                    const noteStr = r.swapped_note ? ` • ${escapeHtml(r.swapped_note)}` : '';
+                    mergedContentHtml = `<span class="status-badge badge-short" style="font-size: 11px; padding: 3px 12px;">⭐ Alternate Day Off${noteStr}</span>`;
+                    mergedStyle = 'background: #fffbeb;';
                 } else if (isDayOff) {
                     mergedContentHtml = `<span class="status-badge badge-holiday" style="font-size: 11px; padding: 3px 12px;">🏖️ Scheduled Day Off (Duty Roster)</span>`;
                     mergedStyle = 'background: #faf5ff;';

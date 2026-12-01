@@ -476,6 +476,10 @@ $activeHrTab = $currentPage ?? 'hr';
                         <option value="casual">🌴 Casual Leave</option>
                         <option value="sick">🩺 Sick Leave</option>
                         <option value="annual">🏖️ Annual Leave</option>
+                        <option value="short_leave">⏱️ Short Leave</option>
+                        <option value="half_day">🌓 Half Day Leave</option>
+                        <option value="alt_off">⭐ Alternate Day Off</option>
+                        <option value="swapped_off">🔄 Swapped Weekly Off</option>
                         <option value="unpaid">🚫 Unpaid Leave</option>
                         <option value="other">📝 Other</option>
                     </select>
@@ -1217,55 +1221,91 @@ $activeHrTab = $currentPage ?? 'hr';
 
 <!-- 1. Apply Leave Modal -->
 <div id="hr-apply-leave-modal" class="modal-overlay">
-    <div class="modal-card" style="max-width: 480px;">
+    <div class="modal-card" style="max-width: 510px;">
         <div class="modal-header">
             <h3 class="modal-title">🏖️ Apply for Leave</h3>
             <button type="button" class="modal-close" onclick="closeModal('hr-apply-leave-modal')">&times;</button>
         </div>
         <form id="hr-apply-leave-form" onsubmit="handleApplyLeaveSubmit(event)">
-            <div class="modal-body">
+            <div class="modal-body" style="max-height: 76vh; overflow-y: auto;">
                 <div id="hr-leave-form-emp-wrapper" class="form-group" style="margin-bottom: 14px; display: none;">
-                    <label class="form-label">Employee</label>
-                    <select id="hr-leave-form-emp-id" class="input-control" style="width: 100%;">
-                        <!-- Dynamic Employees -->
-                    </select>
+                    <label class="form-label" style="font-weight: 700;">Employee</label>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <div id="hr-leave-emp-avatar" class="admin-inspector-avatar" style="width: 38px; height: 38px; font-size: 15px; flex-shrink: 0;">👤</div>
+                        <div class="searchable-dropdown-wrapper" id="hr-leave-emp-search-wrapper" style="position: relative; flex: 1;">
+                            <button type="button" id="hr-leave-emp-dropdown-btn" class="input-control" style="font-weight: 700; font-size: 13px; padding: 8px 12px; width: 100%; background: var(--bg-card); cursor: pointer; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleHrLeaveEmpDropdown()">
+                                <span id="hr-leave-emp-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">-- Select Employee --</span>
+                                <span style="font-size: 10px; color: var(--text-muted); flex-shrink: 0;">▼</span>
+                            </button>
+                            <input type="hidden" id="hr-leave-form-emp-id" value="">
+
+                            <!-- Floating Search Dropdown Menu -->
+                            <div id="hr-leave-emp-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated, var(--bg-card)); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 1060; padding: 8px; text-align: left;">
+                                <div style="padding-bottom: 6px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px;">
+                                    <input type="text" id="hr-leave-emp-search-input" class="input-control" placeholder="🔍 Search employee by Name, Code (DP-025), Dept..." style="width: 100%; padding: 6px 10px; font-size: 12.5px;" oninput="filterHrLeaveEmpDropdown(this.value)" autocomplete="off">
+                                </div>
+                                <div id="hr-leave-emp-dropdown-list" style="max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;">
+                                    <!-- Populated dynamically -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="form-group" style="margin-bottom: 14px;">
-                    <label class="form-label">Leave Type</label>
-                    <select id="hr-leave-form-type" class="input-control" style="width: 100%; font-weight: 600;" required>
+                    <label class="form-label" style="font-weight: 700;">Leave Type</label>
+                    <select id="hr-leave-form-type" class="input-control" style="width: 100%; font-weight: 600;" required onchange="onLeaveFormTypeChange()">
                         <option value="casual">🌴 Casual Leave</option>
                         <option value="sick">🩺 Sick Leave</option>
                         <option value="annual">🏖️ Annual Leave</option>
+                        <option value="short_leave">⏱️ Short Leave (~2 Hours)</option>
+                        <option value="half_day">🌓 Half Day Leave (0.5 Day)</option>
+                        <option value="alt_off">⭐ Alternate Day Off (Comp Off for Extra Day Worked)</option>
+                        <option value="swapped_off">🔄 Swapped Weekly Off (Rotated Day Off)</option>
                         <option value="unpaid">🚫 Unpaid Leave</option>
                         <option value="other">📝 Other</option>
                     </select>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
-                    <div class="form-group">
-                        <label class="form-label">Start Date</label>
-                        <input type="date" id="hr-leave-form-start-date" class="input-control" style="width: 100%;" required onchange="calculateLeaveFormDays()">
+                <!-- Dynamic Session Selector (for Short Leave / Half Day) -->
+                <div id="hr-leave-form-session-group" class="form-group" style="margin-bottom: 14px; display: none;">
+                    <label id="hr-leave-form-session-label" class="form-label" style="font-weight: 700;">Leave Session / Timing</label>
+                    <select id="hr-leave-form-session" class="input-control" style="width: 100%; font-weight: 600;">
+                        <!-- Populated dynamically by onLeaveFormTypeChange() -->
+                    </select>
+                </div>
+
+                <!-- Dynamic Reference Date (for Alternate Day Off / Swapped Weekly Off) -->
+                <div id="hr-leave-form-ref-date-group" class="form-group" style="margin-bottom: 14px; display: none;">
+                    <label id="hr-leave-form-ref-date-label" class="form-label" style="font-weight: 700;">Reference Worked / Swapped Date</label>
+                    <input type="date" id="hr-leave-form-ref-date" class="input-control" style="width: 100%;">
+                    <small id="hr-leave-form-ref-date-hint" style="display: block; font-size: 11px; color: var(--text-muted); margin-top: 4px;">Links this off-day to the extra day worked / rotated weekly off in Attendance.</small>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label id="hr-leave-form-start-label" class="form-label" style="font-weight: 700;">Start Date</label>
+                        <input type="date" id="hr-leave-form-start-date" class="input-control" style="width: 100%;" required onchange="onLeaveFormStartDateChange()">
                     </div>
-                    <div class="form-group">
-                        <label class="form-label">End Date</label>
+                    <div id="hr-leave-form-end-date-group" class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" style="font-weight: 700;">End Date</label>
                         <input type="date" id="hr-leave-form-end-date" class="input-control" style="width: 100%;" required onchange="calculateLeaveFormDays()">
                     </div>
                 </div>
 
-                <div style="margin-bottom: 14px; font-size: 12.5px; color: var(--primary); font-weight: 700;" id="hr-leave-form-calculated-days">
+                <div style="margin-bottom: 14px; font-size: 12.5px; color: var(--primary); font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: var(--radius-sm); background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.22);" id="hr-leave-form-calculated-days">
                     Duration: 1 Day(s)
                 </div>
 
                 <div class="form-group" style="margin-bottom: 14px;">
-                    <label class="form-label">Reason / Notes</label>
+                    <label class="form-label" style="font-weight: 700;">Reason / Notes</label>
                     <textarea id="hr-leave-form-reason" class="input-control" rows="3" placeholder="Explain the reason for leave request..." style="width: 100%; resize: vertical;" required></textarea>
                 </div>
 
-                <div id="hr-leave-form-auto-approve-wrapper" class="form-group" style="margin-bottom: 10px; display: none;">
+                <div id="hr-leave-form-auto-approve-wrapper" class="form-group" style="margin-bottom: 6px; display: none;">
                     <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer;">
                         <input type="checkbox" id="hr-leave-form-auto-approve" value="1">
-                        <b>Directly approve this leave application</b>
+                        <b>Directly approve &amp; sync to Attendance</b>
                     </label>
                 </div>
             </div>

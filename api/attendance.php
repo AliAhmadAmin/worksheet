@@ -422,7 +422,7 @@ switch ($action) {
         $date = $data['date'] ?? date('Y-m-d');
         $inTime = trim($data['check_in_time'] ?? '');
         $outTime = trim($data['check_out_time'] ?? '');
-        $dayType = isset($data['day_type']) && in_array($data['day_type'], ['working', 'swapped_off', 'alt_off', 'holiday', 'absent'], true)
+        $dayType = isset($data['day_type']) && in_array($data['day_type'], ['working', 'short_leave', 'half_day', 'swapped_off', 'alt_off', 'holiday', 'absent'], true)
             ? $data['day_type'] 
             : null;
         $holidayReason = isset($data['holiday_reason']) ? trim($data['holiday_reason']) : null;
@@ -742,6 +742,23 @@ switch ($action) {
             'sheets_empty' => 0
         ];
 
+        // Fetch approved HR leaves active on this date for O(1) lookup on Live Shift Roster
+        $liveLeavesByEmp = [];
+        try {
+            $stmtLiveLv = $pdo->prepare("
+                SELECT employee_id, leave_type, reason, days_count
+                FROM hr_leaves
+                WHERE status = 'approved'
+                  AND ? BETWEEN start_date AND end_date
+            ");
+            $stmtLiveLv->execute([$date]);
+            foreach ($stmtLiveLv->fetchAll(PDO::FETCH_ASSOC) as $lvRow) {
+                $liveLeavesByEmp[(int)$lvRow['employee_id']] = $lvRow;
+            }
+        } catch (Throwable $e) {
+            $liveLeavesByEmp = [];
+        }
+
         // Detect active overnight shifts started yesterday that are still ongoing today
         $activeOvernightShifts = [];
         if ($date === date('Y-m-d')) {
@@ -822,8 +839,31 @@ switch ($action) {
                 $r['total_duty_hours'] = sprintf('%02d:%02d:00', $h, $m);
             }
 
-            if (($r['day_type'] ?? '') === 'holiday') {
+            $liveLv = $liveLeavesByEmp[(int)$r['employee_id']] ?? null;
+            $liveLvType = $liveLv ? strtolower(trim($liveLv['leave_type'] ?? '')) : '';
+            $r['leave_type'] = $liveLvType ?: null;
+            $r['leave_reason'] = $liveLv ? ($liveLv['reason'] ?? null) : null;
+
+            $rowDayType = strtolower(trim($r['day_type'] ?? ''));
+            $isRowSwapped = ($rowDayType === 'swapped_off' || $liveLvType === 'swapped_off');
+            $isRowAltOff = ($rowDayType === 'alt_off' || $liveLvType === 'alt_off');
+            $isRowShortLeave = ($rowDayType === 'short_leave' || $liveLvType === 'short_leave');
+            $isRowHalfDay = ($rowDayType === 'half_day' || $liveLvType === 'half_day');
+            $isRowFullLeave = ($liveLvType !== '' && !in_array($liveLvType, ['swapped_off', 'alt_off', 'short_leave', 'half_day'], true));
+
+            $r['partial_leave_type'] = $isRowShortLeave ? 'short_leave' : ($isRowHalfDay ? 'half_day' : null);
+
+            if ($rowDayType === 'holiday') {
                 $r['status'] = 'holiday';
+                $stats['day_off']++;
+            } else if ($isRowSwapped && empty($r['check_in_time'])) {
+                $r['status'] = 'swapped_off';
+                $stats['day_off']++;
+            } else if ($isRowAltOff && empty($r['check_in_time'])) {
+                $r['status'] = 'alt_off';
+                $stats['day_off']++;
+            } else if ($isRowFullLeave && empty($r['check_in_time'])) {
+                $r['status'] = 'on_leave';
                 $stats['day_off']++;
             } else if (!empty($r['check_in_time'])) {
                 if (!empty($r['check_out_time'])) {
@@ -860,6 +900,12 @@ switch ($action) {
                 $r['status'] = 'working';
                 $r['is_overnight'] = 1;
                 $stats['checked_in']++;
+            } else if ($isRowShortLeave) {
+                $r['status'] = 'short_leave';
+                $stats['day_off']++;
+            } else if ($isRowHalfDay) {
+                $r['status'] = 'half_day';
+                $stats['day_off']++;
             } else {
                 if ($date === date('Y-m-d')) {
                     $r['status'] = 'not_arrived';
@@ -1066,7 +1112,7 @@ switch ($action) {
             $leavesByEmp = [];
             try {
                 $leaveSql = "
-                    SELECT employee_id, start_date, end_date, leave_type, reason 
+                    SELECT employee_id, start_date, end_date, leave_type, reason, leave_session, reference_date 
                     FROM hr_leaves 
                     WHERE status = 'approved' 
                       AND ((start_date BETWEEN ? AND ?) OR (end_date BETWEEN ? AND ?) OR (start_date <= ? AND end_date >= ?))
@@ -1076,8 +1122,15 @@ switch ($action) {
                     $leaveSql .= " AND employee_id = ?";
                     $leaveParams[] = $empIdFilter;
                 }
-                $leaveStmt = $pdo->prepare($leaveSql);
-                $leaveStmt->execute($leaveParams);
+                try {
+                    $leaveStmt = $pdo->prepare($leaveSql);
+                    $leaveStmt->execute($leaveParams);
+                } catch (Exception $colEx) {
+                    // Fallback if extended columns not yet migrated
+                    $leaveSqlFallback = str_replace(', leave_session, reference_date', '', $leaveSql);
+                    $leaveStmt = $pdo->prepare($leaveSqlFallback);
+                    $leaveStmt->execute($leaveParams);
+                }
                 while ($lv = $leaveStmt->fetch(PDO::FETCH_ASSOC)) {
                     $leavesByEmp[$lv['employee_id']][] = $lv;
                 }
@@ -1252,20 +1305,28 @@ switch ($action) {
                         $isEmpWeeklyOff = true;
                     }
 
-                    // Check if on approved leave
+                    // Check if on approved leave (full-day, partial short/half, or rotated swapped/alt off)
                     $isOnLeave = false;
                     $leaveType = '';
                     $leaveReason = '';
+                    $leaveSession = '';
+                    $leaveRefDate = '';
                     if (!empty($empLeaves)) {
                         foreach ($empLeaves as $lv) {
                             if ($dt >= $lv['start_date'] && $dt <= $lv['end_date']) {
                                 $isOnLeave = true;
-                                $leaveType = $lv['leave_type'];
+                                $leaveType = strtolower(trim($lv['leave_type'] ?? ''));
                                 $leaveReason = $lv['reason'] ?? '';
+                                $leaveSession = $lv['leave_session'] ?? '';
+                                $leaveRefDate = $lv['reference_date'] ?? '';
                                 break;
                             }
                         }
                     }
+
+                    $isPartialLeaveType = in_array($leaveType, ['short_leave', 'half_day'], true);
+                    $isRotatedLeaveType = in_array($leaveType, ['swapped_off', 'alt_off'], true);
+                    $isFullLeave = ($isOnLeave && !$isPartialLeaveType && !$isRotatedLeaveType);
 
                     $dutySeconds = $sheet ? (int)$sheet['total_duty_seconds'] : 0;
                     if ($sheet && empty($sheet['check_out_time']) && !empty($sheet['check_in_time']) && $dt === $today) {
@@ -1276,7 +1337,8 @@ switch ($action) {
 
                     $explicitDayType = $sheet ? ($sheet['day_type'] ?? '') : '';
                     $holidayReason = $sheet ? ($sheet['holiday_reason'] ?? '') : '';
-                    $isExplicitRest = in_array($explicitDayType, ['holiday', 'swapped_off', 'alt_off', 'day_off'], true);
+                    $isExplicitRest = in_array($explicitDayType, ['holiday', 'swapped_off', 'alt_off', 'day_off'], true) || $isRotatedLeaveType;
+                    $isExplicitPartial = in_array($explicitDayType, ['short_leave', 'half_day'], true) || $isPartialLeaveType;
                     $isExplicitAbsent = ($explicitDayType === 'absent');
 
                     // Check if day is prior to employee's joining date (pre-employment)
@@ -1296,7 +1358,7 @@ switch ($action) {
                                 'day' => $dayOfWeek,
                                 'ts' => strtotime($dt)
                             ];
-                        } elseif (!$isEmpWeeklyOff && !$isExplicitRest && !$isOnLeave && $dutySeconds == 0 && empty($sheet['check_in_time']) && !$isPreEmployment) {
+                        } elseif (!$isEmpWeeklyOff && !$isExplicitRest && !$isExplicitPartial && !$isFullLeave && $dutySeconds == 0 && empty($sheet['check_in_time']) && !$isPreEmployment) {
                             $unclockedDays[] = [
                                 'date' => $dt,
                                 'day' => $dayOfWeek,
@@ -1317,8 +1379,11 @@ switch ($action) {
                         'is_weekly_off' => $isEmpWeeklyOff,
                         'scheduled_weekly_off' => $scheduledWeeklyOff,
                         'is_on_leave' => $isOnLeave,
+                        'is_full_leave' => $isFullLeave,
                         'leave_type' => $leaveType,
                         'leave_reason' => $leaveReason,
+                        'leave_session' => $leaveSession,
+                        'leave_ref_date' => $leaveRefDate,
                         'duty_seconds' => $dutySeconds,
                         'duty_hours' => $dutyHours,
                         'explicit_day_type' => $explicitDayType,
@@ -1372,8 +1437,11 @@ switch ($action) {
                     $isEmpWeeklyOff = $meta['is_weekly_off'];
                     $scheduledWeeklyOff = $meta['scheduled_weekly_off'];
                     $isOnLeave = $meta['is_on_leave'];
+                    $isFullLeave = $meta['is_full_leave'] ?? false;
                     $leaveType = $meta['leave_type'];
                     $leaveReason = $meta['leave_reason'];
+                    $leaveSession = $meta['leave_session'] ?? '';
+                    $leaveRefDate = $meta['leave_ref_date'] ?? '';
                     $dutySeconds = $meta['duty_seconds'];
                     $dutyHours = $meta['duty_hours'];
                     $explicitDayType = $meta['explicit_day_type'];
@@ -1381,8 +1449,10 @@ switch ($action) {
 
                     $isPreEmployment = $meta['is_pre_employment'] ?? false;
 
-                    $isSwappedOff = ($explicitDayType === 'swapped_off') || isset($autoSwappedMap[$dt]);
-                    $isAltOff = ($explicitDayType === 'alt_off');
+                    $isSwappedOff = ($explicitDayType === 'swapped_off') || ($leaveType === 'swapped_off') || isset($autoSwappedMap[$dt]);
+                    $isAltOff = ($explicitDayType === 'alt_off') || ($leaveType === 'alt_off');
+                    $isApprovedShortLeave = ($explicitDayType === 'short_leave') || ($leaveType === 'short_leave');
+                    $isApprovedHalfDay = ($explicitDayType === 'half_day') || ($leaveType === 'half_day');
                     $isExplicitHoliday = ($explicitDayType === 'holiday' || $explicitDayType === 'day_off');
 
                     $isDayOff = ($isExplicitHoliday || $isSwappedOff || $isAltOff);
@@ -1443,23 +1513,31 @@ switch ($action) {
                         $empSummary['total_duty_hours'] += $dutyHours;
                         $empSummary['weekly_hours'][$weekNum] += $dutyHours;
 
+                        // Adjust expected shift hours fairly for approved Short Leave (-2h) or Half Day (-50%)
+                        $dayExpectedShiftHours = $shiftHours;
+                        if ($isApprovedHalfDay) {
+                            $dayExpectedShiftHours = round($shiftHours * 0.5, 2);
+                        } elseif ($isApprovedShortLeave) {
+                            $dayExpectedShiftHours = max(0, round($shiftHours - min(2.0, $shiftHours * 0.25), 2));
+                        }
+
                         if ($d['is_past']) {
                             if (!$isPreEmployment) {
                                 $empSummary['working_days_count']++;
-                                if (!$isOpenFlexible && !$isRestDay && !$isOnLeave) {
-                                    $empSummary['expected_duty_hours'] += $shiftHours;
+                                if (!$isOpenFlexible && !$isRestDay && !$isFullLeave) {
+                                    $empSummary['expected_duty_hours'] += $dayExpectedShiftHours;
                                 }
                             }
                         } elseif ($d['is_today']) {
                             if ($hasCheckOut) {
                                 $empSummary['working_days_count']++;
-                                if (!$isOpenFlexible && !$isRestDay && !$isOnLeave) {
-                                    $empSummary['expected_duty_hours'] += $shiftHours;
+                                if (!$isOpenFlexible && !$isRestDay && !$isFullLeave) {
+                                    $empSummary['expected_duty_hours'] += $dayExpectedShiftHours;
                                 }
                             } elseif ($hasCheckIn) {
                                 $empSummary['working_days_count']++;
-                                if (!$isOpenFlexible && !$isRestDay && !$isOnLeave && $dutyHours >= $fullThreshold) {
-                                    $empSummary['expected_duty_hours'] += $shiftHours;
+                                if (!$isOpenFlexible && !$isRestDay && !$isFullLeave && $dutyHours >= $fullThreshold) {
+                                    $empSummary['expected_duty_hours'] += $dayExpectedShiftHours;
                                 }
                             }
                         }
@@ -1467,9 +1545,11 @@ switch ($action) {
 
                     $swappedNote = '';
                     if ($isSwappedOff) {
-                        $swappedNote = $holidayReason ?: (isset($autoSwappedMap[$dt]) ? $autoSwappedMap[$dt]['note'] : 'Rotated Weekly Off');
+                        $refSuffix = $leaveRefDate ? " (Swapped with {$leaveRefDate})" : '';
+                        $swappedNote = $holidayReason ?: (($leaveReason ? $leaveReason . $refSuffix : '') ?: (isset($autoSwappedMap[$dt]) ? $autoSwappedMap[$dt]['note'] : 'Rotated Weekly Off'));
                     } elseif ($isAltOff) {
-                        $swappedNote = $holidayReason ?: 'Alternate Day Off (Comp Off)';
+                        $refSuffix = $leaveRefDate ? " (Against {$leaveRefDate})" : '';
+                        $swappedNote = $holidayReason ?: (($leaveReason ? $leaveReason . $refSuffix : '') ?: 'Alternate Day Off (Comp Off)');
                     }
 
                     // Dynamic Classification Rules
@@ -1489,7 +1569,7 @@ switch ($action) {
                         $badgeClass = 'badge-upcoming';
                         if (!isset($empSummary['not_joined_days'])) $empSummary['not_joined_days'] = 0;
                         $empSummary['not_joined_days']++;
-                    } elseif ($isOnLeave) {
+                    } elseif ($isFullLeave) {
                         $status = 'approved_leave';
                         $statusLabel = '🌴 ' . ucfirst($leaveType) . ' Leave';
                         $badgeClass = 'badge-leave';
@@ -1503,6 +1583,20 @@ switch ($action) {
                         $status = 'alt_off';
                         $statusLabel = '⭐ Alternate Day Off';
                         $badgeClass = 'badge-alt-off';
+                    } elseif ($isApprovedHalfDay) {
+                        $status = 'half_leave';
+                        $sessLabel = $leaveSession ? " • {$leaveSession}" : '';
+                        $statusLabel = "🟠 Half Day{$sessLabel}";
+                        $badgeClass = 'badge-half-leave';
+                        $empSummary['half_leaves']++;
+                        $grandTotals['total_half_leaves']++;
+                    } elseif ($isApprovedShortLeave) {
+                        $status = 'short_leave';
+                        $sessLabel = $leaveSession ? " • {$leaveSession}" : '';
+                        $statusLabel = "🟡 Short Leave{$sessLabel}";
+                        $badgeClass = 'badge-short-leave';
+                        $empSummary['short_leaves']++;
+                        $grandTotals['total_short_leaves']++;
                     } elseif ($isDayOff) {
                         $status = 'day_off';
                         $statusLabel = '🏖️ Day Off';
@@ -1637,13 +1731,15 @@ switch ($action) {
                             'is_locked' => $sheet ? (int)$sheet['is_locked'] : 0,
                             'leave_type' => $leaveType,
                             'leave_reason' => $leaveReason,
+                            'leave_session' => $leaveSession,
+                            'leave_reference_date' => $leaveRefDate,
                             'day_type' => $explicitDayType,
                             'holiday_reason' => $holidayReason,
                             'is_off_day_worked' => $isOffDayWorked,
                             'is_swapped_off' => $isSwappedOff,
                             'is_alt_off' => $isAltOff,
                             'swapped_note' => $swappedNote,
-                            'swapped_with_date' => $autoSwappedMap[$dt]['swapped_with_date'] ?? ($pairedWorkedOffMap[$dt]['swapped_with_date'] ?? null),
+                            'swapped_with_date' => $leaveRefDate ?: ($autoSwappedMap[$dt]['swapped_with_date'] ?? ($pairedWorkedOffMap[$dt]['swapped_with_date'] ?? null)),
                             'is_late' => $isLateDay,
                             'late_minutes' => $lateMinutesDay,
                             'late_excused' => $lateExcusedDay,

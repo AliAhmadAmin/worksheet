@@ -2004,7 +2004,7 @@ function openAdminShiftModal(empId, date, empName, desig, dept, inTime, outTime,
     const reasonInput = document.getElementById('admin-shift-holiday-reason');
 
     let effectiveType = 'working';
-    if (dayType && (dayType === 'swapped_off' || dayType === 'alt_off' || dayType === 'holiday' || dayType === 'absent')) {
+    if (dayType && ['short_leave', 'half_day', 'swapped_off', 'alt_off', 'holiday', 'absent'].includes(dayType)) {
         effectiveType = dayType;
     } else if (isSwappedOff) {
         effectiveType = 'swapped_off';
@@ -2198,18 +2198,25 @@ function handleAdminShiftDayTypeChange() {
     const outInput = document.getElementById('admin-shift-out-time');
 
     const isOffType = (dayType === 'swapped_off' || dayType === 'alt_off' || dayType === 'holiday');
+    const isPartialLeave = (dayType === 'short_leave' || dayType === 'half_day');
     const isAbsent = (dayType === 'absent');
 
     if (reasonGroup) {
-        reasonGroup.style.display = (isOffType || isAbsent) ? 'block' : 'none';
+        reasonGroup.style.display = (isOffType || isPartialLeave || isAbsent) ? 'block' : 'none';
         if (reasonLabel) {
-            reasonLabel.textContent = isAbsent ? 'Absent Reason / Remarks (Optional)' : 'Swap / Day Off Notes & Reference';
+            if (isAbsent) reasonLabel.textContent = 'Absent Reason / Remarks (Optional)';
+            else if (isPartialLeave) reasonLabel.textContent = (dayType === 'short_leave') ? 'Short Leave Notes / Timing' : 'Half Day Session / Notes';
+            else reasonLabel.textContent = 'Swap / Day Off Notes & Reference';
         }
         if (reasonHint) {
-            reasonHint.textContent = isAbsent ? 'Optional remarks (e.g. Uninformed leave, Sick without notice, etc.)' : 'Reference date worked or HOD rotation approval reason.';
+            if (isAbsent) reasonHint.textContent = 'Optional remarks (e.g. Uninformed leave, Sick without notice, etc.)';
+            else if (isPartialLeave) reasonHint.textContent = 'Check-in & Check-out times remain active for the worked portion of the shift.';
+            else reasonHint.textContent = 'Reference date worked or HOD rotation approval reason.';
         }
         if (reasonInput) {
-            reasonInput.placeholder = isAbsent ? 'e.g. Unexcused absence / Informed absence' : 'e.g. Swapped with Saturday (HOD approved)';
+            if (isAbsent) reasonInput.placeholder = 'e.g. Unexcused absence / Informed absence';
+            else if (isPartialLeave) reasonInput.placeholder = (dayType === 'short_leave') ? 'e.g. Left 2 hours early (HR/HOD approved)' : 'e.g. Second half off (HR approved)';
+            else reasonInput.placeholder = 'e.g. Swapped with Saturday (HOD approved)';
         }
     }
 

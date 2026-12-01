@@ -298,10 +298,12 @@ function migratePermissionsSchema($pdo) {
         CREATE TABLE IF NOT EXISTS hr_leaves (
             id INT AUTO_INCREMENT PRIMARY KEY,
             employee_id INT NOT NULL,
-            leave_type ENUM('annual', 'casual', 'sick', 'unpaid', 'other') DEFAULT 'casual',
+            leave_type VARCHAR(50) DEFAULT 'casual',
             start_date DATE NOT NULL,
             end_date DATE NOT NULL,
-            days_count DECIMAL(4,1) DEFAULT 1.0,
+            days_count DECIMAL(5,2) DEFAULT 1.00,
+            leave_session VARCHAR(50) NULL,
+            reference_date DATE NULL,
             reason TEXT NOT NULL,
             status VARCHAR(50) DEFAULT 'pending',
             hod_id INT NULL,
@@ -315,12 +317,14 @@ function migratePermissionsSchema($pdo) {
             FOREIGN KEY (action_by) REFERENCES employees(id) ON DELETE SET NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-        try {
-            $pdo->exec("ALTER TABLE hr_leaves MODIFY COLUMN status VARCHAR(50) DEFAULT 'pending'");
-            $pdo->exec("ALTER TABLE hr_leaves ADD COLUMN hod_id INT NULL");
-            $pdo->exec("ALTER TABLE hr_leaves ADD COLUMN hod_action_at DATETIME NULL");
-            $pdo->exec("ALTER TABLE hr_leaves ADD COLUMN hod_notes TEXT NULL");
-        } catch (Exception $e) {}
+        try { $pdo->exec("ALTER TABLE hr_leaves MODIFY COLUMN status VARCHAR(50) DEFAULT 'pending'"); } catch (Exception $e) {}
+        try { $pdo->exec("ALTER TABLE hr_leaves MODIFY COLUMN leave_type VARCHAR(50) DEFAULT 'casual'"); } catch (Exception $e) {}
+        try { $pdo->exec("ALTER TABLE hr_leaves MODIFY COLUMN days_count DECIMAL(5,2) DEFAULT 1.00"); } catch (Exception $e) {}
+        try { $pdo->exec("ALTER TABLE hr_leaves ADD COLUMN hod_id INT NULL"); } catch (Exception $e) {}
+        try { $pdo->exec("ALTER TABLE hr_leaves ADD COLUMN hod_action_at DATETIME NULL"); } catch (Exception $e) {}
+        try { $pdo->exec("ALTER TABLE hr_leaves ADD COLUMN hod_notes TEXT NULL"); } catch (Exception $e) {}
+        try { $pdo->exec("ALTER TABLE hr_leaves ADD COLUMN leave_session VARCHAR(50) NULL AFTER days_count"); } catch (Exception $e) {}
+        try { $pdo->exec("ALTER TABLE hr_leaves ADD COLUMN reference_date DATE NULL AFTER leave_session"); } catch (Exception $e) {}
 
         $pdo->exec("
         CREATE TABLE IF NOT EXISTS hr_employee_profiles (

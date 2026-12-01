@@ -38,6 +38,125 @@ $isHod = !$isAdmin && ($currentUserRole === 'hod' || $currentUserRole === 'deput
 $canManageHr = ($isAdmin || (!empty($currentUserObj['can_manage_hr']) && !$isHod));
 $userDeptId = (int)($currentUserObj['department_id'] ?? 0);
 
+/**
+ * Ensure hr_leaves supports extended leave types (short_leave, half_day, alt_off, swapped_off),
+ * fractional days_count (0.25, 0.50), leave_session, and reference_date.
+ */
+function ensureHrLeavesExtendedSchema(PDO $pdo) {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        $col = $pdo->query("SHOW COLUMNS FROM hr_leaves LIKE 'leave_type'")->fetch(PDO::FETCH_ASSOC);
+        if ($col && stripos($col['Type'] ?? '', 'enum') !== false) {
+            $pdo->exec("ALTER TABLE hr_leaves MODIFY COLUMN leave_type VARCHAR(50) DEFAULT 'casual'");
+        }
+    } catch (Throwable $e) {}
+    try {
+        $colD = $pdo->query("SHOW COLUMNS FROM hr_leaves LIKE 'days_count'")->fetch(PDO::FETCH_ASSOC);
+        if ($colD && stripos($colD['Type'] ?? '', 'decimal(4,1)') !== false) {
+            $pdo->exec("ALTER TABLE hr_leaves MODIFY COLUMN days_count DECIMAL(5,2) DEFAULT 1.00");
+        }
+    } catch (Throwable $e) {}
+    try { $pdo->exec("ALTER TABLE hr_leaves ADD COLUMN leave_session VARCHAR(50) NULL AFTER days_count"); } catch (Throwable $e) {}
+    try { $pdo->exec("ALTER TABLE hr_leaves ADD COLUMN reference_date DATE NULL AFTER leave_session"); } catch (Throwable $e) {}
+}
+
+/**
+ * Sync an approved HR leave (swapped_off, alt_off, short_leave, half_day) to daily_sheets
+ * so Live Shift Roster, Detailed Attendance Report, and Shift Modal stay 100% in sync.
+ */
+function syncApprovedLeaveToDailySheets(PDO $pdo, array $leave, $actorId) {
+    $syncTypes = ['swapped_off', 'alt_off', 'short_leave', 'half_day'];
+    $lType = strtolower(trim($leave['leave_type'] ?? ''));
+    if (!in_array($lType, $syncTypes, true)) return;
+
+    $empId = (int)($leave['employee_id'] ?? 0);
+    $startDate = $leave['start_date'] ?? '';
+    $endDate = $leave['end_date'] ?? $startDate;
+    if (!$empId || !$startDate) return;
+
+    $labels = [
+        'swapped_off' => 'Swapped Weekly Off',
+        'alt_off'     => 'Alternate Day Off (Comp Off)',
+        'short_leave' => 'Short Leave',
+        'half_day'    => 'Half Day Leave'
+    ];
+    $parts = [$labels[$lType]];
+    if (!empty($leave['leave_session'])) {
+        $parts[] = '(' . trim($leave['leave_session']) . ')';
+    }
+    if (!empty($leave['reference_date'])) {
+        $refVerb = ($lType === 'swapped_off') ? 'with' : 'against';
+        $parts[] = "({$refVerb} {$leave['reference_date']})";
+    }
+    $reasonClean = trim($leave['reason'] ?? '');
+    $noteStr = implode(' ', $parts) . ($reasonClean !== '' ? ' — ' . $reasonClean : '');
+    if (mb_strlen($noteStr) > 250) {
+        $noteStr = mb_substr($noteStr, 0, 247) . '...';
+    }
+
+    try {
+        $curr = new DateTime($startDate);
+        $end = new DateTime($endDate ?: $startDate);
+        $guard = 0;
+        while ($curr <= $end && $guard < 60) {
+            $dtStr = $curr->format('Y-m-d');
+            $stmtFind = $pdo->prepare("SELECT id FROM daily_sheets WHERE employee_id = ? AND sheet_date = ? LIMIT 1");
+            $stmtFind->execute([$empId, $dtStr]);
+            $sheetId = $stmtFind->fetchColumn();
+
+            if ($sheetId) {
+                // Preserve existing check_in_time / check_out_time (vital for short_leave & half_day)
+                $stmtUp = $pdo->prepare("
+                    UPDATE daily_sheets
+                    SET day_type = ?, holiday_reason = ?, holiday_marked_by = ?, updated_at = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                ");
+                $stmtUp->execute([$lType, $noteStr, $actorId ?: null, $sheetId]);
+            } else {
+                $stmtIn = $pdo->prepare("
+                    INSERT INTO daily_sheets (employee_id, sheet_date, day_type, holiday_reason, holiday_marked_by, is_locked)
+                    VALUES (?, ?, ?, ?, ?, 0)
+                ");
+                $stmtIn->execute([$empId, $dtStr, $lType, $noteStr, $actorId ?: null]);
+            }
+
+            $curr->modify('+1 day');
+            $guard++;
+        }
+    } catch (Throwable $e) {
+        error_log('[HR Leave->Attendance Sync] ' . $e->getMessage());
+    }
+}
+
+/**
+ * Revert daily_sheets day_type back to working when a synced leave is rejected, cancelled, or deleted.
+ */
+function revertLeaveFromDailySheets(PDO $pdo, array $leave) {
+    $syncTypes = ['swapped_off', 'alt_off', 'short_leave', 'half_day'];
+    $lType = strtolower(trim($leave['leave_type'] ?? ''));
+    if (!in_array($lType, $syncTypes, true)) return;
+
+    $empId = (int)($leave['employee_id'] ?? 0);
+    $startDate = $leave['start_date'] ?? '';
+    $endDate = $leave['end_date'] ?? $startDate;
+    if (!$empId || !$startDate) return;
+
+    try {
+        $stmt = $pdo->prepare("
+            UPDATE daily_sheets
+            SET day_type = 'working', holiday_reason = NULL, holiday_marked_by = NULL, updated_at = CURRENT_TIMESTAMP
+            WHERE employee_id = ?
+              AND sheet_date BETWEEN ? AND ?
+              AND day_type = ?
+        ");
+        $stmt->execute([$empId, $startDate, $endDate ?: $startDate, $lType]);
+    } catch (Throwable $e) {
+        error_log('[HR Leave->Attendance Revert] ' . $e->getMessage());
+    }
+}
+
 switch ($action) {
     case 'get_overview':
         $selectedMonth = $_GET['month'] ?? date('Y-m');
@@ -528,10 +647,15 @@ switch ($action) {
         break;
 
     case 'apply_leave':
+        ensureHrLeavesExtendedSchema($pdo);
         $empId = $canManageHr ? (int)($data['employee_id'] ?? $currentUserId) : $currentUserId;
-        $leaveType = $data['leave_type'] ?? 'casual';
-        $startDate = $data['start_date'] ?? '';
-        $endDate = $data['end_date'] ?? $startDate;
+        $allowedTypes = ['casual', 'sick', 'annual', 'short_leave', 'half_day', 'alt_off', 'swapped_off', 'unpaid', 'other'];
+        $rawType = strtolower(trim($data['leave_type'] ?? 'casual'));
+        $leaveType = in_array($rawType, $allowedTypes, true) ? $rawType : 'casual';
+        $startDate = trim($data['start_date'] ?? '');
+        $endDate = trim($data['end_date'] ?? $startDate);
+        $leaveSession = trim($data['leave_session'] ?? '') ?: null;
+        $referenceDate = trim($data['reference_date'] ?? '') ?: null;
         $reason = trim($data['reason'] ?? '');
 
         if (!$startDate) {
@@ -543,6 +667,11 @@ switch ($action) {
             exit;
         }
 
+        // Single-day partial leave types always lock end_date to start_date
+        if (in_array($leaveType, ['short_leave', 'half_day'], true)) {
+            $endDate = $startDate;
+        }
+
         // Calculate days
         $startDt = new DateTime($startDate);
         $endDt = new DateTime($endDate);
@@ -551,26 +680,56 @@ switch ($action) {
             exit;
         }
 
-        $interval = $startDt->diff($endDt);
-        $daysCount = (float)($interval->days + 1);
+        if ($leaveType === 'short_leave') {
+            $daysCount = 0.25;
+        } elseif ($leaveType === 'half_day') {
+            $daysCount = 0.50;
+        } else {
+            $interval = $startDt->diff($endDt);
+            $daysCount = (float)($interval->days + 1);
+        }
+
+        // Validate reference_date format if provided
+        if ($referenceDate && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $referenceDate)) {
+            $referenceDate = null;
+        }
 
         $initialStatus = ($canManageHr && isset($data['auto_approve']) && $data['auto_approve']) ? 'approved' : 'pending';
         $actionBy = ($initialStatus === 'approved') ? $currentUserId : null;
         $actionAt = ($initialStatus === 'approved') ? date('Y-m-d H:i:s') : null;
 
         $stmt = $pdo->prepare("
-            INSERT INTO hr_leaves (employee_id, leave_type, start_date, end_date, days_count, reason, status, action_by, action_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO hr_leaves (employee_id, leave_type, start_date, end_date, days_count, leave_session, reference_date, reason, status, action_by, action_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
-        $stmt->execute([$empId, $leaveType, $startDate, $endDate, $daysCount, $reason, $initialStatus, $actionBy, $actionAt]);
+        $stmt->execute([$empId, $leaveType, $startDate, $endDate, $daysCount, $leaveSession, $referenceDate, $reason, $initialStatus, $actionBy, $actionAt]);
+
+        if ($initialStatus === 'approved') {
+            syncApprovedLeaveToDailySheets($pdo, [
+                'employee_id' => $empId,
+                'leave_type' => $leaveType,
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'leave_session' => $leaveSession,
+                'reference_date' => $referenceDate,
+                'reason' => $reason
+            ], $currentUserId);
+        }
+
+        $syncedMsg = ($initialStatus === 'approved' && in_array($leaveType, ['swapped_off', 'alt_off', 'short_leave', 'half_day'], true))
+            ? ' & synced to Attendance!'
+            : '.';
 
         echo json_encode([
             'success' => true,
-            'message' => ($initialStatus === 'approved') ? 'Leave recorded and approved successfully.' : 'Leave application submitted successfully. Forwarded to HOD for initial approval.'
+            'message' => ($initialStatus === 'approved')
+                ? "Leave recorded and approved successfully{$syncedMsg}"
+                : 'Leave application submitted successfully. Forwarded to HOD for initial approval.'
         ]);
         break;
 
     case 'update_leave_status':
+        ensureHrLeavesExtendedSchema($pdo);
         $leaveId = (int)($data['leave_id'] ?? 0);
         $targetStatus = $data['status'] ?? '';
         $notes = trim($data['admin_notes'] ?? ($data['hod_notes'] ?? ''));
@@ -637,9 +796,11 @@ switch ($action) {
             ");
             $stmt->execute([$currentUserId, $notes, $leaveId]);
 
+            syncApprovedLeaveToDailySheets($pdo, $leave, $currentUserId);
+
             echo json_encode([
                 'success' => true, 
-                'message' => "Leave application granted final approval by HR.",
+                'message' => "Leave application granted final approval by HR & synced to Attendance.",
                 'status' => 'approved'
             ]);
             break;
@@ -667,6 +828,10 @@ switch ($action) {
                 $msg = "Leave application rejected by HR.";
             }
 
+            if (($leave['status'] ?? '') === 'approved') {
+                revertLeaveFromDailySheets($pdo, $leave);
+            }
+
             echo json_encode(['success' => true, 'message' => $msg, 'status' => 'rejected']);
             break;
         }
@@ -679,6 +844,9 @@ switch ($action) {
             }
             $stmt = $pdo->prepare("UPDATE hr_leaves SET status = ?, admin_notes = ? WHERE id = ?");
             $stmt->execute([$targetStatus, $notes, $leaveId]);
+            if (($leave['status'] ?? '') === 'approved') {
+                revertLeaveFromDailySheets($pdo, $leave);
+            }
             echo json_encode(['success' => true, 'message' => "Leave marked as {$targetStatus}."]);
             break;
         }
@@ -710,6 +878,10 @@ switch ($action) {
 
         $stmtDel = $pdo->prepare("DELETE FROM hr_leaves WHERE id = ?");
         $stmtDel->execute([$leaveId]);
+
+        if (($leave['status'] ?? '') === 'approved') {
+            revertLeaveFromDailySheets($pdo, $leave);
+        }
 
         echo json_encode(['success' => true, 'message' => 'Leave application removed successfully.']);
         break;
