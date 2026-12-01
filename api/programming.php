@@ -38,6 +38,13 @@ $isAdmin = in_array($currentUserRole, ['super_admin', 'admin', 'manager']);
 $isDigital = (stripos($userDeptName, 'digital') !== false);
 $isProg = (stripos($userDeptName, 'prog') !== false);
 $canManageDigital = ($isAdmin || $isDigital);
+$isDigitalHod = ($isDigital && (
+    in_array($currentUserRole, ['hod', 'deputy_hod'], true) ||
+    stripos($userDesignation, 'hod') !== false ||
+    stripos($userDesignation, 'head') !== false
+));
+$canAddLinksOnce = ($isAdmin || $isDigital || $isProg);
+$canUpdateExistingLinks = ($isAdmin || $isDigitalHod);
 
 $isElevated = ($isAdmin || $currentUserRole === 'hod' || stripos($userDesignation, 'director') !== false || stripos($userDesignation, 'hod') !== false || stripos($userDesignation, 'head') !== false);
 $isPureDigital = ($isDigital && !$isProg && !in_array($currentUserRole, ['super_admin', 'admin']));
@@ -269,6 +276,8 @@ switch ($action) {
                 'department' => $currentUserObj['department_name'] ?? '',
                 'can_manage_digital' => $canManageDigital,
                 'can_dispatch' => $canDispatchProg,
+                'can_add_links' => $canAddLinksOnce,
+                'can_update_links' => $canUpdateExistingLinks,
                 'is_hod' => $isElevated
             ]
         ]);
@@ -399,8 +408,14 @@ switch ($action) {
         $publisherName = isset($data['publisher_name']) ? trim($data['publisher_name']) : $dispatch['publisher_name'];
         $remarks = isset($data['remarks']) ? trim($data['remarks']) : $dispatch['remarks'];
         $rating = isset($data['rating']) ? trim($data['rating']) : $dispatch['rating'];
-        $link = isset($data['link']) ? trim($data['link']) : $dispatch['link'];
-        $ptLink = isset($data['pt_link']) ? trim($data['pt_link']) : ($dispatch['pt_link'] ?? '');
+        $existingDpLink = trim($dispatch['link'] ?? '');
+        $existingPtLink = trim($dispatch['pt_link'] ?? '');
+        $link = isset($data['link']) ? trim($data['link']) : $existingDpLink;
+        $ptLink = isset($data['pt_link']) ? trim($data['pt_link']) : $existingPtLink;
+        if (!$canUpdateExistingLinks) {
+            if ($existingDpLink !== '') $link = $existingDpLink;
+            if ($existingPtLink !== '') $ptLink = $existingPtLink;
+        }
 
         // If unified 'status' parameter is passed from the single status dropdown
         if (isset($data['status'])) {
@@ -545,17 +560,69 @@ switch ($action) {
         break;
 
     case 'update_link':
+    case 'update_links':
+        if (!$canAddLinksOnce) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Access Denied: You do not have permission to add links.']);
+            exit;
+        }
         $id = (int)($data['id'] ?? 0);
-        $field = ($data['field'] ?? 'link') === 'pt_link' ? 'pt_link' : 'link';
-        $val = trim($data['link'] ?? ($data['val'] ?? ''));
         if (!$id) {
             http_response_code(400);
             echo json_encode(['success' => false, 'message' => 'Dispatch ID is required.']);
             exit;
         }
-        $stmt = $pdo->prepare("UPDATE programming_dispatches SET {$field} = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
-        $stmt->execute([$val, $id]);
-        echo json_encode(['success' => true, 'message' => 'Story link updated successfully.', 'field' => $field, 'val' => $val]);
+
+        $stmtCurr = $pdo->prepare("SELECT link, pt_link FROM programming_dispatches WHERE id = ?");
+        $stmtCurr->execute([$id]);
+        $existingRow = $stmtCurr->fetch(PDO::FETCH_ASSOC);
+        if (!$existingRow) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'Dispatch record not found.']);
+            exit;
+        }
+
+        $existingDp = trim($existingRow['link'] ?? '');
+        $existingPt = trim($existingRow['pt_link'] ?? '');
+
+        if ($action === 'update_links' || (array_key_exists('link', $data) && array_key_exists('pt_link', $data))) {
+            $newDp = trim($data['link'] ?? '');
+            $newPt = trim($data['pt_link'] ?? '');
+
+            if ($existingDp !== '' && $newDp !== $existingDp && !$canUpdateExistingLinks) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Discover Pakistan link is already added. Only Digital HOD can update existing links.']);
+                exit;
+            }
+            if ($existingPt !== '' && $newPt !== $existingPt && !$canUpdateExistingLinks) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Pakistan Today link is already added. Only Digital HOD can update existing links.']);
+                exit;
+            }
+
+            $stmt = $pdo->prepare("UPDATE programming_dispatches SET link = ?, pt_link = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
+            $stmt->execute([$newDp, $newPt, $id]);
+            echo json_encode([
+                'success' => true,
+                'message' => 'Published links saved successfully.',
+                'link' => $newDp,
+                'pt_link' => $newPt
+            ]);
+        } else {
+            $field = ($data['field'] ?? 'link') === 'pt_link' ? 'pt_link' : 'link';
+            $val = trim($data['link'] ?? ($data['val'] ?? ''));
+            $existingVal = ($field === 'pt_link') ? $existingPt : $existingDp;
+
+            if ($existingVal !== '' && $val !== $existingVal && !$canUpdateExistingLinks) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'This link is already added. Only Digital HOD can update existing links.']);
+                exit;
+            }
+
+            $stmt = $pdo->prepare("UPDATE programming_dispatches SET {$field} = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
+            $stmt->execute([$val, $id]);
+            echo json_encode(['success' => true, 'message' => 'Story link saved successfully.', 'field' => $field, 'val' => $val]);
+        }
         break;
 
     case 'claim_story':
@@ -617,8 +684,18 @@ switch ($action) {
         $senderId = !empty($data['sender_id']) ? (int)$data['sender_id'] : null;
         $senderName = trim($data['sender_name'] ?? '');
         $dispatchTime = trim($data['dispatch_time'] ?? '');
+        $stmtOldLinks = $pdo->prepare("SELECT link, pt_link FROM programming_dispatches WHERE id = ?");
+        $stmtOldLinks->execute([$id]);
+        $oldLinksRow = $stmtOldLinks->fetch(PDO::FETCH_ASSOC) ?: [];
+        $existingDpLink = trim($oldLinksRow['link'] ?? '');
+        $existingPtLink = trim($oldLinksRow['pt_link'] ?? '');
+
         $link = trim($data['link'] ?? '');
         $ptLink = trim($data['pt_link'] ?? '');
+        if (!$canUpdateExistingLinks) {
+            if ($existingDpLink !== '') $link = $existingDpLink;
+            if ($existingPtLink !== '') $ptLink = $existingPtLink;
+        }
         $dpStatus = trim($data['dp_status'] ?? '');
         $dpTime = trim($data['dp_time'] ?? '');
         $ptStatus = trim($data['pt_status'] ?? '');

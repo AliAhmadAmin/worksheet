@@ -10,13 +10,35 @@ $activeHrTab = $currentPage ?? 'hr';
 <!-- ================= 1. HR EXECUTIVE DASHBOARD (VISUAL-FIRST) ================= -->
 <section id="tab-hr" class="tab-section active">
     <style>
+        .hr-exec-panel {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.02);
+        }
+        .hr-sec-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .hr-sec-icon svg {
+            width: 15px;
+            height: 15px;
+            stroke-width: 2.1;
+            fill: none;
+            stroke: currentColor;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
         .hr-kpi-card {
             position: relative;
-            padding: 12px 14px;
-            background: var(--bg-card);
-            border-radius: var(--radius-md);
+            padding: 13px 14px;
+            border-radius: 12px;
             border: 1px solid var(--border-color);
-            box-shadow: var(--shadow-sm);
             cursor: pointer;
             transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
             text-decoration: none;
@@ -24,22 +46,49 @@ $activeHrTab = $currentPage ?? 'hr';
             flex-direction: column;
             justify-content: space-between;
             user-select: none;
+            overflow: hidden;
         }
         .hr-kpi-card:hover {
             transform: translateY(-2px);
-            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
-            border-color: var(--primary);
+            box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
         }
-        .hr-kpi-card .kpi-arrow {
-            font-size: 11px;
-            color: var(--text-dim);
-            opacity: 0.45;
-            transition: transform 0.16s ease, opacity 0.16s ease, color 0.16s ease;
+        .hr-kpi-card.kpi-slate  { background: linear-gradient(145deg, rgba(100, 116, 139, 0.07) 0%, rgba(100, 116, 139, 0.02) 100%); border-color: rgba(100, 116, 139, 0.22); }
+        .hr-kpi-card.kpi-green  { background: linear-gradient(145deg, rgba(16, 185, 129, 0.09) 0%, rgba(16, 185, 129, 0.02) 100%); border-color: rgba(16, 185, 129, 0.25); }
+        .hr-kpi-card.kpi-rose   { background: linear-gradient(145deg, rgba(239, 68, 68, 0.08) 0%, rgba(239, 68, 68, 0.02) 100%); border-color: rgba(239, 68, 68, 0.24); }
+        .hr-kpi-card.kpi-blue   { background: linear-gradient(145deg, rgba(59, 130, 246, 0.08) 0%, rgba(59, 130, 246, 0.02) 100%); border-color: rgba(59, 130, 246, 0.24); }
+        .hr-kpi-card.kpi-amber  { background: linear-gradient(145deg, rgba(245, 158, 11, 0.09) 0%, rgba(245, 158, 11, 0.02) 100%); border-color: rgba(245, 158, 11, 0.26); }
+        .hr-kpi-card.kpi-violet { background: linear-gradient(145deg, rgba(139, 92, 246, 0.08) 0%, rgba(139, 92, 246, 0.02) 100%); border-color: rgba(139, 92, 246, 0.24); }
+        .hr-kpi-card.kpi-slate:hover  { border-color: #64748b; }
+        .hr-kpi-card.kpi-green:hover  { border-color: #10b981; }
+        .hr-kpi-card.kpi-rose:hover   { border-color: #ef4444; }
+        .hr-kpi-card.kpi-blue:hover   { border-color: #3b82f6; }
+        .hr-kpi-card.kpi-amber:hover  { border-color: #f59e0b; }
+        .hr-kpi-card.kpi-violet:hover { border-color: #8b5cf6; }
+
+        .hr-kpi-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
         }
-        .hr-kpi-card:hover .kpi-arrow {
-            opacity: 1;
-            color: var(--primary);
-            transform: translate(2px, -2px);
+        .hr-kpi-icon svg {
+            width: 15px;
+            height: 15px;
+            stroke-width: 2.1;
+            fill: none;
+            stroke: currentColor;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .hr-kpi-val {
+            font-size: 24px;
+            font-weight: 800;
+            line-height: 1.1;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.4px;
         }
         .hr-pill-tabs {
             display: inline-flex;
@@ -47,7 +96,7 @@ $activeHrTab = $currentPage ?? 'hr';
             gap: 3px;
             background: var(--bg-card-elevated);
             padding: 3px;
-            border-radius: var(--radius-md);
+            border-radius: 9px;
             border: 1px solid var(--border-color);
             flex-wrap: wrap;
         }
@@ -58,7 +107,7 @@ $activeHrTab = $currentPage ?? 'hr';
             font-size: 11.5px;
             font-weight: 700;
             padding: 5px 10px;
-            border-radius: var(--radius-sm);
+            border-radius: 7px;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
@@ -67,7 +116,7 @@ $activeHrTab = $currentPage ?? 'hr';
         }
         .hr-inbox-tab:hover {
             color: var(--text-main);
-            background: rgba(148, 163, 184, 0.1);
+            background: rgba(148, 163, 184, 0.12);
         }
         .hr-inbox-tab.active {
             background: var(--primary);
@@ -81,33 +130,109 @@ $activeHrTab = $currentPage ?? 'hr';
             border-radius: 10px;
             background: rgba(148, 163, 184, 0.18);
             color: inherit;
+            font-variant-numeric: tabular-nums;
         }
         .hr-inbox-tab.active .tab-count {
-            background: rgba(255, 255, 255, 0.25);
+            background: rgba(255, 255, 255, 0.26);
             color: #ffffff;
         }
+        .hr-inbox-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 11px 12px;
+            gap: 12px;
+            flex-wrap: wrap;
+            border-bottom: 1px solid var(--border-color);
+            border-radius: 8px;
+            transition: background 0.14s ease;
+        }
+        .hr-inbox-row:last-child {
+            border-bottom: none;
+        }
+        .hr-inbox-row:hover {
+            background: rgba(148, 163, 184, 0.07);
+        }
+        .hr-btn-approve {
+            padding: 5px 11px;
+            font-size: 11px;
+            font-weight: 700;
+            border-radius: 7px;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            background: #10b981;
+            color: #ffffff;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+        .hr-btn-approve:hover {
+            background: #059669;
+            box-shadow: 0 3px 8px rgba(16, 185, 129, 0.28);
+        }
+        .hr-btn-reject {
+            padding: 5px 10px;
+            font-size: 11px;
+            font-weight: 700;
+            border-radius: 7px;
+            border: 1px solid rgba(239, 68, 68, 0.32);
+            background: rgba(239, 68, 68, 0.07);
+            color: #dc2626;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+        .hr-btn-reject:hover {
+            background: #ef4444;
+            color: #ffffff;
+            border-color: #ef4444;
+            box-shadow: 0 3px 8px rgba(239, 68, 68, 0.25);
+        }
         .hr-dept-row {
-            padding: 6px 8px;
-            border-radius: var(--radius-sm);
+            padding: 7px 9px;
+            border-radius: 8px;
             cursor: pointer;
             transition: background 0.14s ease;
         }
         .hr-dept-row:hover {
-            background: var(--bg-card-elevated);
+            background: rgba(148, 163, 184, 0.09);
         }
         .hr-donut-legend-row {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 6px 8px;
-            border-radius: var(--radius-sm);
+            padding: 6px 9px;
+            border-radius: 8px;
             text-decoration: none;
             color: var(--text-main);
             transition: background 0.14s ease;
             font-size: 12px;
+            font-variant-numeric: tabular-nums;
         }
         .hr-donut-legend-row:hover {
-            background: var(--bg-card-elevated);
+            background: rgba(148, 163, 184, 0.09);
+        }
+        .hr-mini-tile {
+            padding: 10px 12px;
+            border-radius: 10px;
+            text-decoration: none;
+            display: block;
+            transition: transform 0.14s ease, border-color 0.14s ease;
+        }
+        .hr-mini-tile:hover {
+            transform: translateY(-1px);
+        }
+        .hr-leave-pill-stat {
+            flex: 1;
+            padding: 7px 8px;
+            border-radius: 9px;
+            text-align: center;
+            font-variant-numeric: tabular-nums;
         }
         .hr-chart-tooltip {
             position: absolute;
@@ -115,10 +240,10 @@ $activeHrTab = $currentPage ?? 'hr';
             background: #0f172a;
             color: #f8fafc;
             padding: 8px 11px;
-            border-radius: 8px;
+            border-radius: 9px;
             font-size: 11px;
             line-height: 1.45;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.28);
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
             z-index: 30;
             opacity: 0;
             transform: translate(-50%, -100%);
@@ -129,7 +254,7 @@ $activeHrTab = $currentPage ?? 'hr';
             cursor: pointer;
         }
         .hr-svg-bar-group:hover .hr-svg-bar-bg {
-            fill: rgba(148, 163, 184, 0.12);
+            fill: rgba(148, 163, 184, 0.1);
         }
         @media (max-width: 1120px) {
             .hr-analytics-grid,
@@ -142,103 +267,125 @@ $activeHrTab = $currentPage ?? 'hr';
 
     <div class="worksheet-container">
 
-        <!-- Minimal Top Command Header & Clickable KPI Strip -->
-        <div class="worksheet-card" style="margin-bottom: 16px; padding: 15px 18px; border-top: 3px solid var(--primary);">
+        <!-- Executive Command Header & Soft-Tinted Clickable KPI Strip -->
+        <div class="worksheet-card hr-exec-panel" style="margin-bottom: 16px; padding: 16px 18px;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                    <h2 style="font-size: 19px; font-weight: 800; color: var(--text-main); margin: 0; display: flex; align-items: center; gap: 7px;">
-                        💼 HR Command Center
+                    <span class="hr-sec-icon" style="width: 34px; height: 34px; border-radius: 10px; background: rgba(16, 185, 129, 0.12); color: #059669;">
+                        <svg viewBox="0 0 24 24" style="width: 18px; height: 18px;"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M2 13h20"/></svg>
+                    </span>
+                    <h2 style="font-size: 18.5px; font-weight: 800; color: var(--text-main); margin: 0; letter-spacing: -0.3px;">
+                        HR Command Center
                     </h2>
-                    <span style="font-size: 11px; font-weight: 700; color: var(--primary); background: rgba(0, 179, 0, 0.1); border: 1px solid rgba(0, 179, 0, 0.2); padding: 2px 9px; border-radius: 12px;">
-                        📅 <?= date('D, M j, Y') ?>
+                    <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #059669; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.22); padding: 3px 10px; border-radius: 20px;">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        <?= date('D, M j, Y') ?>
                     </span>
                 </div>
 
-                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                    <button type="button" class="btn btn-primary" onclick="openAddClaimModal()" style="display: inline-flex; align-items: center; gap: 5px; font-weight: 700; padding: 6px 12px; font-size: 11.5px;">
-                        ⛽ + Claim
+                <div style="display: flex; align-items: center; gap: 7px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-primary" onclick="openAddClaimModal()" style="display: inline-flex; align-items: center; gap: 5px; font-weight: 700; padding: 6px 13px; font-size: 11.5px; border-radius: 8px;">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        Claim
                     </button>
-                    <button type="button" class="btn btn-outline" onclick="openCreateNoticeModal()" style="display: inline-flex; align-items: center; gap: 5px; font-weight: 700; padding: 6px 11px; font-size: 11.5px;">
-                        📢 Notice
+                    <button type="button" class="btn btn-outline" onclick="openCreateNoticeModal()" style="display: inline-flex; align-items: center; gap: 5px; font-weight: 700; padding: 6px 12px; font-size: 11.5px; border-radius: 8px;">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+                        Notice
                     </button>
-                    <button type="button" class="btn btn-outline" onclick="openIssueFineModal()" style="display: inline-flex; align-items: center; gap: 5px; font-weight: 700; padding: 6px 11px; font-size: 11.5px; color: #ef4444; border-color: rgba(239, 68, 68, 0.35);">
-                        ⚠️ Fine
+                    <button type="button" class="btn btn-outline" onclick="openIssueFineModal()" style="display: inline-flex; align-items: center; gap: 5px; font-weight: 700; padding: 6px 12px; font-size: 11.5px; border-radius: 8px; color: #dc2626; border-color: rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.05);">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                        Fine
                     </button>
-                    <button type="button" class="btn btn-outline" onclick="refreshHrData()" style="padding: 6px 10px; font-size: 11.5px; font-weight: 700;" title="Refresh Dashboard">
-                        🔄
+                    <button type="button" class="btn btn-outline" onclick="refreshHrData()" style="padding: 6px 9px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;" title="Refresh Dashboard">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                     </button>
                 </div>
             </div>
 
-            <!-- 6 Crisp Clickable KPI Cards -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-top: 14px;">
-                <a href="employees.php" class="hr-kpi-card" title="Open Staff Directory">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 10px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px;">👥 Staff</span>
-                        <span class="kpi-arrow">↗</span>
+            <!-- 6 Soft-Tinted Clickable KPI Cards -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 11px; margin-top: 15px;">
+                <a href="employees.php" class="hr-kpi-card kpi-slate" title="Open Staff Directory">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                        <span style="font-size: 10.5px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.45px;">Total Staff</span>
+                        <span class="hr-kpi-icon" style="background: rgba(100, 116, 139, 0.14); color: #475569;">
+                            <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                        </span>
                     </div>
-                    <div style="font-size: 23px; font-weight: 800; color: var(--text-main); margin-top: 4px; line-height: 1.1;" id="hr-dash-total-staff">0</div>
+                    <div class="hr-kpi-val" style="color: var(--text-main); margin-top: 8px;" id="hr-dash-total-staff">0</div>
                 </a>
 
-                <a href="attendance.php" class="hr-kpi-card" style="border-top: 2px solid #10b981;" title="Open Live Shift Roster">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 10px; font-weight: 800; color: #10b981; text-transform: uppercase; letter-spacing: 0.4px;">🟢 Present</span>
-                        <span class="kpi-arrow">↗</span>
+                <a href="attendance.php" class="hr-kpi-card kpi-green" title="Open Live Shift Roster">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                        <span style="font-size: 10.5px; font-weight: 800; color: #059669; text-transform: uppercase; letter-spacing: 0.45px;">Present Today</span>
+                        <span class="hr-kpi-icon" style="background: rgba(16, 185, 129, 0.16); color: #059669;">
+                            <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                        </span>
                     </div>
-                    <div style="display: flex; align-items: baseline; gap: 6px; margin-top: 4px; line-height: 1.1;">
-                        <span style="font-size: 23px; font-weight: 800; color: #10b981;" id="hr-dash-today-present">0</span>
-                        <span id="hr-dash-present-pct" style="font-size: 10.5px; font-weight: 800; color: #10b981; background: rgba(16, 185, 129, 0.12); padding: 1px 6px; border-radius: 8px;">0%</span>
+                    <div style="display: flex; align-items: baseline; gap: 7px; margin-top: 8px;">
+                        <span class="hr-kpi-val" style="color: #059669;" id="hr-dash-today-present">0</span>
+                        <span id="hr-dash-present-pct" style="font-size: 11px; font-weight: 800; color: #059669; background: rgba(16, 185, 129, 0.16); padding: 1px 7px; border-radius: 10px;">0%</span>
                     </div>
                 </a>
 
-                <a href="attendance.php?filter=late" class="hr-kpi-card" style="border-top: 2px solid #ef4444;" title="View Late Arrivals Today">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 10px; font-weight: 800; color: #ef4444; text-transform: uppercase; letter-spacing: 0.4px;">⏱️ Late</span>
-                        <span class="kpi-arrow">↗</span>
+                <a href="attendance.php?filter=late" class="hr-kpi-card kpi-rose" title="View Late Arrivals Today">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                        <span style="font-size: 10.5px; font-weight: 800; color: #dc2626; text-transform: uppercase; letter-spacing: 0.45px;">Late Today</span>
+                        <span class="hr-kpi-icon" style="background: rgba(239, 68, 68, 0.15); color: #dc2626;">
+                            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        </span>
                     </div>
-                    <div style="font-size: 23px; font-weight: 800; color: #ef4444; margin-top: 4px; line-height: 1.1;" id="hr-dash-today-late">0</div>
+                    <div class="hr-kpi-val" style="color: #dc2626; margin-top: 8px;" id="hr-dash-today-late">0</div>
                 </a>
 
-                <a href="leaves.php" class="hr-kpi-card" style="border-top: 2px solid #3b82f6;" title="View Approved Leaves">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 10px; font-weight: 800; color: #3b82f6; text-transform: uppercase; letter-spacing: 0.4px;">🌴 On Leave</span>
-                        <span class="kpi-arrow">↗</span>
+                <a href="leaves.php" class="hr-kpi-card kpi-blue" title="View Approved Leaves">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                        <span style="font-size: 10.5px; font-weight: 800; color: #2563eb; text-transform: uppercase; letter-spacing: 0.45px;">On Leave</span>
+                        <span class="hr-kpi-icon" style="background: rgba(59, 130, 246, 0.15); color: #2563eb;">
+                            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        </span>
                     </div>
-                    <div style="font-size: 23px; font-weight: 800; color: #3b82f6; margin-top: 4px; line-height: 1.1;" id="hr-dash-today-on-leave">0</div>
+                    <div class="hr-kpi-val" style="color: #2563eb; margin-top: 8px;" id="hr-dash-today-on-leave">0</div>
                 </a>
 
-                <a href="leaves.php" class="hr-kpi-card" style="border-top: 2px solid #f59e0b;" title="Review Pending Leaves">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 10px; font-weight: 800; color: #d97706; text-transform: uppercase; letter-spacing: 0.4px;">⏳ Pending Leaves</span>
-                        <span class="kpi-arrow">↗</span>
+                <a href="leaves.php" class="hr-kpi-card kpi-amber" title="Review Pending Leaves">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                        <span style="font-size: 10.5px; font-weight: 800; color: #b45309; text-transform: uppercase; letter-spacing: 0.45px;">Pending Leaves</span>
+                        <span class="hr-kpi-icon" style="background: rgba(245, 158, 11, 0.17); color: #b45309;">
+                            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                        </span>
                     </div>
-                    <div style="font-size: 23px; font-weight: 800; color: #f59e0b; margin-top: 4px; line-height: 1.1;" id="hr-dash-pending-leaves">0</div>
+                    <div class="hr-kpi-val" style="color: #d97706; margin-top: 8px;" id="hr-dash-pending-leaves">0</div>
                 </a>
 
-                <a href="loans.php" class="hr-kpi-card" style="border-top: 2px solid #8b5cf6;" title="Review Pending Loans">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 10px; font-weight: 800; color: #7c3aed; text-transform: uppercase; letter-spacing: 0.4px;">💳 Pending Loans</span>
-                        <span class="kpi-arrow">↗</span>
+                <a href="loans.php" class="hr-kpi-card kpi-violet" title="Review Pending Loans">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                        <span style="font-size: 10.5px; font-weight: 800; color: #7c3aed; text-transform: uppercase; letter-spacing: 0.45px;">Pending Loans</span>
+                        <span class="hr-kpi-icon" style="background: rgba(139, 92, 246, 0.16); color: #7c3aed;">
+                            <svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                        </span>
                     </div>
-                    <div style="font-size: 23px; font-weight: 800; color: #8b5cf6; margin-top: 4px; line-height: 1.1;" id="hr-dash-pending-loans">0</div>
+                    <div class="hr-kpi-val" style="color: #7c3aed; margin-top: 8px;" id="hr-dash-pending-loans">0</div>
                 </a>
             </div>
         </div>
 
         <!-- ROW 1: HERO VISUAL ANALYTICS (7-Day Attendance Graph + Workforce Donut) -->
-        <div class="hr-analytics-grid" style="display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); gap: 16px; margin-bottom: 16px; align-items: stretch;">
+        <div class="hr-analytics-grid" style="display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(305px, 1fr); gap: 16px; margin-bottom: 16px; align-items: stretch;">
 
             <!-- Chart 1: 7-Day Attendance & Punctuality Trend -->
-            <div class="worksheet-card" style="padding: 16px 18px; display: flex; flex-direction: column; justify-content: space-between;">
-                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <h3 style="font-size: 14.5px; font-weight: 800; color: var(--text-main); margin: 0;">📈 7-Day Attendance Trend</h3>
-                        <span id="hr-chart-7d-avg-pill" style="font-size: 10.5px; font-weight: 700; color: #10b981; background: rgba(16, 185, 129, 0.1); padding: 2px 8px; border-radius: 10px;">Avg: 0%</span>
+            <div class="worksheet-card hr-exec-panel" style="padding: 16px 18px; display: flex; flex-direction: column; justify-content: space-between;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; gap: 9px;">
+                        <span class="hr-sec-icon" style="background: rgba(16, 185, 129, 0.12); color: #059669;">
+                            <svg viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+                        </span>
+                        <h3 style="font-size: 14.5px; font-weight: 800; color: var(--text-main); margin: 0;">7-Day Attendance Trend</h3>
+                        <span id="hr-chart-7d-avg-pill" style="font-size: 10.5px; font-weight: 700; color: #059669; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); padding: 2px 8px; border-radius: 10px;">7d Avg: 0%</span>
                     </div>
                     <div style="display: flex; align-items: center; gap: 12px; font-size: 11px; font-weight: 600; color: var(--text-muted);">
-                        <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="width: 8px; height: 8px; border-radius: 2px; background: #10b981; display: inline-block;"></span> On-Time</span>
-                        <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="width: 8px; height: 8px; border-radius: 2px; background: #ef4444; display: inline-block;"></span> Late</span>
-                        <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="width: 8px; height: 8px; border-radius: 2px; background: #3b82f6; display: inline-block;"></span> Leave</span>
+                        <span style="display: inline-flex; align-items: center; gap: 5px;"><span style="width: 8px; height: 8px; border-radius: 2px; background: #10b981; display: inline-block;"></span> On-Time</span>
+                        <span style="display: inline-flex; align-items: center; gap: 5px;"><span style="width: 8px; height: 8px; border-radius: 2px; background: #ef4444; display: inline-block;"></span> Late</span>
+                        <span style="display: inline-flex; align-items: center; gap: 5px;"><span style="width: 8px; height: 8px; border-radius: 2px; background: #3b82f6; display: inline-block;"></span> Leave</span>
                     </div>
                 </div>
 
@@ -251,9 +398,14 @@ $activeHrTab = $currentPage ?? 'hr';
             </div>
 
             <!-- Chart 2: Today's Workforce Pulse Donut -->
-            <div class="worksheet-card" style="padding: 16px 18px; display: flex; flex-direction: column; justify-content: space-between;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                    <h3 style="font-size: 14.5px; font-weight: 800; color: var(--text-main); margin: 0;">🍩 Today's Workforce Pulse</h3>
+            <div class="worksheet-card hr-exec-panel" style="padding: 16px 18px; display: flex; flex-direction: column; justify-content: space-between;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; gap: 9px;">
+                        <span class="hr-sec-icon" style="background: rgba(59, 130, 246, 0.12); color: #2563eb;">
+                            <svg viewBox="0 0 24 24"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+                        </span>
+                        <h3 style="font-size: 14.5px; font-weight: 800; color: var(--text-main); margin: 0;">Today's Workforce Pulse</h3>
+                    </div>
                     <a href="attendance.php" style="font-size: 11px; font-weight: 700; color: var(--primary); text-decoration: none;">Live Roster →</a>
                 </div>
 
@@ -268,21 +420,24 @@ $activeHrTab = $currentPage ?? 'hr';
         <div class="hr-ops-grid" style="display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(310px, 1fr); gap: 16px; margin-bottom: 16px; align-items: start;">
 
             <!-- Unified Approvals Inbox -->
-            <div class="worksheet-card" style="padding: 16px 18px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
-                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                        <h3 style="font-size: 14.5px; font-weight: 800; color: var(--text-main); margin: 0;">⚡ Approvals Inbox</h3>
+            <div class="worksheet-card hr-exec-panel" style="padding: 16px 18px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);">
+                    <div style="display: flex; align-items: center; gap: 9px; flex-wrap: wrap;">
+                        <span class="hr-sec-icon" style="background: rgba(245, 158, 11, 0.14); color: #d97706;">
+                            <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                        </span>
+                        <h3 style="font-size: 14.5px; font-weight: 800; color: var(--text-main); margin: 0;">Approvals Inbox</h3>
                         <div class="hr-pill-tabs">
                             <button type="button" id="hr-inbox-tab-leaves" class="hr-inbox-tab active" onclick="switchHrInboxTab('leaves')">
-                                <span>🏖️ Leaves</span>
+                                <span>Leaves</span>
                                 <span id="hr-inbox-badge-leaves" class="tab-count">0</span>
                             </button>
                             <button type="button" id="hr-inbox-tab-loans" class="hr-inbox-tab" onclick="switchHrInboxTab('loans')">
-                                <span>💳 Loans</span>
+                                <span>Loans</span>
                                 <span id="hr-inbox-badge-loans" class="tab-count">0</span>
                             </button>
                             <button type="button" id="hr-inbox-tab-claims" class="hr-inbox-tab" onclick="switchHrInboxTab('claims')">
-                                <span>⛽ Claims</span>
+                                <span>Claims</span>
                                 <span id="hr-inbox-badge-claims" class="tab-count">0</span>
                             </button>
                         </div>
@@ -293,32 +448,37 @@ $activeHrTab = $currentPage ?? 'hr';
                 </div>
 
                 <!-- Pane 1: Pending Leaves -->
-                <div id="hr-dash-pending-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 290px; overflow-y: auto; padding-right: 2px;">
+                <div id="hr-dash-pending-list" style="display: flex; flex-direction: column; gap: 2px; max-height: 295px; overflow-y: auto; padding-right: 2px;">
                     <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px;">Loading pending requests...</div>
                 </div>
 
                 <!-- Pane 2: Pending Advances & Loans -->
-                <div id="hr-dash-pending-loans-list" style="display: none; flex-direction: column; gap: 8px; max-height: 290px; overflow-y: auto; padding-right: 2px;">
+                <div id="hr-dash-pending-loans-list" style="display: none; flex-direction: column; gap: 2px; max-height: 295px; overflow-y: auto; padding-right: 2px;">
                     <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px;">Loading loan requests...</div>
                 </div>
 
                 <!-- Pane 3: Pending Fuel & Food Claims -->
-                <div id="hr-dash-pending-claims-list" style="display: none; flex-direction: column; gap: 8px; max-height: 290px; overflow-y: auto; padding-right: 2px;">
+                <div id="hr-dash-pending-claims-list" style="display: none; flex-direction: column; gap: 2px; max-height: 295px; overflow-y: auto; padding-right: 2px;">
                     <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px;">Loading pending claims...</div>
                 </div>
             </div>
 
             <!-- Department Attendance Horizontal Bar Chart -->
-            <div class="worksheet-card" style="padding: 16px 18px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px;">
-                    <h3 style="font-size: 14.5px; font-weight: 800; color: var(--text-main); margin: 0;">🏢 Department Attendance</h3>
+            <div class="worksheet-card hr-exec-panel" style="padding: 16px 18px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);">
+                    <div style="display: flex; align-items: center; gap: 9px;">
+                        <span class="hr-sec-icon" style="background: rgba(99, 102, 241, 0.12); color: #4f46e5;">
+                            <svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/></svg>
+                        </span>
+                        <h3 style="font-size: 14.5px; font-weight: 800; color: var(--text-main); margin: 0;">Department Attendance</h3>
+                    </div>
                     <div class="hr-pill-tabs" style="padding: 2px;">
                         <button type="button" id="hr-dept-mode-active" class="hr-inbox-tab active" style="padding: 3px 8px; font-size: 10.5px;" onclick="setHrDeptChartMode('active')">Active</button>
                         <button type="button" id="hr-dept-mode-all" class="hr-inbox-tab" style="padding: 3px 8px; font-size: 10.5px;" onclick="setHrDeptChartMode('all')">All</button>
                     </div>
                 </div>
 
-                <div id="hr-dash-dept-attendance-list" style="display: flex; flex-direction: column; gap: 4px; max-height: 290px; overflow-y: auto; padding-right: 4px;">
+                <div id="hr-dash-dept-attendance-list" style="display: flex; flex-direction: column; gap: 4px; max-height: 295px; overflow-y: auto; padding-right: 4px;">
                     <!-- Populated dynamically -->
                 </div>
             </div>
@@ -329,53 +489,76 @@ $activeHrTab = $currentPage ?? 'hr';
         <div class="hr-footer-grid" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch;">
 
             <!-- Card 1: Leave Utilization Bar + Today's On-Leave Chips -->
-            <div class="worksheet-card" style="padding: 15px 17px; display: flex; flex-direction: column; justify-content: space-between;">
+            <div class="worksheet-card hr-exec-panel" style="padding: 16px 18px; display: flex; flex-direction: column; justify-content: space-between;">
                 <div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                        <h3 style="font-size: 14px; font-weight: 800; color: var(--text-main); margin: 0;">🌴 Leave Analytics</h3>
-                        <span id="hr-dash-leave-month-label" style="font-size: 10.5px; font-weight: 700; color: var(--primary); background: rgba(0,179,0,0.1); padding: 2px 7px; border-radius: 6px;"><?= date('F Y') ?></span>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span class="hr-sec-icon" style="background: rgba(16, 185, 129, 0.12); color: #059669;">
+                                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M9 16l2 2 4-4"/></svg>
+                            </span>
+                            <h3 style="font-size: 14px; font-weight: 800; color: var(--text-main); margin: 0;">Leave Analytics</h3>
+                        </div>
+                        <span id="hr-dash-leave-month-label" style="font-size: 10.5px; font-weight: 700; color: #059669; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); padding: 2px 8px; border-radius: 10px;"><?= date('F Y') ?></span>
                     </div>
 
                     <!-- Segmented Visual Bar -->
-                    <div id="hr-leave-segmented-bar" style="width: 100%; height: 9px; border-radius: 6px; background: var(--bg-card-elevated); overflow: hidden; display: flex; border: 1px solid var(--border-color); margin-bottom: 10px;"></div>
+                    <div id="hr-leave-segmented-bar" style="width: 100%; height: 8px; border-radius: 6px; background: var(--bg-card-elevated); overflow: hidden; display: flex; margin-bottom: 12px;"></div>
 
-                    <div style="display: flex; justify-content: space-between; gap: 6px; font-size: 11.5px; margin-bottom: 12px;">
-                        <span><strong style="color: #10b981;" id="hr-dash-company-casual">0</strong> <span style="color: var(--text-muted);">Casual</span></span>
-                        <span><strong style="color: #f59e0b;" id="hr-dash-company-sick">0</strong> <span style="color: var(--text-muted);">Sick</span></span>
-                        <span><strong style="color: #3b82f6;" id="hr-dash-company-annual">0</strong> <span style="color: var(--text-muted);">Annual</span></span>
-                        <span style="font-weight: 800; color: var(--text-main);" id="hr-dash-company-total-days">0d</span>
+                    <!-- Soft-Tinted Leave Micro-Tiles -->
+                    <div style="display: flex; gap: 7px; margin-bottom: 12px;">
+                        <div class="hr-leave-pill-stat" style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.2);">
+                            <div style="font-size: 14px; font-weight: 800; color: #059669;" id="hr-dash-company-casual">0</div>
+                            <div style="font-size: 10px; font-weight: 700; color: var(--text-muted); margin-top: 1px;">Casual</div>
+                        </div>
+                        <div class="hr-leave-pill-stat" style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.22);">
+                            <div style="font-size: 14px; font-weight: 800; color: #d97706;" id="hr-dash-company-sick">0</div>
+                            <div style="font-size: 10px; font-weight: 700; color: var(--text-muted); margin-top: 1px;">Sick</div>
+                        </div>
+                        <div class="hr-leave-pill-stat" style="background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.2);">
+                            <div style="font-size: 14px; font-weight: 800; color: #2563eb;" id="hr-dash-company-annual">0</div>
+                            <div style="font-size: 10px; font-weight: 700; color: var(--text-muted); margin-top: 1px;">Annual</div>
+                        </div>
+                        <div class="hr-leave-pill-stat" style="background: rgba(100, 116, 139, 0.08); border: 1px solid rgba(100, 116, 139, 0.2);">
+                            <div style="font-size: 14px; font-weight: 800; color: var(--text-main);" id="hr-dash-company-total-days">0d</div>
+                            <div style="font-size: 10px; font-weight: 700; color: var(--text-muted); margin-top: 1px;">Total</div>
+                        </div>
                     </div>
                 </div>
 
                 <div style="padding-top: 10px; border-top: 1px dashed var(--border-color);">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                        <span style="font-size: 10.5px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">On Leave Today</span>
-                        <span id="hr-dash-onleave-badge" style="font-size: 10.5px; font-weight: 700; color: #10b981;">0 today</span>
+                        <span style="font-size: 10px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px;">On Leave Today</span>
+                        <span id="hr-dash-onleave-badge" style="font-size: 10.5px; font-weight: 700; color: #059669;">0 today</span>
                     </div>
                     <div id="hr-dash-onleave-list" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
                 </div>
             </div>
 
             <!-- Card 2: Financial Pulse (Active Loans vs Monthly Fines) -->
-            <div class="worksheet-card" style="padding: 15px 17px; display: flex; flex-direction: column; justify-content: space-between;">
+            <div class="worksheet-card hr-exec-panel" style="padding: 16px 18px; display: flex; flex-direction: column; justify-content: space-between;">
                 <div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                        <h3 style="font-size: 14px; font-weight: 800; color: var(--text-main); margin: 0;">💰 Loans & Fines Pulse</h3>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span class="hr-sec-icon" style="background: rgba(139, 92, 246, 0.12); color: #7c3aed;">
+                                <svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                            </span>
+                            <h3 style="font-size: 14px; font-weight: 800; color: var(--text-main); margin: 0;">Loans &amp; Fines Pulse</h3>
+                        </div>
                         <a href="payroll.php" style="font-size: 11px; font-weight: 700; color: var(--primary); text-decoration: none;">Payroll →</a>
                     </div>
 
                     <!-- Visual Proportion Split Bar -->
-                    <div id="hr-finance-split-bar" style="width: 100%; height: 9px; border-radius: 6px; background: var(--bg-card-elevated); overflow: hidden; display: flex; border: 1px solid var(--border-color); margin-bottom: 12px;"></div>
+                    <div id="hr-finance-split-bar" style="width: 100%; height: 8px; border-radius: 6px; background: var(--bg-card-elevated); overflow: hidden; display: flex; margin-bottom: 12px;"></div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                        <a href="loans.php" style="padding: 10px; background: var(--bg-card-elevated); border-radius: var(--radius-sm); border: 1px solid var(--border-color); text-decoration: none; display: block;">
-                            <div style="font-size: 10px; font-weight: 800; color: #8b5cf6; text-transform: uppercase;">💳 Active Loans</div>
-                            <div id="hr-dash-active-loans-bal" style="font-size: 15px; font-weight: 800; color: var(--text-main); margin-top: 3px;">PKR 0</div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 9px;">
+                        <a href="loans.php" class="hr-mini-tile" style="background: linear-gradient(145deg, rgba(139, 92, 246, 0.09) 0%, rgba(139, 92, 246, 0.02) 100%); border: 1px solid rgba(139, 92, 246, 0.24);">
+                            <div style="font-size: 10px; font-weight: 800; color: #7c3aed; text-transform: uppercase; letter-spacing: 0.4px;">Active Loans</div>
+                            <div id="hr-dash-active-loans-bal" style="font-size: 16px; font-weight: 800; color: var(--text-main); margin-top: 5px; font-variant-numeric: tabular-nums;">PKR 0</div>
                             <div id="hr-dash-active-loans-cnt" style="font-size: 10.5px; color: var(--text-muted); margin-top: 2px;">0 active plans</div>
                         </a>
-                        <a href="fines.php" style="padding: 10px; background: var(--bg-card-elevated); border-radius: var(--radius-sm); border: 1px solid var(--border-color); text-decoration: none; display: block;">
-                            <div style="font-size: 10px; font-weight: 800; color: #ef4444; text-transform: uppercase;">⚠️ Month Fines</div>
-                            <div id="hr-dash-month-fines-amt" style="font-size: 15px; font-weight: 800; color: var(--text-main); margin-top: 3px;">PKR 0</div>
+                        <a href="fines.php" class="hr-mini-tile" style="background: linear-gradient(145deg, rgba(239, 68, 68, 0.08) 0%, rgba(239, 68, 68, 0.02) 100%); border: 1px solid rgba(239, 68, 68, 0.24);">
+                            <div style="font-size: 10px; font-weight: 800; color: #dc2626; text-transform: uppercase; letter-spacing: 0.4px;">Month Fines</div>
+                            <div id="hr-dash-month-fines-amt" style="font-size: 16px; font-weight: 800; color: var(--text-main); margin-top: 5px; font-variant-numeric: tabular-nums;">PKR 0</div>
                             <div id="hr-dash-month-fines-cnt" style="font-size: 10.5px; color: var(--text-muted); margin-top: 2px;">0 penalties</div>
                         </a>
                     </div>
@@ -383,13 +566,18 @@ $activeHrTab = $currentPage ?? 'hr';
             </div>
 
             <!-- Card 3: Notice Board & Alerts -->
-            <div class="worksheet-card" style="padding: 15px 17px; display: flex; flex-direction: column;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                    <h3 style="font-size: 14px; font-weight: 800; color: var(--text-main); margin: 0;">📢 Notice Board</h3>
-                    <button type="button" class="btn btn-outline admin-only" style="font-size: 10.5px; padding: 3px 8px; font-weight: 700;" onclick="openCreateNoticeModal()">+ Post</button>
+            <div class="worksheet-card hr-exec-panel" style="padding: 16px 18px; display: flex; flex-direction: column;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span class="hr-sec-icon" style="background: rgba(239, 68, 68, 0.11); color: #dc2626;">
+                            <svg viewBox="0 0 24 24"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+                        </span>
+                        <h3 style="font-size: 14px; font-weight: 800; color: var(--text-main); margin: 0;">Notice Board</h3>
+                    </div>
+                    <button type="button" class="btn btn-outline admin-only" style="font-size: 10.5px; padding: 3px 9px; font-weight: 700; border-radius: 7px;" onclick="openCreateNoticeModal()">+ Post</button>
                 </div>
 
-                <div id="hr-dash-notices-list" style="display: flex; flex-direction: column; gap: 7px; max-height: 145px; overflow-y: auto; flex: 1;">
+                <div id="hr-dash-notices-list" style="display: flex; flex-direction: column; gap: 7px; max-height: 155px; overflow-y: auto; flex: 1;">
                     <div style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 14px;">Loading...</div>
                 </div>
             </div>

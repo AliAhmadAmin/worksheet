@@ -127,6 +127,8 @@ async function loadProgrammingDispatches() {
         ProgState.currentUser = data.current_user || {};
         ProgState.canManageDigital = (data.current_user && data.current_user.can_manage_digital === true);
         ProgState.canDispatch = (data.current_user && data.current_user.can_dispatch === true);
+        ProgState.canAddLinks = (data.current_user && data.current_user.can_add_links === true);
+        ProgState.canUpdateLinks = (data.current_user && data.current_user.can_update_links === true);
 
         // Control Dispatch Button: Programming team & Admins can dispatch; pure Digital cannot!
         const btnDispatch = document.getElementById('btn-open-prog-dispatch');
@@ -211,6 +213,8 @@ function renderProgrammingMatrix(dispatches) {
     }
 
     const canManage = (ProgState.canManageDigital === true) || (AppState.currentUser && (['admin', 'super_admin'].includes(AppState.currentUser.role) || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase().includes('digital'))));
+    const canAddLinks = (ProgState.canAddLinks === true) || canManage;
+    const canUpdateLinks = (ProgState.canUpdateLinks === true);
 
     let html = '';
     dispatches.forEach((d, idx) => {
@@ -323,20 +327,33 @@ function renderProgrammingMatrix(dispatches) {
                 const escapedPt = escapeHtml(d.pt_link.trim());
                 popoverItems += `<div class="preview-link-row pt-theme"><div class="preview-link-top"><span class="preview-link-label" style="color:#f87171;">🔴 Pakistan Today</span><div class="preview-link-actions"><button type="button" class="preview-card-copy-btn" onclick="safeCopyToClipboard('${escapedPt.replace(/'/g, "\\'")}'); this.textContent='✅ Copied!'; setTimeout(()=>this.textContent='📋 Copy', 1500);" title="Copy PT link">📋 Copy</button><a href="${escapedPt}" target="_blank" rel="noopener noreferrer" style="background:rgba(220,38,38,0.85);border:1px solid rgba(248,113,113,0.5);color:#fff;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:4px;text-decoration:none;display:inline-flex;align-items:center;gap:2px;">Open ↗</a></div></div><div class="preview-link-url" title="${escapedPt}">${escapedPt}</div></div>`;
             }
-            if (canManage) {
-                popoverItems += `<div style="text-align:right;padding-top:2px;"><button type="button" onclick="openEditDispatchModal(${d.id})" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);color:#cbd5e1;font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:4px;cursor:pointer;">✏️ Edit Links & Status</button></div>`;
+            const canAddRemaining = canAddLinks && (!hasDpLink || !hasPtLink);
+            if (canUpdateLinks) {
+                popoverItems += `<div style="text-align:right;padding-top:2px;"><button type="button" onclick="openProgLinksModal(${d.id})" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);color:#cbd5e1;font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:4px;cursor:pointer;">✏️ Update Links</button></div>`;
+            } else if (canAddRemaining) {
+                const missingLabel = !hasDpLink ? 'DP' : 'PT';
+                popoverItems += `<div style="text-align:right;padding-top:2px;"><button type="button" onclick="openProgLinksModal(${d.id})" style="background:rgba(22,163,74,0.2);border:1px solid rgba(74,222,128,0.45);color:#86efac;font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:4px;cursor:pointer;">+ Add ${missingLabel} Link</button></div>`;
             }
             popoverItems += '</div>';
 
+            const inlineLinkActionBtn = canUpdateLinks
+                ? `<button type="button" onclick="openProgLinksModal(${d.id})" style="background: transparent; border: none; cursor: pointer; font-size: 11px; color: var(--text-muted); padding: 1px 3px; line-height: 1;" title="Update Published Links (Digital HOD)">✏️</button>`
+                : (canAddRemaining
+                    ? `<button type="button" onclick="openProgLinksModal(${d.id})" style="background: transparent; border: 1px dashed var(--border-color); cursor: pointer; font-size: 10px; font-weight: 700; color: var(--text-muted); padding: 1px 5px; border-radius: 4px; line-height: 1.2;" title="Add remaining ${!hasDpLink ? 'DP' : 'PT'} link">+</button>`
+                    : '');
+
             linksCellHtml = `
-                <div class="hover-preview-trigger" data-preview-header="🔗 Published Program Links" data-preview-html="true" data-preview-text="${escapeHtml(popoverItems)}" style="cursor: pointer; display: inline-flex;">
-                    ${pillsHtml}
+                <div style="display: inline-flex; align-items: center; gap: 4px;">
+                    <div class="hover-preview-trigger" data-preview-header="🔗 Published Program Links" data-preview-html="true" data-preview-text="${escapeHtml(popoverItems)}" style="cursor: pointer; display: inline-flex;">
+                        ${pillsHtml}
+                    </div>
+                    ${inlineLinkActionBtn}
                 </div>
             `;
         } else {
-            if (canManage) {
+            if (canAddLinks) {
                 linksCellHtml = `
-                    <button type="button" onclick="openEditDispatchModal(${d.id})" class="btn-add-link-quick" title="Add DP or PT publishing link" style="background: transparent; border: 1px dashed var(--border-color); color: var(--text-muted); font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;">
+                    <button type="button" onclick="openProgLinksModal(${d.id})" class="btn-add-link-quick" title="Add DP or PT publishing link" style="background: transparent; border: 1px dashed var(--border-color); color: var(--text-muted); font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;">
                         + Add Link
                     </button>
                 `;
@@ -761,6 +778,8 @@ async function handleDispatchSubmit(event) {
 // ✏️ Open Full Edit Modal
 function openEditDispatchModal(id) {
     const canManage = (ProgState.canManageDigital === true) || (AppState.currentUser && (['admin', 'super_admin'].includes(AppState.currentUser.role) || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase().includes('digital'))));
+    const canAddLinks = (ProgState.canAddLinks === true) || canManage;
+    const canUpdateLinks = (ProgState.canUpdateLinks === true);
     if (!canManage) {
         showToast("Access Denied: Programming staff cannot edit records once dispatched to Digital.", "warning");
         return;
@@ -818,12 +837,25 @@ function openEditDispatchModal(id) {
     document.getElementById('edit-prog-rating').value = item.rating || '';
     document.getElementById('edit-prog-remarks').value = item.remarks || '';
 
+    const canUpdateExisting = (ProgState.canUpdateLinks === true);
     const linkInput = document.getElementById('edit-prog-link');
-    if (linkInput) linkInput.value = item.link || '';
+    if (linkInput) {
+        linkInput.value = item.link || '';
+        const dpLocked = !canUpdateExisting && Boolean(item.link && item.link.trim());
+        linkInput.readOnly = dpLocked;
+        linkInput.style.opacity = dpLocked ? '0.72' : '1';
+        linkInput.title = dpLocked ? 'Link already added — only Digital HOD can update existing links' : '';
+    }
     updateEditProgLinkButton(item.link || '', 'edit-prog-link-btn');
 
     const ptLinkInput = document.getElementById('edit-prog-pt-link');
-    if (ptLinkInput) ptLinkInput.value = item.pt_link || '';
+    if (ptLinkInput) {
+        ptLinkInput.value = item.pt_link || '';
+        const ptLocked = !canUpdateExisting && Boolean(item.pt_link && item.pt_link.trim());
+        ptLinkInput.readOnly = ptLocked;
+        ptLinkInput.style.opacity = ptLocked ? '0.72' : '1';
+        ptLinkInput.title = ptLocked ? 'Link already added — only Digital HOD can update existing links' : '';
+    }
     updateEditProgLinkButton(item.pt_link || '', 'edit-prog-pt-link-btn');
 
     // Handle Scheduled Date & Time field
@@ -1122,6 +1154,120 @@ function exportProgrammingCsv() {
 function printProgrammingReport() {
     window.print();
 }
+
+// 🔗 Elegant Quick Published Links Modal (Add Once for Programming & Digital; Update for Digital HOD/Admin)
+function openProgLinksModal(id) {
+    const item = ProgState.dispatches.find(d => d.id == id);
+    if (!item) return;
+
+    // Hide any open hover preview popover
+    const hoverTip = document.getElementById('global-hover-preview');
+    if (hoverTip) hoverTip.style.display = 'none';
+
+    const canUpdate = (ProgState.canUpdateLinks === true);
+    const dpVal = (item.link || '').trim();
+    const ptVal = (item.pt_link || '').trim();
+    const dpLocked = !canUpdate && Boolean(dpVal);
+    const ptLocked = !canUpdate && Boolean(ptVal);
+
+    const idEl = document.getElementById('prog-quick-links-id');
+    const titleEl = document.getElementById('prog-quick-links-title');
+    const headingEl = document.getElementById('prog-quick-links-heading');
+    const dpInput = document.getElementById('prog-quick-link-dp');
+    const ptInput = document.getElementById('prog-quick-link-pt');
+    const dpLockPill = document.getElementById('prog-quick-link-dp-lock');
+    const ptLockPill = document.getElementById('prog-quick-link-pt-lock');
+    const permNote = document.getElementById('prog-quick-links-perm-note');
+    const saveBtn = document.getElementById('btn-save-prog-quick-links');
+
+    if (idEl) idEl.value = item.id;
+    if (titleEl) titleEl.textContent = item.title || 'Program Content';
+    if (headingEl) {
+        headingEl.textContent = canUpdate ? 'Update Published Links' : ((dpVal || ptVal) ? 'Add Remaining Published Link' : 'Add Published Links');
+    }
+
+    if (dpInput) {
+        dpInput.value = dpVal;
+        dpInput.readOnly = dpLocked;
+        dpInput.style.opacity = dpLocked ? '0.72' : '1';
+        dpInput.style.cursor = dpLocked ? 'not-allowed' : '';
+    }
+    if (ptInput) {
+        ptInput.value = ptVal;
+        ptInput.readOnly = ptLocked;
+        ptInput.style.opacity = ptLocked ? '0.72' : '1';
+        ptInput.style.cursor = ptLocked ? 'not-allowed' : '';
+    }
+    if (dpLockPill) dpLockPill.style.display = dpLocked ? 'inline-flex' : 'none';
+    if (ptLockPill) ptLockPill.style.display = ptLocked ? 'inline-flex' : 'none';
+    if (permNote) permNote.style.display = canUpdate ? 'none' : 'block';
+    if (saveBtn) saveBtn.style.display = (dpLocked && ptLocked) ? 'none' : 'inline-flex';
+
+    updateEditProgLinkButton(dpVal, 'prog-quick-link-dp-open');
+    updateEditProgLinkButton(ptVal, 'prog-quick-link-pt-open');
+
+    openModal('modal-prog-quick-links');
+    setTimeout(() => {
+        if (dpInput && !dpLocked && !dpVal) dpInput.focus();
+        else if (ptInput && !ptLocked && !ptVal) ptInput.focus();
+    }, 60);
+}
+
+function closeProgLinksModal() {
+    closeModal('modal-prog-quick-links');
+}
+
+async function submitProgLinksForm(e) {
+    if (e) e.preventDefault();
+    const id = parseInt(document.getElementById('prog-quick-links-id')?.value || '0', 10);
+    if (!id) return;
+
+    const dpVal = (document.getElementById('prog-quick-link-dp')?.value || '').trim();
+    const ptVal = (document.getElementById('prog-quick-link-pt')?.value || '').trim();
+    const saveBtn = document.getElementById('btn-save-prog-quick-links');
+
+    if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = '⏳ Saving...';
+    }
+
+    try {
+        const res = await fetch('api/programming.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'update_links',
+                id: id,
+                link: dpVal,
+                pt_link: ptVal
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message || 'Published links saved successfully!', 'success');
+            const item = ProgState.dispatches.find(d => d.id == id);
+            if (item) {
+                item.link = data.link !== undefined ? data.link : dpVal;
+                item.pt_link = data.pt_link !== undefined ? data.pt_link : ptVal;
+            }
+            renderProgrammingMatrix(ProgState.dispatches);
+            closeProgLinksModal();
+        } else {
+            showToast(data.message || 'Failed to save links.', 'error');
+        }
+    } catch (err) {
+        showToast('Network error saving links.', 'error');
+    } finally {
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = '💾 Save Links';
+        }
+    }
+}
+
+window.openProgLinksModal = openProgLinksModal;
+window.closeProgLinksModal = closeProgLinksModal;
+window.submitProgLinksForm = submitProgLinksForm;
 
 // 🕒 Real-time client checker for due scheduled programming content
 setInterval(() => {

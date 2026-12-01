@@ -410,3 +410,62 @@
         </form>
     </div>
 </div>
+
+<!-- ================= MODAL: QUICK PUBLISHED LINKS (ELEGANT COMPACT) ================= -->
+<div id="modal-prog-quick-links" class="modal-overlay" style="z-index: 10065;">
+    <div class="modal-card" style="max-width: 500px; border-radius: 16px; padding: 0; overflow: hidden; box-shadow: 0 25px 60px rgba(0,0,0,0.35);">
+        <div style="background: linear-gradient(135deg, rgba(22, 163, 74, 0.11), rgba(220, 38, 38, 0.09)); padding: 14px 18px; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between;">
+            <div style="display: flex; align-items: center; gap: 9px; min-width: 0;">
+                <span style="width: 32px; height: 32px; border-radius: 9px; background: rgba(22, 163, 74, 0.14); color: #16a34a; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0;">🔗</span>
+                <div style="min-width: 0;">
+                    <h3 id="prog-quick-links-heading" style="margin: 0; font-size: 14.5px; font-weight: 800; color: var(--text-main);">Add Published Links</h3>
+                    <div id="prog-quick-links-title" style="font-size: 11.5px; color: var(--text-muted); margin-top: 1px; max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Program Title</div>
+                </div>
+            </div>
+            <button type="button" class="btn-modal-close" onclick="closeProgLinksModal()" style="font-size: 16px; padding: 4px 8px; line-height: 1;">✕</button>
+        </div>
+
+        <form id="prog-quick-links-form" onsubmit="submitProgLinksForm(event)" style="padding: 18px 20px;">
+            <input type="hidden" id="prog-quick-links-id" value="">
+
+            <div style="margin-bottom: 14px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; gap: 8px;">
+                    <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #16a34a; margin: 0;">
+                        <span>🟢</span> Discover Pakistan Link (URL)
+                    </label>
+                    <span id="prog-quick-link-dp-lock" style="display: none; font-size: 10px; font-weight: 700; color: #64748b; background: rgba(148, 163, 184, 0.14); padding: 1px 7px; border-radius: 999px;">🔒 Added (Locked)</span>
+                </div>
+                <div style="display: flex; gap: 6px; align-items: center;">
+                    <input type="url" id="prog-quick-link-dp" class="input-control" placeholder="https://discoverpakistan.tv/... or YouTube/FB link" style="flex: 1; font-size: 12.5px; padding: 8px 10px; border-radius: 8px;" oninput="updateEditProgLinkButton(this.value, 'prog-quick-link-dp-open')">
+                    <a id="prog-quick-link-dp-open" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="display: none; align-items: center; padding: 7px 10px; font-size: 11px; border-radius: 8px; white-space: nowrap;" title="Open DP Link">↗ Open</a>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 14px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; gap: 8px;">
+                    <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #dc2626; margin: 0;">
+                        <span>🔴</span> Pakistan Today Link (URL)
+                    </label>
+                    <span id="prog-quick-link-pt-lock" style="display: none; font-size: 10px; font-weight: 700; color: #64748b; background: rgba(148, 163, 184, 0.14); padding: 1px 7px; border-radius: 999px;">🔒 Added (Locked)</span>
+                </div>
+                <div style="display: flex; gap: 6px; align-items: center;">
+                    <input type="url" id="prog-quick-link-pt" class="input-control" placeholder="https://pakistantoday.com.pk/... or social link" style="flex: 1; font-size: 12.5px; padding: 8px 10px; border-radius: 8px;" oninput="updateEditProgLinkButton(this.value, 'prog-quick-link-pt-open')">
+                    <a id="prog-quick-link-pt-open" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="display: none; align-items: center; padding: 7px 10px; font-size: 11px; border-radius: 8px; white-space: nowrap;" title="Open PT Link">↗ Open</a>
+                </div>
+            </div>
+
+            <div id="prog-quick-links-perm-note" style="display: none; font-size: 11px; color: var(--text-muted); background: rgba(148, 163, 184, 0.08); border: 1px solid var(--border-color); border-radius: 8px; padding: 7px 10px; margin-bottom: 12px;">
+                ℹ️ Links can be added once. Once saved, only <b>Digital HOD</b> can update or replace existing links.
+            </div>
+
+            <div style="background: var(--bg-card-elevated, #f8fafc); padding: 10px 18px; border-top: 1px solid var(--border-color); margin: 12px -20px -18px -20px; display: flex; align-items: center; justify-content: flex-end; gap: 8px;">
+                <button type="button" class="btn btn-outline" onclick="closeProgLinksModal()" style="min-width: 75px; padding: 6px 12px; font-size: 12px; font-weight: 600; border-radius: 7px;">
+                    Cancel
+                </button>
+                <button type="submit" id="btn-save-prog-quick-links" class="btn btn-primary" style="min-width: 115px; padding: 6px 15px; font-size: 12px; font-weight: 700; border-radius: 7px; background: #15803d; border-color: #15803d; color: #fff;">
+                    💾 Save Links
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

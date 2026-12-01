@@ -322,8 +322,8 @@ function renderDashboardPendingQueue(pendingList) {
         if (isAdmin) {
             actionBtnHtml = `
                 <div style="display: inline-flex; gap: 6px; align-items: center; flex-wrap: nowrap;">
-                    <button type="button" class="btn btn-success" style="padding: 4px 9px; font-size: 11px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; line-height: 1.2;" onclick="handleLeaveAction(${l.id}, 'approved')" title="Direct HR Approval (1-Click)">✓ HR</button>
-                    <button type="button" class="btn btn-danger" style="padding: 4px 9px; font-size: 11px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; line-height: 1.2;" onclick="handleLeaveAction(${l.id}, 'rejected')" title="Reject Leave">✕ Reject</button>
+                    <button type="button" class="hr-btn-approve" onclick="handleLeaveAction(${l.id}, 'approved')" title="Direct HR Approval (1-Click)">✓ Approve</button>
+                    <button type="button" class="hr-btn-reject" onclick="handleLeaveAction(${l.id}, 'rejected')" title="Reject Leave">✕ Reject</button>
                 </div>
             `;
         } else if (l.status === 'approved_by_hod') {
@@ -332,8 +332,8 @@ function renderDashboardPendingQueue(pendingList) {
             if (isHodForDept) {
                 actionBtnHtml = `
                     <div style="display: inline-flex; gap: 6px; align-items: center; flex-wrap: nowrap;">
-                        <button type="button" class="btn btn-success" style="padding: 4px 9px; font-size: 11px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; line-height: 1.2;" onclick="handleLeaveAction(${l.id}, 'approved_by_hod')" title="Endorse Leave (Forward to HR)">✓ Approve</button>
-                        <button type="button" class="btn btn-danger" style="padding: 4px 9px; font-size: 11px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; line-height: 1.2;" onclick="handleLeaveAction(${l.id}, 'rejected')" title="Reject Leave">✕ Reject</button>
+                        <button type="button" class="hr-btn-approve" onclick="handleLeaveAction(${l.id}, 'approved_by_hod')" title="Endorse Leave (Forward to HR)">✓ Endorse</button>
+                        <button type="button" class="hr-btn-reject" onclick="handleLeaveAction(${l.id}, 'rejected')" title="Reject Leave">✕ Reject</button>
                     </div>
                 `;
             } else {
@@ -341,29 +341,28 @@ function renderDashboardPendingQueue(pendingList) {
             }
         }
 
+        const lvMeta = getHrLeaveTypeMeta(l.leave_type);
         html += `
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); gap: 12px; flex-wrap: wrap;">
-                <div style="display: flex; align-items: center; gap: 10px; min-width: 180px;">
+            <div class="hr-inbox-row">
+                <div style="display: flex; align-items: center; gap: 10px; min-width: 175px; max-width: 215px;">
                     ${avatarHtml}
-                    <div>
-                        <div style="font-weight: 800; font-size: 13px; color: var(--text-main);">${escapeHtml(l.employee_name)}</div>
-                        <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(l.designation || 'Staff')} • ${escapeHtml(l.department_name || 'General')}</div>
+                    <div style="min-width: 0;">
+                        <div style="font-weight: 700; font-size: 13px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(l.employee_name)}</div>
+                        <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(l.designation || 'Staff')} • ${escapeHtml(l.department_name || 'General')}</div>
                     </div>
                 </div>
 
-                <div style="flex: 1; min-width: 150px;">
-                    <div style="font-size: 12px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                        <span>${getHrLeaveTypeMeta(l.leave_type).fullLabel}</span>
-                        <span style="font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-muted);">${formatLeaveDaysBadge(l.days_count, l.leave_type)}</span>
+                <div style="flex: 1; min-width: 155px;">
+                    <div style="font-size: 11.5px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        <span style="padding: 1px 7px; border-radius: 6px; background: ${lvMeta.bg}; color: ${lvMeta.color}; border: 1px solid ${lvMeta.border};">${lvMeta.fullLabel}</span>
+                        <span style="font-size: 10.5px; font-weight: 700; color: var(--text-muted);">${formatLeaveDaysBadge(l.days_count, l.leave_type)}</span>
+                        <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">• ${escapeHtml(l.start_date)}${l.end_date !== l.start_date ? ' → ' + escapeHtml(l.end_date) : ''}</span>
                     </div>
-                    <div style="font-size: 11px; color: var(--primary); font-weight: 600;">
-                        📅 ${escapeHtml(l.start_date)} ${l.end_date !== l.start_date ? 'to ' + escapeHtml(l.end_date) : ''}${l.leave_session ? ' • ' + escapeHtml(l.leave_session) : ''}${l.reference_date ? ' • ' + (l.leave_type === 'swapped_off' ? 'With ' : 'Against ') + escapeHtml(l.reference_date) : ''}
-                    </div>
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
-                        "${escapeHtml(l.reason)}"
+                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 3px; line-height: 1.35;">
+                        ${l.leave_session ? `<span style="color: #d97706; font-weight: 600;">${escapeHtml(l.leave_session)} • </span>` : ''}${l.reference_date ? `<span style="color: #7c3aed; font-weight: 600;">${l.leave_type === 'swapped_off' ? 'With ' : 'Against '}${escapeHtml(l.reference_date)} • </span>` : ''}"${escapeHtml(l.reason)}"
                     </div>
                     ${l.hod_name 
-                        ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px;"><b>HOD Endorsed:</b> ${escapeHtml(l.hod_name)}</div>` 
+                        ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;">HOD Endorsed: ${escapeHtml(l.hod_name)}</div>` 
                         : ''
                     }
                 </div>
@@ -406,13 +405,9 @@ function renderDashboardPendingLoansQueue(loanList) {
         let actionBtnHtml = '';
         if (isAdmin) {
             actionBtnHtml = `
-                <div style="display: flex; gap: 6px;">
-                    <button type="button" class="btn btn-success" style="padding: 5px 10px; font-size: 11px; font-weight: 700;" onclick="handleLoanAction(${l.id}, 'approved')" title="Direct HR Approval (1-Click)">
-                        ✓ HR
-                    </button>
-                    <button type="button" class="btn btn-danger" style="padding: 5px 10px; font-size: 11px; font-weight: 700;" onclick="handleLoanAction(${l.id}, 'rejected')" title="Reject Loan">
-                        ✕ Reject
-                    </button>
+                <div style="display: inline-flex; gap: 6px; align-items: center;">
+                    <button type="button" class="hr-btn-approve" onclick="handleLoanAction(${l.id}, 'approved')" title="Direct HR Approval (1-Click)">✓ Approve</button>
+                    <button type="button" class="hr-btn-reject" onclick="handleLoanAction(${l.id}, 'rejected')" title="Reject Loan">✕ Reject</button>
                 </div>
             `;
         } else if (l.status === 'approved_by_hod') {
@@ -420,13 +415,9 @@ function renderDashboardPendingLoansQueue(loanList) {
         } else if (l.status === 'pending') {
             if (isHodForDept) {
                 actionBtnHtml = `
-                    <div style="display: flex; gap: 6px;">
-                        <button type="button" class="btn btn-success" style="padding: 5px 10px; font-size: 11px; font-weight: 700;" onclick="handleLoanAction(${l.id}, 'approved_by_hod')" title="Endorse Loan (Forward to HR)">
-                            ✓ Approve
-                        </button>
-                        <button type="button" class="btn btn-danger" style="padding: 5px 10px; font-size: 11px; font-weight: 700;" onclick="handleLoanAction(${l.id}, 'rejected')" title="Reject Loan">
-                            ✕ Reject
-                        </button>
+                    <div style="display: inline-flex; gap: 6px; align-items: center;">
+                        <button type="button" class="hr-btn-approve" onclick="handleLoanAction(${l.id}, 'approved_by_hod')" title="Endorse Loan (Forward to HR)">✓ Endorse</button>
+                        <button type="button" class="hr-btn-reject" onclick="handleLoanAction(${l.id}, 'rejected')" title="Reject Loan">✕ Reject</button>
                     </div>
                 `;
             } else {
@@ -435,24 +426,24 @@ function renderDashboardPendingLoansQueue(loanList) {
         }
 
         html += `
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); gap: 12px; flex-wrap: wrap;">
-                <div style="display: flex; align-items: center; gap: 10px; min-width: 180px;">
+            <div class="hr-inbox-row">
+                <div style="display: flex; align-items: center; gap: 10px; min-width: 175px; max-width: 215px;">
                     ${avatarHtml}
-                    <div>
-                        <div style="font-weight: 800; font-size: 13px; color: var(--text-main);">${escapeHtml(l.employee_name)}</div>
-                        <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(l.designation || 'Staff')} • ${escapeHtml(l.department_name || 'General')}</div>
+                    <div style="min-width: 0;">
+                        <div style="font-weight: 700; font-size: 13px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(l.employee_name)}</div>
+                        <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(l.designation || 'Staff')} • ${escapeHtml(l.department_name || 'General')}</div>
                     </div>
                 </div>
 
-                <div style="flex: 1; min-width: 150px;">
-                    <div style="font-size: 12.5px; font-weight: 800; color: #8b5cf6;">
+                <div style="flex: 1; min-width: 155px;">
+                    <div style="font-size: 12.5px; font-weight: 800; color: #7c3aed; font-variant-numeric: tabular-nums;">
                         PKR ${Math.round(parseFloat(l.amount || 0)).toLocaleString('en-US')} <span style="font-size: 11px; font-weight: 600; color: var(--text-muted);">(${l.repayment_months} mo @ PKR ${Math.round(parseFloat(l.monthly_deduction || 0)).toLocaleString('en-US')}/mo)</span>
                     </div>
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
+                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">
                         ${typeTitle} • "${escapeHtml(l.reason)}"
                     </div>
                     ${l.hod_name 
-                        ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px;"><b>HOD Endorsed:</b> ${escapeHtml(l.hod_name)}</div>` 
+                        ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;">HOD Endorsed: ${escapeHtml(l.hod_name)}</div>` 
                         : ''}
                 </div>
 
@@ -501,26 +492,26 @@ function renderDashboardPendingClaimsQueue(claimsList) {
         const typeLabel = typeLabels[c.claim_type] || '🧾 Expense';
         const actionBtnHtml = canAct ? `
             <div style="display: inline-flex; gap: 6px; align-items: center;">
-                <button type="button" class="btn btn-success" style="padding: 4px 10px; font-size: 11px; font-weight: 700;" onclick="handleDashboardClaimAction(${c.id}, 'approved')" title="Approve Claim">✓ Approve</button>
-                <button type="button" class="btn btn-danger" style="padding: 4px 10px; font-size: 11px; font-weight: 700;" onclick="handleDashboardClaimAction(${c.id}, 'rejected')" title="Reject Claim">✕ Reject</button>
+                <button type="button" class="hr-btn-approve" onclick="handleDashboardClaimAction(${c.id}, 'approved')" title="Approve Claim">✓ Approve</button>
+                <button type="button" class="hr-btn-reject" onclick="handleDashboardClaimAction(${c.id}, 'rejected')" title="Reject Claim">✕ Reject</button>
             </div>
         ` : `<span style="font-size: 11px; color: #f59e0b; font-weight: 700;">⏳ Pending Review</span>`;
 
         html += `
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 11px 14px; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); gap: 12px; flex-wrap: wrap;">
-                <div style="display: flex; align-items: center; gap: 10px; min-width: 180px;">
+            <div class="hr-inbox-row">
+                <div style="display: flex; align-items: center; gap: 10px; min-width: 175px; max-width: 215px;">
                     ${avatarHtml}
-                    <div>
-                        <div style="font-weight: 800; font-size: 13px; color: var(--text-main);">${escapeHtml(c.employee_name)}</div>
-                        <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(c.designation || 'Staff')} • ${escapeHtml(c.department_name || 'General')}</div>
+                    <div style="min-width: 0;">
+                        <div style="font-weight: 700; font-size: 13px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(c.employee_name)}</div>
+                        <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(c.designation || 'Staff')} • ${escapeHtml(c.department_name || 'General')}</div>
                     </div>
                 </div>
-                <div style="flex: 1; min-width: 150px;">
-                    <div style="font-size: 12.5px; font-weight: 800; color: #10b981;">
+                <div style="flex: 1; min-width: 155px;">
+                    <div style="font-size: 12.5px; font-weight: 800; color: #059669; font-variant-numeric: tabular-nums;">
                         PKR ${Math.round(parseFloat(c.amount || 0)).toLocaleString('en-US')} <span style="font-size: 11px; font-weight: 700; color: var(--text-main); margin-left: 4px;">${typeLabel}</span>
                     </div>
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
-                        📅 ${escapeHtml(c.claim_date || '')} • "${escapeHtml(c.reason || '')}"
+                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">
+                        ${escapeHtml(c.claim_date || '')} • "${escapeHtml(c.reason || '')}"
                     </div>
                 </div>
                 ${actionBtnHtml}
@@ -612,7 +603,9 @@ function renderHr7DayTrendChart(trendData, activeStaff) {
     }
 
     let barsHtml = '';
-    let linePoints = [];
+    let lineCoords = [];
+    let sumPresent = 0;
+    let activeCount = 0;
 
     trendData.forEach((d, idx) => {
         const cx = padL + slotW * idx + slotW / 2;
@@ -624,6 +617,11 @@ function renderHr7DayTrendChart(trendData, activeStaff) {
         const totalStacked = onTime + late + onLeave;
         const pct = parseInt(d.attendance_pct) || 0;
 
+        if (present > 0) {
+            sumPresent += present;
+            activeCount++;
+        }
+
         const hOnTime = (onTime / yMax) * plotH;
         const hLate = (late / yMax) * plotH;
         const hLeave = (onLeave / yMax) * plotH;
@@ -632,8 +630,9 @@ function renderHr7DayTrendChart(trendData, activeStaff) {
         const yLate = yOnTime - hLate;
         const yLeave = yLate - hLeave;
         const topY = Math.min(yOnTime, yLate, yLeave);
+        const lineY = padT + plotH - (present / yMax) * plotH;
 
-        linePoints.push(`${cx.toFixed(1)},${(padT + plotH - (present / yMax) * plotH).toFixed(1)}`);
+        lineCoords.push({ x: cx, y: lineY });
 
         const isToday = d.day_label === 'Today';
         const tipPayload = encodeURIComponent(JSON.stringify({
@@ -648,23 +647,33 @@ function renderHr7DayTrendChart(trendData, activeStaff) {
                onmouseenter="showHrTrendTooltip(event, '${tipPayload}')"
                onmousemove="showHrTrendTooltip(event, '${tipPayload}')"
                onmouseleave="hideHrTrendTooltip()">
-                <rect class="hr-svg-bar-bg" x="${(cx - slotW * 0.42).toFixed(1)}" y="${padT}" width="${(slotW * 0.84).toFixed(1)}" height="${plotH}" rx="6" fill="transparent" />
+                <rect class="hr-svg-bar-bg" x="${(cx - slotW * 0.42).toFixed(1)}" y="${padT}" width="${(slotW * 0.84).toFixed(1)}" height="${plotH}" rx="8" fill="transparent" />
                 ${totalStacked === 0 ? `<rect x="${bx.toFixed(1)}" y="${(padT + plotH - 3).toFixed(1)}" width="${barW.toFixed(1)}" height="3" rx="1.5" fill="rgba(148,163,184,0.28)" />` : ''}
-                ${hOnTime > 0 ? `<rect x="${bx.toFixed(1)}" y="${yOnTime.toFixed(1)}" width="${barW.toFixed(1)}" height="${hOnTime.toFixed(1)}" rx="${(hLate === 0 && hLeave === 0) ? 5 : 2}" fill="#10b981" />` : ''}
-                ${hLate > 0 ? `<rect x="${bx.toFixed(1)}" y="${yLate.toFixed(1)}" width="${barW.toFixed(1)}" height="${hLate.toFixed(1)}" rx="${hLeave === 0 ? 5 : 2}" fill="#ef4444" />` : ''}
-                ${hLeave > 0 ? `<rect x="${bx.toFixed(1)}" y="${yLeave.toFixed(1)}" width="${barW.toFixed(1)}" height="${hLeave.toFixed(1)}" rx="5" fill="#3b82f6" />` : ''}
-                ${totalStacked > 0 ? `<text x="${cx.toFixed(1)}" y="${Math.max(13, topY - 9).toFixed(1)}" text-anchor="middle" fill="var(--text-main, #334155)" font-size="10.5" font-weight="800" style="paint-order: stroke; stroke: var(--bg-card, #ffffff); stroke-width: 3.5px; stroke-linejoin: round;">${present}</text>` : ''}
-                <text x="${cx.toFixed(1)}" y="${(H - 16).toFixed(1)}" text-anchor="middle" fill="${isToday ? 'var(--primary, #00b300)' : 'var(--text-main, #475569)'}" font-size="11" font-weight="${isToday ? '800' : '700'}">${escapeHtml(d.day_label)}</text>
+                ${hOnTime > 0 ? `<rect x="${bx.toFixed(1)}" y="${yOnTime.toFixed(1)}" width="${barW.toFixed(1)}" height="${hOnTime.toFixed(1)}" rx="${(hLate === 0 && hLeave === 0) ? 6 : 2}" fill="#10b981" />` : ''}
+                ${hLate > 0 ? `<rect x="${bx.toFixed(1)}" y="${yLate.toFixed(1)}" width="${barW.toFixed(1)}" height="${hLate.toFixed(1)}" rx="${hLeave === 0 ? 6 : 2}" fill="#f43f5e" />` : ''}
+                ${hLeave > 0 ? `<rect x="${bx.toFixed(1)}" y="${yLeave.toFixed(1)}" width="${barW.toFixed(1)}" height="${hLeave.toFixed(1)}" rx="6" fill="#3b82f6" />` : ''}
+                ${totalStacked > 0 ? `<text x="${cx.toFixed(1)}" y="${Math.max(13, topY - 10).toFixed(1)}" text-anchor="middle" fill="var(--text-main, #334155)" font-size="10.5" font-weight="800" style="paint-order: stroke; stroke: var(--bg-card, #ffffff); stroke-width: 3.5px; stroke-linejoin: round;">${present}</text>` : ''}
+                <text x="${cx.toFixed(1)}" y="${(H - 16).toFixed(1)}" text-anchor="middle" fill="${isToday ? '#059669' : 'var(--text-main, #475569)'}" font-size="11" font-weight="${isToday ? '800' : '700'}">${escapeHtml(d.day_label)}</text>
                 <text x="${cx.toFixed(1)}" y="${(H - 4).toFixed(1)}" text-anchor="middle" fill="var(--text-dim, #94a3b8)" font-size="9.5" font-weight="600">${escapeHtml(d.short_date)}</text>
             </g>
         `;
     });
 
+    const avgPresent = activeCount > 0 ? (sumPresent / activeCount) : 0;
+    const avgY = padT + plotH - (avgPresent / yMax) * plotH;
+    const avgLineHtml = avgPresent > 0 ? `
+        <line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${W - padR}" y2="${avgY.toFixed(1)}" stroke="#0ea5e9" stroke-width="1.25" stroke-dasharray="4 4" opacity="0.55" style="pointer-events: none;" />
+    ` : '';
+    const linePointsStr = lineCoords.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+    const dotsHtml = lineCoords.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.2" fill="#0ea5e9" stroke="var(--bg-card, #ffffff)" stroke-width="1.8" style="pointer-events: none;" />`).join('');
+
     container.innerHTML = `
         <svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="none" style="overflow: visible; display: block;">
             ${gridHtml}
+            ${avgLineHtml}
             ${barsHtml}
-            <polyline fill="none" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.55" points="${linePoints.join(' ')}" style="pointer-events: none;" />
+            <polyline fill="none" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.65" points="${linePointsStr}" style="pointer-events: none;" />
+            ${dotsHtml}
         </svg>
     `;
 }
@@ -844,8 +853,12 @@ function renderDashboardNoticesWidget(notices) {
 
     if (!notices || notices.length === 0) {
         container.innerHTML = `
-            <div style="padding: 16px; text-align: center; color: var(--text-muted); font-size: 12px;">
-                No active company announcements posted.
+            <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 14px 12px; text-align: center; background: rgba(148, 163, 184, 0.05); border: 1px dashed var(--border-color); border-radius: 10px;">
+                <span style="width: 34px; height: 34px; border-radius: 50%; background: rgba(239, 68, 68, 0.09); color: #dc2626; display: inline-flex; align-items: center; justify-content: center;">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+                </span>
+                <div style="font-size: 12px; font-weight: 600; color: var(--text-muted);">No active announcements yet</div>
+                <button type="button" class="btn btn-outline admin-only" style="font-size: 11px; padding: 4px 11px; font-weight: 700; border-radius: 7px;" onclick="openCreateNoticeModal()">+ Post Announcement</button>
             </div>
         `;
         return;
@@ -921,18 +934,23 @@ function renderDashboardDeptAttendance(deptList) {
         const total = parseInt(d.total_staff) || 0;
         const present = parseInt(d.present_staff) || 0;
         const pct = total > 0 ? Math.round((present / total) * 100) : 0;
-        const color = pct >= 75 ? '#10b981' : (pct >= 40 ? '#f59e0b' : (pct > 0 ? '#ef4444' : '#94a3b8'));
+        const color = pct >= 75 ? '#059669' : (pct >= 40 ? '#d97706' : (pct > 0 ? '#dc2626' : '#94a3b8'));
+        const barBg = pct >= 75
+            ? 'linear-gradient(90deg, #10b981, #34d399)'
+            : (pct >= 40
+                ? 'linear-gradient(90deg, #f59e0b, #fbbf24)'
+                : (pct > 0 ? 'linear-gradient(90deg, #ef4444, #fb7185)' : '#cbd5e1'));
 
         const deptIdVal = parseInt(d.department_id) || 0;
         const clickHref = deptIdVal > 0 ? `attendance.php?dept_id=${deptIdVal}` : 'attendance.php';
         html += `
             <div class="hr-dept-row" onclick="window.location.href='${clickHref}'" title="Click to inspect ${escapeHtml(d.department_name)} live roster">
-                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 700; margin-bottom: 4px; gap: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 700; margin-bottom: 5px; gap: 8px;">
                     <span style="color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(d.department_name)}</span>
                     <span style="color: ${color}; white-space: nowrap; font-variant-numeric: tabular-nums;">${present}/${total} <span style="opacity: 0.85;">(${pct}%)</span></span>
                 </div>
-                <div style="width: 100%; height: 7px; background: var(--bg-card-elevated); border-radius: 6px; overflow: hidden;">
-                    <div style="width: ${Math.max(pct > 0 ? 4 : 0, pct)}%; height: 100%; background: ${color}; border-radius: 6px; transition: width 0.4s ease;"></div>
+                <div style="width: 100%; height: 7px; background: rgba(148, 163, 184, 0.16); border-radius: 6px; overflow: hidden;">
+                    <div style="width: ${Math.max(pct > 0 ? 4 : 0, pct)}%; height: 100%; background: ${barBg}; border-radius: 6px; transition: width 0.4s ease;"></div>
                 </div>
             </div>
         `;
