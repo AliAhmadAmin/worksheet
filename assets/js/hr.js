@@ -251,10 +251,10 @@ function getHrLeaveTypeMeta(leaveType) {
         annual:      { label: '🏖️ Annual',       fullLabel: '🏖️ Annual Leave',       bg: 'rgba(59, 130, 246, 0.1)',  color: '#2563eb', border: 'rgba(59, 130, 246, 0.3)' },
         casual:      { label: '🌴 Casual',       fullLabel: '🌴 Casual Leave',       bg: 'rgba(16, 185, 129, 0.1)',  color: '#059669', border: 'rgba(16, 185, 129, 0.3)' },
         sick:        { label: '🩺 Sick',         fullLabel: '🩺 Sick Leave',         bg: 'rgba(245, 158, 11, 0.1)',  color: '#d97706', border: 'rgba(245, 158, 11, 0.3)' },
-        short_leave: { label: '⏱️ Short Leave',  fullLabel: '⏱️ Short Leave',        bg: 'rgba(245, 158, 11, 0.12)', color: '#b45309', border: 'rgba(245, 158, 11, 0.35)' },
-        half_day:    { label: '🌓 Half Day',     fullLabel: '🌓 Half Day Leave',     bg: 'rgba(249, 115, 22, 0.12)', color: '#ea580c', border: 'rgba(249, 115, 22, 0.35)' },
-        alt_off:     { label: '⭐ Alternate Off', fullLabel: '⭐ Alternate Day Off',   bg: 'rgba(234, 179, 8, 0.14)',  color: '#a16207', border: 'rgba(234, 179, 8, 0.38)' },
-        swapped_off: { label: '🔄 Swapped Off',  fullLabel: '🔄 Swapped Weekly Off', bg: 'rgba(139, 92, 246, 0.12)', color: '#7c3aed', border: 'rgba(139, 92, 246, 0.35)' },
+        short_leave: { label: '⏱️ Short Leave',        fullLabel: '⏱️ Short Leave',        bg: 'rgba(245, 158, 11, 0.12)', color: '#b45309', border: 'rgba(245, 158, 11, 0.35)' },
+        half_day:    { label: '🌓 Half Day Leave',     fullLabel: '🌓 Half Day Leave',     bg: 'rgba(249, 115, 22, 0.12)', color: '#ea580c', border: 'rgba(249, 115, 22, 0.35)' },
+        alt_off:     { label: '⭐ Alternate Day Off',  fullLabel: '⭐ Alternate Day Off',  bg: 'rgba(234, 179, 8, 0.14)',  color: '#a16207', border: 'rgba(234, 179, 8, 0.38)' },
+        swapped_off: { label: '🔄 Swapped Weekly Off', fullLabel: '🔄 Swapped Weekly Off', bg: 'rgba(139, 92, 246, 0.12)', color: '#7c3aed', border: 'rgba(139, 92, 246, 0.35)' },
         unpaid:      { label: '🚫 Unpaid',       fullLabel: '🚫 Unpaid Leave',       bg: 'rgba(239, 68, 68, 0.1)',   color: '#dc2626', border: 'rgba(239, 68, 68, 0.3)' },
         other:       { label: '📝 Other',        fullLabel: '📝 Other Leave',        bg: 'rgba(107, 114, 128, 0.1)', color: '#6b7280', border: 'rgba(107, 114, 128, 0.3)' }
     };
@@ -1732,12 +1732,12 @@ function calculateLeaveFormDays() {
     if (!sVal || !label) return;
 
     if (leaveType === 'short_leave') {
-        label.innerHTML = `<span>⏱️ Duration: 0.25 Day (Short Leave ~2 hrs)</span><span style="font-size: 11px; opacity: 0.85;">Syncs to Attendance</span>`;
+        label.innerHTML = `<span>⏱️ Short Leave</span><span style="font-size: 11px; opacity: 0.85;">Syncs to Attendance</span>`;
         label.style.color = '#b45309';
         return;
     }
     if (leaveType === 'half_day') {
-        label.innerHTML = `<span>🌓 Duration: 0.5 Day (Half Day Shift)</span><span style="font-size: 11px; opacity: 0.85;">Syncs to Attendance</span>`;
+        label.innerHTML = `<span>🌓 Half Day Leave</span><span style="font-size: 11px; opacity: 0.85;">Syncs to Attendance</span>`;
         label.style.color = '#ea580c';
         return;
     }

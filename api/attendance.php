@@ -1549,7 +1549,7 @@ switch ($action) {
                         $swappedNote = $holidayReason ?: (($leaveReason ? $leaveReason . $refSuffix : '') ?: (isset($autoSwappedMap[$dt]) ? $autoSwappedMap[$dt]['note'] : 'Rotated Weekly Off'));
                     } elseif ($isAltOff) {
                         $refSuffix = $leaveRefDate ? " (Against {$leaveRefDate})" : '';
-                        $swappedNote = $holidayReason ?: (($leaveReason ? $leaveReason . $refSuffix : '') ?: 'Alternate Day Off (Comp Off)');
+                        $swappedNote = $holidayReason ?: (($leaveReason ? $leaveReason . $refSuffix : '') ?: 'Alternate Day Off');
                     }
 
                     // Dynamic Classification Rules

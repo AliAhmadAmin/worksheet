@@ -1414,12 +1414,12 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                         <label class="form-label" style="font-weight: 700;">Day Schedule & Status</label>
                         <select id="admin-shift-day-type" class="input-control" onchange="handleAdminShiftDayTypeChange()" style="font-weight: 600;">
                             <option value="working">💼 Normal Working Shift</option>
-                            <option value="short_leave">⏱️ Short Leave (Partial Shift)</option>
-                            <option value="half_day">🌓 Half Day Leave (0.5 Day)</option>
-                            <option value="absent">🔴 Mark Absent (Unexcused / Absent)</option>
-                            <option value="swapped_off">🔄 Swapped Weekly Off (Rotated Day Off)</option>
-                            <option value="alt_off">⭐ Alternate Day Off (Comp Off for Extra Day Worked)</option>
-                            <option value="holiday">🏖️ Scheduled Day Off / Rest Day</option>
+                            <option value="short_leave">⏱️ Short Leave</option>
+                            <option value="half_day">🌓 Half Day Leave</option>
+                            <option value="absent">🔴 Mark Absent</option>
+                            <option value="swapped_off">🔄 Swapped Weekly Off</option>
+                            <option value="alt_off">⭐ Alternate Day Off</option>
+                            <option value="holiday">🏖️ Scheduled Day Off</option>
                         </select>
                     </div>
 

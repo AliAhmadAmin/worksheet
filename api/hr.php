@@ -78,7 +78,7 @@ function syncApprovedLeaveToDailySheets(PDO $pdo, array $leave, $actorId) {
 
     $labels = [
         'swapped_off' => 'Swapped Weekly Off',
-        'alt_off'     => 'Alternate Day Off (Comp Off)',
+        'alt_off'     => 'Alternate Day Off',
         'short_leave' => 'Short Leave',
         'half_day'    => 'Half Day Leave'
     ];

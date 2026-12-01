@@ -1258,10 +1258,10 @@ $activeHrTab = $currentPage ?? 'hr';
                         <option value="casual">🌴 Casual Leave</option>
                         <option value="sick">🩺 Sick Leave</option>
                         <option value="annual">🏖️ Annual Leave</option>
-                        <option value="short_leave">⏱️ Short Leave (~2 Hours)</option>
-                        <option value="half_day">🌓 Half Day Leave (0.5 Day)</option>
-                        <option value="alt_off">⭐ Alternate Day Off (Comp Off for Extra Day Worked)</option>
-                        <option value="swapped_off">🔄 Swapped Weekly Off (Rotated Day Off)</option>
+                        <option value="short_leave">⏱️ Short Leave</option>
+                        <option value="half_day">🌓 Half Day Leave</option>
+                        <option value="alt_off">⭐ Alternate Day Off</option>
+                        <option value="swapped_off">🔄 Swapped Weekly Off</option>
                         <option value="unpaid">🚫 Unpaid Leave</option>
                         <option value="other">📝 Other</option>
                     </select>
