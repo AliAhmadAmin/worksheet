@@ -440,6 +440,10 @@ $activeHrTab = $currentPage ?? 'hr';
                                 <span>Claims</span>
                                 <span id="hr-inbox-badge-claims" class="tab-count">0</span>
                             </button>
+                            <button type="button" id="hr-inbox-tab-punches" class="hr-inbox-tab" onclick="switchHrInboxTab('punches')">
+                                <span>Punches</span>
+                                <span id="hr-inbox-badge-punches" class="tab-count">0</span>
+                            </button>
                         </div>
                     </div>
                     <a id="hr-inbox-view-all-link" href="leaves.php" style="font-size: 11.5px; font-weight: 700; color: var(--primary); text-decoration: none;">
@@ -460,6 +464,11 @@ $activeHrTab = $currentPage ?? 'hr';
                 <!-- Pane 3: Pending Fuel & Food Claims -->
                 <div id="hr-dash-pending-claims-list" style="display: none; flex-direction: column; gap: 2px; max-height: 295px; overflow-y: auto; padding-right: 2px;">
                     <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px;">Loading pending claims...</div>
+                </div>
+
+                <!-- Pane 4: Pending Missed Punch Corrections -->
+                <div id="hr-dash-pending-punches-list" style="display: none; flex-direction: column; gap: 2px; max-height: 295px; overflow-y: auto; padding-right: 2px;">
+                    <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px;">Loading punch correction requests...</div>
                 </div>
             </div>
 
@@ -1405,7 +1414,242 @@ $activeHrTab = $currentPage ?? 'hr';
 <?php endif; ?>
 
 
+<?php if ($activeHrTab === 'punch_corrections'): ?>
+<!-- ================= 8. MISSED PUNCH & ATTENDANCE CORRECTION REQUESTS ================= -->
+<section id="tab-hr-punch-corrections" class="tab-section active">
+    <div class="worksheet-container">
+        <?php
+        $canManagePunchView = !empty($authUser) && (
+            in_array($authUser['role'] ?? '', ['super_admin', 'admin', 'hod', 'deputy_hod', 'hr']) ||
+            !empty($authUser['can_manage_hr'])
+        );
+        ?>
+
+        <div class="worksheet-card" style="margin-bottom: 18px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+                <div>
+                    <h2 style="font-size: 18px; font-weight: 800; color: var(--text-main); margin-bottom: 2px;">
+                        ⏱️ Missed Punch &amp; Attendance Corrections
+                    </h2>
+                    <p style="color: var(--text-muted); font-size: 12.5px; margin: 0;">
+                        Submit forgotten biometric check-in/check-out corrections. Approved requests update Attendance &amp; Duty Hours automatically.
+                    </p>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <button type="button" class="btn btn-primary" onclick="openApplyPunchModal()" style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700;">
+                        + Request Punch Correction
+                    </button>
+                    <button type="button" class="btn btn-outline" onclick="loadHrPunchCorrections()" title="Reload requests">
+                        🔄 Refresh
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4 Summary KPI Tiles -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 14px;">
+                <div style="padding: 11px 14px; background: rgba(245, 158, 11, 0.08); border-radius: 10px; border: 1px solid rgba(245, 158, 11, 0.24);">
+                    <div style="font-size: 10.5px; font-weight: 800; color: #b45309; text-transform: uppercase;">⏳ Pending HOD</div>
+                    <div id="hr-punch-kpi-pending" style="font-size: 20px; font-weight: 800; color: #d97706; margin-top: 3px; font-variant-numeric: tabular-nums;">0</div>
+                </div>
+                <div style="padding: 11px 14px; background: rgba(14, 165, 233, 0.08); border-radius: 10px; border: 1px solid rgba(14, 165, 233, 0.24);">
+                    <div style="font-size: 10.5px; font-weight: 800; color: #0284c7; text-transform: uppercase;">🟡 Awaiting HR</div>
+                    <div id="hr-punch-kpi-hod" style="font-size: 20px; font-weight: 800; color: #0284c7; margin-top: 3px; font-variant-numeric: tabular-nums;">0</div>
+                </div>
+                <div style="padding: 11px 14px; background: rgba(16, 185, 129, 0.08); border-radius: 10px; border: 1px solid rgba(16, 185, 129, 0.24);">
+                    <div style="font-size: 10.5px; font-weight: 800; color: #059669; text-transform: uppercase;">✅ Approved</div>
+                    <div id="hr-punch-kpi-approved" style="font-size: 20px; font-weight: 800; color: #059669; margin-top: 3px; font-variant-numeric: tabular-nums;">0</div>
+                </div>
+                <div style="padding: 11px 14px; background: rgba(239, 68, 68, 0.08); border-radius: 10px; border: 1px solid rgba(239, 68, 68, 0.24);">
+                    <div style="font-size: 10.5px; font-weight: 800; color: #dc2626; text-transform: uppercase;">❌ Rejected</div>
+                    <div id="hr-punch-kpi-rejected" style="font-size: 20px; font-weight: 800; color: #dc2626; margin-top: 3px; font-variant-numeric: tabular-nums;">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="worksheet-card">
+            <!-- Filter Toolbar -->
+            <div class="modern-filter-toolbar">
+                <div class="filter-row-primary">
+                    <div class="filter-search-wrap">
+                        <span class="search-icon">🔍</span>
+                        <input type="text" id="hr-punch-search" placeholder="Search employee, code, reason, notes..." oninput="applyPunchClientFilters()">
+                    </div>
+
+                    <div class="filter-date-group">
+                        <span class="date-label">📅 Dates:</span>
+                        <input type="date" id="hr-punch-date-from" title="From Date" onchange="loadHrPunchCorrections()" oninput="applyPunchClientFilters()">
+                        <span class="date-sep">to</span>
+                        <input type="date" id="hr-punch-date-to" title="To Date" onchange="loadHrPunchCorrections()" oninput="applyPunchClientFilters()">
+                        <button type="button" id="hr-punch-date-clear-btn" class="date-clear-btn" style="display: none;" onclick="clearPunchDates()" title="Clear dates">✕</button>
+                    </div>
+
+                    <div class="filter-toolbar-actions">
+                        <button type="button" id="hr-punch-reset-filters-btn" class="btn btn-outline" style="padding: 5px 10px; font-size: 11.5px; font-weight: 700; border-radius: var(--radius-md); display: none; color: #ef4444; border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.05);" onclick="resetPunchFilters()" title="Reset all filters">
+                            ↺ Reset
+                        </button>
+                        <span id="hr-punch-count-label" class="filter-count-chip">
+                            Showing 0 request(s)
+                        </span>
+                    </div>
+                </div>
+
+                <div class="filter-row-secondary">
+                    <select id="hr-punch-dept-filter" class="admin-only" style="<?= $canManagePunchView ? '' : 'display: none;' ?>" onchange="applyPunchClientFilters()">
+                        <option value="">🏢 All Departments</option>
+                    </select>
+
+                    <select id="hr-punch-status-filter" onchange="loadHrPunchCorrections()">
+                        <option value="all" selected>All Statuses</option>
+                        <option value="pending">⏳ Pending HOD</option>
+                        <option value="approved_by_hod">🟡 Awaiting HR</option>
+                        <option value="approved">✅ Approved</option>
+                        <option value="rejected">❌ Rejected</option>
+                    </select>
+
+                    <select id="hr-punch-type-filter" onchange="loadHrPunchCorrections()">
+                        <option value="all">⏱️ All Correction Types</option>
+                        <option value="missed_out">⚠️ Missed Check-Out</option>
+                        <option value="missed_in">🟢 Missed Check-In</option>
+                        <option value="both">🔄 Both In &amp; Out</option>
+                        <option value="time_adjustment">✏️ Time Adjustment</option>
+                    </select>
+
+                    <select id="hr-punch-emp-filter" class="admin-only" style="<?= $canManagePunchView ? '' : 'display: none;' ?>" onchange="loadHrPunchCorrections()">
+                        <option value="">👤 All Employees</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Punch Corrections Table -->
+            <div class="table-responsive">
+                <table class="interactive-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 20%; min-width: 170px;">Employee</th>
+                            <th style="width: 11%; min-width: 100px;">Date</th>
+                            <th style="width: 13%; min-width: 120px;">Correction Type</th>
+                            <th style="width: 18%; min-width: 155px;">Recorded → Requested</th>
+                            <th style="width: 18%; min-width: 145px;">Reason &amp; Notes</th>
+                            <th style="width: 10%; min-width: 115px; text-align: center;">Status</th>
+                            <th style="width: 10%; min-width: 125px; text-align: center;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="hr-punch-table-body">
+                        <tr>
+                            <td colspan="7" style="text-align: center; padding: 30px; color: var(--text-muted);">
+                                Loading punch correction requests...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="hr-punch-pagination" class="table-pagination-footer" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-top: 1px solid var(--border-color); flex-wrap: wrap; gap: 10px; background: var(--bg-card-elevated, #fafafa); border-radius: 0 0 var(--radius-md, 8px) var(--radius-md, 8px);"></div>
+        </div>
+
+    </div>
+</section>
+<?php endif; ?>
+
+
 <!-- ================= MODALS FOR HR OPERATIONS ================= -->
+
+<!-- 0. Missed Punch Correction Request Modal -->
+<div id="hr-punch-correction-modal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 510px;">
+        <div class="modal-header">
+            <h3 class="modal-title">⏱️ Request Missed Punch Correction</h3>
+            <button type="button" class="modal-close" onclick="closeModal('hr-punch-correction-modal')">&times;</button>
+        </div>
+        <form id="hr-punch-correction-form" onsubmit="handleApplyPunchSubmit(event)">
+            <div class="modal-body" style="max-height: 76vh; overflow-y: auto;">
+                <!-- Searchable Employee Picker (HR/Admin Only) -->
+                <div id="hr-punch-form-emp-wrapper" class="form-group" style="margin-bottom: 14px; display: none;">
+                    <label class="form-label" style="font-weight: 700;">Employee</label>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <div id="hr-punch-emp-avatar" class="admin-inspector-avatar" style="width: 38px; height: 38px; font-size: 15px; flex-shrink: 0;">👤</div>
+                        <div class="searchable-dropdown-wrapper" id="hr-punch-emp-search-wrapper" style="position: relative; flex: 1;">
+                            <button type="button" id="hr-punch-emp-dropdown-btn" class="input-control" style="font-weight: 700; font-size: 13px; padding: 8px 12px; width: 100%; background: var(--bg-card); cursor: pointer; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleHrPunchEmpDropdown()">
+                                <span id="hr-punch-emp-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">-- Select Employee --</span>
+                                <span style="font-size: 10px; color: var(--text-muted); flex-shrink: 0;">▼</span>
+                            </button>
+                            <input type="hidden" id="hr-punch-form-emp-id" value="">
+
+                            <div id="hr-punch-emp-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated, var(--bg-card)); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 1060; padding: 8px; text-align: left;">
+                                <div style="padding-bottom: 6px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px;">
+                                    <input type="text" id="hr-punch-emp-search-input" class="input-control" placeholder="🔍 Search employee by Name, Code (DP-025), Dept..." style="width: 100%; padding: 6px 10px; font-size: 12.5px;" oninput="filterHrPunchEmpDropdown(this.value)" autocomplete="off">
+                                </div>
+                                <div id="hr-punch-emp-dropdown-list" style="max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" style="font-weight: 700;">Attendance Date *</label>
+                        <input type="date" id="hr-punch-form-date" class="input-control" max="<?= date('Y-m-d') ?>" style="width: 100%; font-weight: 600;" required onchange="fetchPunchDaySnapshot()">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" style="font-weight: 700;">Correction Type *</label>
+                        <select id="hr-punch-form-type" class="input-control" style="width: 100%; font-weight: 600;" required onchange="onPunchFormTypeChange()">
+                            <option value="missed_out">⚠️ Missed Check-Out</option>
+                            <option value="missed_in">🟢 Missed Check-In</option>
+                            <option value="both">🔄 Missed Both In &amp; Out</option>
+                            <option value="time_adjustment">✏️ Time Adjustment</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Live Current Attendance Snapshot Box -->
+                <div id="hr-punch-snapshot-box" style="margin-bottom: 14px; padding: 9px 12px; border-radius: 9px; background: var(--bg-card-elevated); border: 1px solid var(--border-color); font-size: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                    <span style="color: var(--text-muted); font-weight: 600;">Checking existing attendance record...</span>
+                </div>
+
+                <!-- Requested Time Fields -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                    <div id="hr-punch-in-group" class="form-group" style="margin-bottom: 0;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                            <label class="form-label" style="font-weight: 700; margin: 0;">Requested Check-In</label>
+                            <div style="display: flex; gap: 4px;">
+                                <button type="button" class="btn btn-outline" style="padding: 1px 6px; font-size: 10px;" onclick="setPunchFormTimePreset('in', '09:00')">9 AM</button>
+                                <button type="button" class="btn btn-outline" style="padding: 1px 6px; font-size: 10px;" onclick="setPunchFormTimePreset('in', '10:00')">10 AM</button>
+                            </div>
+                        </div>
+                        <input type="time" id="hr-punch-form-in-time" class="input-control" style="width: 100%; font-weight: 700;">
+                    </div>
+
+                    <div id="hr-punch-out-group" class="form-group" style="margin-bottom: 0;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                            <label class="form-label" style="font-weight: 700; margin: 0;">Requested Check-Out</label>
+                            <div style="display: flex; gap: 4px;">
+                                <button type="button" class="btn btn-outline" style="padding: 1px 6px; font-size: 10px;" onclick="setPunchFormTimePreset('out', '18:00')">6 PM</button>
+                                <button type="button" class="btn btn-outline" style="padding: 1px 6px; font-size: 10px;" onclick="setPunchFormTimePreset('out', '19:00')">7 PM</button>
+                            </div>
+                        </div>
+                        <input type="time" id="hr-punch-form-out-time" class="input-control" style="width: 100%; font-weight: 700;">
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 14px;">
+                    <label class="form-label" style="font-weight: 700;">Reason / Explanation *</label>
+                    <textarea id="hr-punch-form-reason" class="input-control" rows="3" placeholder="e.g. Forgot to punch out on biometric machine after completing shift, field shoot assignment..." style="width: 100%; resize: vertical;" required></textarea>
+                </div>
+
+                <div id="hr-punch-form-auto-approve-wrapper" class="form-group" style="margin-bottom: 6px; display: none;">
+                    <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer;">
+                        <input type="checkbox" id="hr-punch-form-auto-approve" value="1">
+                        <b>Directly approve &amp; update Attendance now</b>
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeModal('hr-punch-correction-modal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Submit Request</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 <!-- 1. Apply Leave Modal -->
 <div id="hr-apply-leave-modal" class="modal-overlay">

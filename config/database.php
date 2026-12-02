@@ -326,6 +326,31 @@ function migratePermissionsSchema($pdo) {
         try { $pdo->exec("ALTER TABLE hr_leaves ADD COLUMN leave_session VARCHAR(50) NULL AFTER days_count"); } catch (Exception $e) {}
         try { $pdo->exec("ALTER TABLE hr_leaves ADD COLUMN reference_date DATE NULL AFTER leave_session"); } catch (Exception $e) {}
 
+        // Missed Punch & Attendance Correction Requests Table
+        $pdo->exec("
+        CREATE TABLE IF NOT EXISTS hr_punch_corrections (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            employee_id INT NOT NULL,
+            correction_date DATE NOT NULL,
+            correction_type VARCHAR(30) DEFAULT 'missed_out',
+            requested_in_time VARCHAR(50) NULL,
+            requested_out_time VARCHAR(50) NULL,
+            existing_in_time VARCHAR(50) NULL,
+            existing_out_time VARCHAR(50) NULL,
+            reason TEXT NOT NULL,
+            status VARCHAR(50) DEFAULT 'pending',
+            hod_id INT NULL,
+            hod_action_at DATETIME NULL,
+            hod_notes TEXT NULL,
+            action_by INT NULL,
+            action_at DATETIME NULL,
+            admin_notes TEXT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE,
+            INDEX idx_punch_emp_date (employee_id, correction_date),
+            INDEX idx_punch_status (status)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
         $pdo->exec("
         CREATE TABLE IF NOT EXISTS hr_employee_profiles (
             id INT AUTO_INCREMENT PRIMARY KEY,

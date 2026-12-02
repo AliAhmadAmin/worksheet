@@ -157,6 +157,179 @@ function revertLeaveFromDailySheets(PDO $pdo, array $leave) {
     }
 }
 
+/**
+ * Ensure hr_punch_corrections table exists (idempotent runtime safeguard).
+ */
+function ensureHrPunchCorrectionsTable(PDO $pdo) {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS hr_punch_corrections (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                employee_id INT NOT NULL,
+                correction_date DATE NOT NULL,
+                correction_type VARCHAR(30) DEFAULT 'missed_out',
+                requested_in_time VARCHAR(50) NULL,
+                requested_out_time VARCHAR(50) NULL,
+                existing_in_time VARCHAR(50) NULL,
+                existing_out_time VARCHAR(50) NULL,
+                reason TEXT NOT NULL,
+                status VARCHAR(50) DEFAULT 'pending',
+                hod_id INT NULL,
+                hod_action_at DATETIME NULL,
+                hod_notes TEXT NULL,
+                action_by INT NULL,
+                action_at DATETIME NULL,
+                admin_notes TEXT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE,
+                INDEX idx_punch_emp_date (employee_id, correction_date),
+                INDEX idx_punch_status (status)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+    } catch (Throwable $e) {}
+}
+
+/**
+ * Normalize a user-supplied time string (e.g. '18:30', '6:30 PM', '06:30 PM') to '06:30 PM'.
+ */
+function normalizePunchCorrectionTime($rawTime) {
+    $raw = trim((string)$rawTime);
+    if ($raw === '') return null;
+    $ts = strtotime($raw);
+    if ($ts === false) return null;
+    return date('h:i A', $ts);
+}
+
+/**
+ * Apply an approved Missed Punch Correction directly into daily_sheets,
+ * recalculating duty hours (supporting overnight shifts) and late arrival status.
+ */
+function applyApprovedPunchCorrectionToSheet(PDO $pdo, array $req, $actorId, $actorName = 'HR') {
+    $empId = (int)($req['employee_id'] ?? 0);
+    $date = trim($req['correction_date'] ?? '');
+    if (!$empId || !$date) return;
+
+    $reqIn = normalizePunchCorrectionTime($req['requested_in_time'] ?? '');
+    $reqOut = normalizePunchCorrectionTime($req['requested_out_time'] ?? '');
+    $cType = strtolower(trim($req['correction_type'] ?? 'missed_out'));
+
+    $stmtSheet = $pdo->prepare("SELECT * FROM daily_sheets WHERE employee_id = ? AND sheet_date = ? LIMIT 1");
+    $stmtSheet->execute([$empId, $date]);
+    $sheet = $stmtSheet->fetch(PDO::FETCH_ASSOC);
+
+    $finalIn = $sheet ? trim((string)($sheet['check_in_time'] ?? '')) : '';
+    $finalOut = $sheet ? trim((string)($sheet['check_out_time'] ?? '')) : '';
+
+    if ($reqIn && in_array($cType, ['missed_in', 'both', 'time_adjustment'], true)) {
+        $finalIn = $reqIn;
+    }
+    if ($reqOut && in_array($cType, ['missed_out', 'both', 'time_adjustment'], true)) {
+        $finalOut = $reqOut;
+    }
+
+    // Compute duty seconds & formatted HH:MM:SS
+    $dutySeconds = $sheet ? (int)($sheet['total_duty_seconds'] ?? 0) : 0;
+    $dutyFormatted = $sheet ? ($sheet['total_duty_hours'] ?? null) : null;
+    if ($finalIn !== '' && $finalOut !== '') {
+        $inTs = strtotime($date . ' ' . $finalIn);
+        $outTs = strtotime($date . ' ' . $finalOut);
+        if ($inTs && $outTs) {
+            if ($outTs >= $inTs) {
+                $dutySeconds = $outTs - $inTs;
+            } else {
+                $inH = (int)date('H', $inTs);
+                $outH = (int)date('H', $outTs);
+                if ($inH >= 11 && $outH < 12) {
+                    $dutySeconds = ($outTs + 86400) - $inTs;
+                } else {
+                    $dutySeconds = 0;
+                }
+            }
+            $h = floor($dutySeconds / 3600);
+            $m = floor(($dutySeconds % 3600) / 60);
+            $s = $dutySeconds % 60;
+            $dutyFormatted = sprintf('%02d:%02d:%02d', $h, $m, $s);
+        }
+    }
+
+    // Re-evaluate late arrival if check-in exists and helper is loaded
+    $isLate = $sheet ? (int)($sheet['is_late'] ?? 0) : 0;
+    $lateMinutes = $sheet ? (int)($sheet['late_minutes'] ?? 0) : 0;
+    $effShift = $sheet ? ($sheet['effective_shift_timing'] ?? null) : null;
+    if ($finalIn !== '' && function_exists('resolveEffectiveShiftAndLate')) {
+        try {
+            $lateInfo = resolveEffectiveShiftAndLate($pdo, $empId, $date, $finalIn);
+            if ($lateInfo) {
+                $isLate = (int)$lateInfo['is_late'];
+                $lateMinutes = (int)$lateInfo['late_minutes'];
+                $effShift = $lateInfo['effective_shift_timing'];
+            }
+        } catch (Throwable $e) {}
+    }
+
+    $isLocked = ($finalOut !== '') ? 1 : ($sheet ? (int)($sheet['is_locked'] ?? 0) : 0);
+    $auditNote = "[Punch Correction #" . (int)($req['id'] ?? 0) . " Approved by {$actorName}] "
+        . ($finalIn !== '' ? "In: {$finalIn}" : '')
+        . ($finalIn !== '' && $finalOut !== '' ? ' | ' : '')
+        . ($finalOut !== '' ? "Out: {$finalOut}" : '');
+
+    if ($sheet) {
+        $stmtUp = $pdo->prepare("
+            UPDATE daily_sheets
+            SET check_in_time = ?,
+                check_out_time = ?,
+                total_duty_hours = ?,
+                total_duty_seconds = ?,
+                is_late = ?,
+                late_minutes = ?,
+                effective_shift_timing = ?,
+                is_locked = ?,
+                locked_at = IF(? = 1, COALESCE(locked_at, CURRENT_TIMESTAMP), locked_at),
+                remarks = CONCAT(COALESCE(remarks, ''), IF(remarks IS NULL OR remarks = '', '', '\n'), ?),
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+        ");
+        $stmtUp->execute([
+            $finalIn !== '' ? $finalIn : null,
+            $finalOut !== '' ? $finalOut : null,
+            $dutyFormatted,
+            $dutySeconds,
+            $isLate,
+            $lateMinutes,
+            $effShift,
+            $isLocked,
+            $isLocked,
+            $auditNote,
+            $sheet['id']
+        ]);
+    } else {
+        $stmtIn = $pdo->prepare("
+            INSERT INTO daily_sheets
+                (employee_id, sheet_date, check_in_time, check_out_time, total_duty_hours, total_duty_seconds,
+                 is_late, late_minutes, effective_shift_timing, day_type, is_locked, locked_at, remarks)
+            VALUES
+                (?, ?, ?, ?, ?, ?, ?, ?, ?, 'working', ?, IF(? = 1, CURRENT_TIMESTAMP, NULL), ?)
+        ");
+        $stmtIn->execute([
+            $empId,
+            $date,
+            $finalIn !== '' ? $finalIn : null,
+            $finalOut !== '' ? $finalOut : null,
+            $dutyFormatted,
+            $dutySeconds,
+            $isLate,
+            $lateMinutes,
+            $effShift,
+            $isLocked,
+            $isLocked,
+            $auditNote
+        ]);
+    }
+}
+
 switch ($action) {
     case 'get_overview':
         $selectedMonth = $_GET['month'] ?? date('Y-m');
@@ -513,6 +686,55 @@ switch ($action) {
         $todayOnTimeCount = max(0, $todayPresentCount - $todayLateCount);
         $todayAbsentCount = max(0, $activeStaffCount - $todayPresentCount - $todayOnLeaveCount);
 
+        // Pending Missed Punch Corrections (Count + Top 12 List for Unified Approvals Inbox)
+        $pendingPunchesCount = 0;
+        $pendingPunchesList = [];
+        try {
+            ensureHrPunchCorrectionsTable($pdo);
+            if ($canManageHr) {
+                $pendingPunchesCount = (int)$pdo->query("SELECT COUNT(*) FROM hr_punch_corrections WHERE status IN ('pending', 'approved_by_hod')")->fetchColumn();
+                $stmtPList = $pdo->query("
+                    SELECT pc.*, e.name as employee_name, e.designation, e.avatar, d.name as department_name, d.id as department_id, h.name as hod_name
+                    FROM hr_punch_corrections pc
+                    JOIN employees e ON pc.employee_id = e.id
+                    LEFT JOIN departments d ON e.department_id = d.id
+                    LEFT JOIN employees h ON pc.hod_id = h.id
+                    WHERE pc.status IN ('pending', 'approved_by_hod')
+                    ORDER BY FIELD(pc.status, 'approved_by_hod', 'pending'), pc.created_at DESC
+                    LIMIT 12
+                ");
+                $pendingPunchesList = $stmtPList->fetchAll(PDO::FETCH_ASSOC);
+            } elseif ($isHod) {
+                $stmtPCnt = $pdo->prepare("
+                    SELECT COUNT(*) FROM hr_punch_corrections pc
+                    JOIN employees e ON pc.employee_id = e.id
+                    WHERE pc.status = 'pending' AND e.department_id = ? AND pc.employee_id != ?
+                ");
+                $stmtPCnt->execute([$userDeptId, $currentUserId]);
+                $pendingPunchesCount = (int)$stmtPCnt->fetchColumn();
+
+                $stmtPList = $pdo->prepare("
+                    SELECT pc.*, e.name as employee_name, e.designation, e.avatar, d.name as department_name, d.id as department_id, h.name as hod_name
+                    FROM hr_punch_corrections pc
+                    JOIN employees e ON pc.employee_id = e.id
+                    LEFT JOIN departments d ON e.department_id = d.id
+                    LEFT JOIN employees h ON pc.hod_id = h.id
+                    WHERE pc.status IN ('pending', 'approved_by_hod') AND (e.department_id = ? OR pc.employee_id = ?)
+                    ORDER BY pc.created_at DESC
+                    LIMIT 12
+                ");
+                $stmtPList->execute([$userDeptId, $currentUserId]);
+                $pendingPunchesList = $stmtPList->fetchAll(PDO::FETCH_ASSOC);
+            } else {
+                $stmtPCnt = $pdo->prepare("SELECT COUNT(*) FROM hr_punch_corrections WHERE status IN ('pending', 'approved_by_hod') AND employee_id = ?");
+                $stmtPCnt->execute([$currentUserId]);
+                $pendingPunchesCount = (int)$stmtPCnt->fetchColumn();
+            }
+        } catch (Throwable $e) {
+            $pendingPunchesCount = 0;
+            $pendingPunchesList = [];
+        }
+
         echo json_encode([
             'success' => true,
             'overview' => [
@@ -520,6 +742,7 @@ switch ($action) {
                 'approved_this_month' => $approvedThisMonthCount,
                 'pending_loans' => $pendingLoansCount,
                 'pending_claims' => $pendingClaimsCount,
+                'pending_punch_corrections' => $pendingPunchesCount,
                 'active_loans_count' => (int)$activeLoanRow['COUNT(*)'],
                 'active_loans_balance' => (float)$activeLoanRow['total_balance'],
                 'month_fines_count' => $monthFinesCount,
@@ -535,6 +758,7 @@ switch ($action) {
                 'pending_leaves_list' => $pendingLeavesList,
                 'pending_loans_list' => $pendingLoansList,
                 'pending_claims_list' => $pendingClaimsList,
+                'pending_punch_corrections_list' => $pendingPunchesList,
                 'active_notices' => $activeNotices,
                 'department_breakdown' => $deptBreakdown,
                 'department_attendance_stats' => $deptAttendanceStats,
@@ -884,6 +1108,289 @@ switch ($action) {
         }
 
         echo json_encode(['success' => true, 'message' => 'Leave application removed successfully.']);
+        break;
+
+    // ================= MISSED PUNCH & ATTENDANCE CORRECTION REQUESTS =================
+    case 'get_punch_day_snapshot':
+        $empId = $canManageHr ? (int)($_GET['employee_id'] ?? $currentUserId) : $currentUserId;
+        $date = trim($_GET['date'] ?? date('Y-m-d'));
+        $stmtSnap = $pdo->prepare("
+            SELECT id, sheet_date, check_in_time, check_out_time, total_duty_hours, day_type, is_locked, biometric_in_time, biometric_out_time
+            FROM daily_sheets
+            WHERE employee_id = ? AND sheet_date = ?
+            LIMIT 1
+        ");
+        $stmtSnap->execute([$empId, $date]);
+        $snap = $stmtSnap->fetch(PDO::FETCH_ASSOC) ?: null;
+        echo json_encode(['success' => true, 'snapshot' => $snap]);
+        break;
+
+    case 'get_punch_corrections':
+        ensureHrPunchCorrectionsTable($pdo);
+        $empFilter = $_GET['employee_id'] ?? null;
+        $statusFilter = $_GET['status'] ?? null;
+        $typeFilter = $_GET['correction_type'] ?? null;
+        $dateFrom = !empty($_GET['date_from']) ? $_GET['date_from'] : null;
+        $dateTo = !empty($_GET['date_to']) ? $_GET['date_to'] : null;
+
+        $sql = "
+            SELECT pc.*,
+                   e.name as employee_name,
+                   COALESCE(NULLIF(p.emp_code, ''), NULLIF(e.emp_code, '')) as emp_code,
+                   e.designation as employee_designation,
+                   e.avatar as employee_avatar,
+                   d.name as department_name,
+                   d.id as department_id,
+                   a.name as action_by_name,
+                   h.name as hod_name
+            FROM hr_punch_corrections pc
+            JOIN employees e ON pc.employee_id = e.id
+            LEFT JOIN hr_employee_profiles p ON e.id = p.employee_id
+            LEFT JOIN departments d ON e.department_id = d.id
+            LEFT JOIN employees a ON pc.action_by = a.id
+            LEFT JOIN employees h ON pc.hod_id = h.id
+            WHERE 1=1
+        ";
+        $params = [];
+
+        if ($canManageHr) {
+            if ($empFilter) {
+                $sql .= " AND pc.employee_id = ?";
+                $params[] = $empFilter;
+            }
+        } elseif ($isHod) {
+            if ($empFilter) {
+                $sql .= " AND pc.employee_id = ? AND (e.department_id = ? OR pc.employee_id = ?)";
+                $params[] = $empFilter;
+                $params[] = $userDeptId;
+                $params[] = $currentUserId;
+            } else {
+                $sql .= " AND (e.department_id = ? OR pc.employee_id = ?)";
+                $params[] = $userDeptId;
+                $params[] = $currentUserId;
+            }
+        } else {
+            $sql .= " AND pc.employee_id = ?";
+            $params[] = $currentUserId;
+        }
+
+        if ($statusFilter && $statusFilter !== 'all') {
+            $sql .= " AND pc.status = ?";
+            $params[] = $statusFilter;
+        }
+        if ($typeFilter && $typeFilter !== 'all') {
+            $sql .= " AND pc.correction_type = ?";
+            $params[] = $typeFilter;
+        }
+        if ($dateFrom) {
+            $sql .= " AND pc.correction_date >= ?";
+            $params[] = $dateFrom;
+        }
+        if ($dateTo) {
+            $sql .= " AND pc.correction_date <= ?";
+            $params[] = $dateTo;
+        }
+
+        $sql .= " ORDER BY CASE pc.status WHEN 'pending' THEN 1 WHEN 'approved_by_hod' THEN 2 WHEN 'approved' THEN 3 ELSE 4 END, pc.correction_date DESC, pc.created_at DESC";
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        echo json_encode([
+            'success' => true,
+            'corrections' => $rows,
+            'current_user' => [
+                'id' => $currentUserId,
+                'role' => $currentUserRole,
+                'is_hod' => $isHod,
+                'can_manage_hr' => $canManageHr,
+                'department_id' => $userDeptId
+            ]
+        ]);
+        break;
+
+    case 'apply_punch_correction':
+        ensureHrPunchCorrectionsTable($pdo);
+        $empId = $canManageHr ? (int)($data['employee_id'] ?? $currentUserId) : $currentUserId;
+        $corrDate = trim($data['correction_date'] ?? '');
+        $allowedTypes = ['missed_out', 'missed_in', 'both', 'time_adjustment'];
+        $rawType = strtolower(trim($data['correction_type'] ?? 'missed_out'));
+        $corrType = in_array($rawType, $allowedTypes, true) ? $rawType : 'missed_out';
+        $reqIn = normalizePunchCorrectionTime($data['requested_in_time'] ?? '');
+        $reqOut = normalizePunchCorrectionTime($data['requested_out_time'] ?? '');
+        $reason = trim($data['reason'] ?? '');
+
+        if (!$corrDate || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $corrDate)) {
+            echo json_encode(['success' => false, 'message' => 'Valid attendance date is required.']);
+            exit;
+        }
+        if ($corrDate > date('Y-m-d')) {
+            echo json_encode(['success' => false, 'message' => 'Cannot request punch correction for a future date.']);
+            exit;
+        }
+        if ($corrType === 'missed_out' && !$reqOut) {
+            echo json_encode(['success' => false, 'message' => 'Please enter the requested Check-Out time.']);
+            exit;
+        }
+        if ($corrType === 'missed_in' && !$reqIn) {
+            echo json_encode(['success' => false, 'message' => 'Please enter the requested Check-In time.']);
+            exit;
+        }
+        if ($corrType === 'both' && (!$reqIn || !$reqOut)) {
+            echo json_encode(['success' => false, 'message' => 'Please enter both Check-In and Check-Out times.']);
+            exit;
+        }
+        if ($corrType === 'time_adjustment' && !$reqIn && !$reqOut) {
+            echo json_encode(['success' => false, 'message' => 'Please enter at least one corrected time (Check-In or Check-Out).']);
+            exit;
+        }
+        if (!$reason) {
+            echo json_encode(['success' => false, 'message' => 'Please provide a brief reason for the missed punch.']);
+            exit;
+        }
+
+        // Prevent duplicate active pending request for the same employee & date
+        $stmtDup = $pdo->prepare("
+            SELECT id FROM hr_punch_corrections
+            WHERE employee_id = ? AND correction_date = ? AND status IN ('pending', 'approved_by_hod')
+            LIMIT 1
+        ");
+        $stmtDup->execute([$empId, $corrDate]);
+        if ($stmtDup->fetchColumn()) {
+            echo json_encode(['success' => false, 'message' => 'A pending punch correction request already exists for this date.']);
+            exit;
+        }
+
+        // Capture existing daily_sheets times for before/after audit comparison
+        $stmtEx = $pdo->prepare("SELECT check_in_time, check_out_time FROM daily_sheets WHERE employee_id = ? AND sheet_date = ? LIMIT 1");
+        $stmtEx->execute([$empId, $corrDate]);
+        $exRow = $stmtEx->fetch(PDO::FETCH_ASSOC) ?: [];
+        $existingIn = !empty($exRow['check_in_time']) ? trim($exRow['check_in_time']) : null;
+        $existingOut = !empty($exRow['check_out_time']) ? trim($exRow['check_out_time']) : null;
+
+        $initialStatus = ($canManageHr && !empty($data['auto_approve'])) ? 'approved' : 'pending';
+        $actionBy = ($initialStatus === 'approved') ? $currentUserId : null;
+        $actionAt = ($initialStatus === 'approved') ? date('Y-m-d H:i:s') : null;
+
+        $stmt = $pdo->prepare("
+            INSERT INTO hr_punch_corrections
+                (employee_id, correction_date, correction_type, requested_in_time, requested_out_time, existing_in_time, existing_out_time, reason, status, action_by, action_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $stmt->execute([$empId, $corrDate, $corrType, $reqIn, $reqOut, $existingIn, $existingOut, $reason, $initialStatus, $actionBy, $actionAt]);
+        $newId = (int)$pdo->lastInsertId();
+
+        if ($initialStatus === 'approved') {
+            applyApprovedPunchCorrectionToSheet($pdo, [
+                'id' => $newId,
+                'employee_id' => $empId,
+                'correction_date' => $corrDate,
+                'correction_type' => $corrType,
+                'requested_in_time' => $reqIn,
+                'requested_out_time' => $reqOut
+            ], $currentUserId, $currentUserObj['name'] ?? 'HR');
+        }
+
+        echo json_encode([
+            'success' => true,
+            'message' => ($initialStatus === 'approved')
+                ? 'Punch correction approved & Attendance updated automatically!'
+                : 'Missed punch correction request submitted. Forwarded to HOD for endorsement.'
+        ]);
+        break;
+
+    case 'update_punch_correction_status':
+        ensureHrPunchCorrectionsTable($pdo);
+        $reqId = (int)($data['correction_id'] ?? 0);
+        $targetStatus = trim($data['status'] ?? '');
+        $notes = trim($data['admin_notes'] ?? ($data['hod_notes'] ?? ''));
+
+        if (!$reqId) {
+            echo json_encode(['success' => false, 'message' => 'Correction request ID is required.']);
+            exit;
+        }
+
+        $stmtCheck = $pdo->prepare("
+            SELECT pc.*, e.department_id, e.name as employee_name
+            FROM hr_punch_corrections pc
+            JOIN employees e ON pc.employee_id = e.id
+            WHERE pc.id = ?
+        ");
+        $stmtCheck->execute([$reqId]);
+        $req = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+
+        if (!$req) {
+            echo json_encode(['success' => false, 'message' => 'Punch correction request not found.']);
+            exit;
+        }
+
+        $isDeptHod = ($isHod && (int)$req['department_id'] === $userDeptId);
+        if (!$canManageHr && !$isDeptHod) {
+            echo json_encode(['success' => false, 'message' => 'Access Denied: You do not have permission to act on this request.']);
+            exit;
+        }
+
+        if ($targetStatus === 'approved_by_hod') {
+            $stmt = $pdo->prepare("UPDATE hr_punch_corrections SET status = 'approved_by_hod', hod_id = ?, hod_action_at = NOW(), hod_notes = ? WHERE id = ?");
+            $stmt->execute([$currentUserId, $notes, $reqId]);
+            echo json_encode(['success' => true, 'message' => 'Punch correction endorsed by HOD. Forwarded to HR for final approval.', 'status' => 'approved_by_hod']);
+            break;
+        }
+
+        if ($targetStatus === 'approved') {
+            if (!$canManageHr) {
+                echo json_encode(['success' => false, 'message' => 'Access Denied: Only HR Department can grant final approval.']);
+                exit;
+            }
+            $stmt = $pdo->prepare("UPDATE hr_punch_corrections SET status = 'approved', action_by = ?, action_at = NOW(), admin_notes = COALESCE(NULLIF(?, ''), admin_notes) WHERE id = ?");
+            $stmt->execute([$currentUserId, $notes, $reqId]);
+
+            applyApprovedPunchCorrectionToSheet($pdo, $req, $currentUserId, $currentUserObj['name'] ?? 'HR');
+
+            echo json_encode(['success' => true, 'message' => 'Punch correction approved by HR & synced to Attendance!', 'status' => 'approved']);
+            break;
+        }
+
+        if ($targetStatus === 'rejected') {
+            if ($isDeptHod && !$canManageHr) {
+                $stmt = $pdo->prepare("UPDATE hr_punch_corrections SET status = 'rejected', hod_id = ?, hod_action_at = NOW(), hod_notes = ? WHERE id = ?");
+                $stmt->execute([$currentUserId, $notes, $reqId]);
+                $msg = 'Punch correction rejected by HOD.';
+            } else {
+                $stmt = $pdo->prepare("UPDATE hr_punch_corrections SET status = 'rejected', action_by = ?, action_at = NOW(), admin_notes = ? WHERE id = ?");
+                $stmt->execute([$currentUserId, $notes, $reqId]);
+                $msg = 'Punch correction rejected by HR.';
+            }
+            echo json_encode(['success' => true, 'message' => $msg, 'status' => 'rejected']);
+            break;
+        }
+
+        echo json_encode(['success' => false, 'message' => 'Invalid target status.']);
+        break;
+
+    case 'delete_punch_correction':
+        ensureHrPunchCorrectionsTable($pdo);
+        $reqId = (int)($data['correction_id'] ?? 0);
+        $stmtCheck = $pdo->prepare("SELECT * FROM hr_punch_corrections WHERE id = ?");
+        $stmtCheck->execute([$reqId]);
+        $req = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+
+        if (!$req) {
+            echo json_encode(['success' => false, 'message' => 'Request not found.']);
+            exit;
+        }
+        if (!$canManageHr && (int)$req['employee_id'] !== (int)$currentUserId) {
+            echo json_encode(['success' => false, 'message' => 'Access denied.']);
+            exit;
+        }
+        if (!$canManageHr && !in_array($req['status'], ['pending', 'approved_by_hod'], true)) {
+            echo json_encode(['success' => false, 'message' => 'Only pending correction requests can be cancelled.']);
+            exit;
+        }
+
+        $pdo->prepare("DELETE FROM hr_punch_corrections WHERE id = ?")->execute([$reqId]);
+        echo json_encode(['success' => true, 'message' => 'Punch correction request removed.']);
         break;
 
     case 'get_profiles':

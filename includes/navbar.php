@@ -217,6 +217,11 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : ($isHodNav ? 'atten
                 <span class="nav-label">Leave Portal</span>
                 <span class="nav-badge badge-warning pending-leaves-badge" style="display: none; background: #ea580c; color: #fff;">0</span>
             </a>
+            <a href="punch_corrections.php" class="nav-btn <?= ($activeNavPage === 'punch_corrections') ? 'active' : '' ?>" data-tab="tab-hr-punch-corrections" data-route="punch_corrections">
+                <span class="nav-icon">⏱️</span>
+                <span class="nav-label">Punch Corrections</span>
+                <span class="nav-badge badge-warning pending-punch-badge" style="display: none; background: #d97706; color: #fff;">0</span>
+            </a>
             <a href="loans.php" class="nav-btn <?= ($activeNavPage === 'loans') ? 'active' : '' ?>" data-tab="tab-hr-loans" data-route="loans">
                 <span class="nav-icon">💳</span>
                 <span class="nav-label">Advance Salary</span>
@@ -313,6 +318,11 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : ($isHodNav ? 'atten
                 <span class="nav-icon">🏖️</span>
                 <span class="nav-label">Leave Portal</span>
                 <span class="nav-badge badge-warning pending-leaves-badge" style="display: none; background: #ea580c; color: #fff;">0</span>
+            </a>
+            <a href="punch_corrections.php" class="nav-btn <?= ($activeNavPage === 'punch_corrections') ? 'active' : '' ?>" data-tab="tab-hr-punch-corrections" data-route="punch_corrections">
+                <span class="nav-icon">⏱️</span>
+                <span class="nav-label">Punch Corrections</span>
+                <span class="nav-badge badge-warning pending-punch-badge" style="display: none; background: #d97706; color: #fff;">0</span>
             </a>
             <a href="loans.php" class="nav-btn <?= ($activeNavPage === 'loans') ? 'active' : '' ?>" data-tab="tab-hr-loans" data-route="loans">
                 <span class="nav-icon">💳</span>
@@ -419,6 +429,11 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : ($isHodNav ? 'atten
                 <span class="nav-label">Leave Portal</span>
                 <span class="nav-badge badge-warning pending-leaves-badge" style="display: none; background: #ea580c; color: #fff;">0</span>
             </a>
+            <a href="punch_corrections.php" class="nav-btn <?= ($activeNavPage === 'punch_corrections') ? 'active' : '' ?>" data-tab="tab-hr-punch-corrections" data-route="punch_corrections">
+                <span class="nav-icon">⏱️</span>
+                <span class="nav-label">Punch Corrections</span>
+                <span class="nav-badge badge-warning pending-punch-badge" style="display: none; background: #d97706; color: #fff;">0</span>
+            </a>
             <a href="loans.php" class="nav-btn <?= ($activeNavPage === 'loans') ? 'active' : '' ?>" data-tab="tab-hr-loans" data-route="loans">
                 <span class="nav-icon">💳</span>
                 <span class="nav-label">Advance Salary</span>
@@ -487,6 +502,11 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : ($isHodNav ? 'atten
                 <span class="nav-icon">🏖️</span>
                 <span class="nav-label">Leave Requests</span>
                 <span id="pending-leaves-badge" class="nav-badge badge-warning pending-leaves-badge" style="display: none; background: #ea580c; color: #fff;">0</span>
+            </a>
+            <a href="punch_corrections.php" class="nav-btn <?= ($activeNavPage === 'punch_corrections') ? 'active' : '' ?>" data-tab="tab-hr-punch-corrections" data-route="punch_corrections">
+                <span class="nav-icon">⏱️</span>
+                <span class="nav-label">Punch Corrections</span>
+                <span id="pending-punch-badge" class="nav-badge badge-warning pending-punch-badge" style="display: none; background: #d97706; color: #fff;">0</span>
             </a>
             <a href="loans.php" class="nav-btn <?= ($activeNavPage === 'loans') ? 'active' : '' ?>" data-tab="tab-hr-loans" data-route="loans">
                 <span class="nav-icon">💳</span>

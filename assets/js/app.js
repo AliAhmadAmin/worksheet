@@ -911,10 +911,11 @@ async function updateGlobalSidebarBadges() {
             }
         }
 
-        // 3. Leaves & Advance Salary Badges (For HOD & HR)
+        // 3. Leaves, Punch Corrections & Advance Salary Badges (For HOD & HR)
         const leaveBadges = Array.from(document.querySelectorAll('.pending-leaves-badge, #pending-leaves-badge'));
         const loanBadges = Array.from(document.querySelectorAll('.pending-loans-badge, #pending-loans-badge'));
-        if (leaveBadges.length > 0 || loanBadges.length > 0) {
+        const punchBadges = Array.from(document.querySelectorAll('.pending-punch-badge, #pending-punch-badge'));
+        if (leaveBadges.length > 0 || loanBadges.length > 0 || punchBadges.length > 0) {
             const hrRes = await fetch('api/hr.php?action=get_overview');
             const hrData = await hrRes.json();
             if (hrData.success && hrData.overview) {
@@ -927,6 +928,11 @@ async function updateGlobalSidebarBadges() {
                 loanBadges.forEach(badge => {
                     badge.textContent = loanCount;
                     badge.style.display = loanCount > 0 ? 'inline-block' : 'none';
+                });
+                const punchCount = parseInt(hrData.overview.pending_punch_corrections) || 0;
+                punchBadges.forEach(badge => {
+                    badge.textContent = punchCount;
+                    badge.style.display = punchCount > 0 ? 'inline-block' : 'none';
                 });
             }
         }
@@ -1357,6 +1363,8 @@ const PAGE_ROUTE_MAP = {
     'tab-hr': 'hr.php',
     'tab-hr-leaves': 'leaves.php',
     'tab-leaves': 'leaves.php',
+    'tab-hr-punch-corrections': 'punch_corrections.php',
+    'tab-punch-corrections': 'punch_corrections.php',
     'tab-hr-loans': 'loans.php',
     'tab-loans': 'loans.php',
     'tab-hr-claims': 'claims.php',
@@ -1432,6 +1440,8 @@ async function navigateToTab(tabId, updateHash = true) {
         if (typeof loadHrDashboard === 'function') loadHrDashboard();
     } else if (tabId === 'tab-hr-leaves') {
         if (typeof loadHrLeaves === 'function') loadHrLeaves();
+    } else if (tabId === 'tab-hr-punch-corrections') {
+        if (typeof loadHrPunchCorrections === 'function') loadHrPunchCorrections();
     } else if (tabId === 'tab-hr-loans') {
         if (typeof loadHrLoans === 'function') loadHrLoans();
     } else if (tabId === 'tab-hr-claims') {

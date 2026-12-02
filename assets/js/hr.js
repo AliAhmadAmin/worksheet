@@ -16,6 +16,10 @@ let HrState = {
     claimsFiltered: [],
     claimsPage: 1,
     claimsPageSize: 15,
+    punches: [],
+    punchesFiltered: [],
+    punchesPage: 1,
+    punchesPageSize: 15,
     notices: [],
     fines: [],
     profiles: [],
@@ -97,6 +101,8 @@ async function loadHrDashboard() {
     // Auto load current view if active
     if (document.getElementById('tab-hr-leaves')?.classList.contains('active')) {
         await loadHrLeaves();
+    } else if (document.getElementById('tab-hr-punch-corrections')?.classList.contains('active')) {
+        await loadHrPunchCorrections();
     } else if (document.getElementById('tab-hr-loans')?.classList.contains('active')) {
         await loadHrLoans();
     } else if (document.getElementById('tab-hr-notices')?.classList.contains('active')) {
@@ -148,9 +154,11 @@ async function fetchHrOverview() {
             const inboxLeavesBadge = document.getElementById('hr-inbox-badge-leaves');
             const inboxLoansBadge = document.getElementById('hr-inbox-badge-loans');
             const inboxClaimsBadge = document.getElementById('hr-inbox-badge-claims');
+            const inboxPunchesBadge = document.getElementById('hr-inbox-badge-punches');
             if (inboxLeavesBadge) inboxLeavesBadge.textContent = ov.pending_leaves || 0;
             if (inboxLoansBadge) inboxLoansBadge.textContent = ov.pending_loans || 0;
             if (inboxClaimsBadge) inboxClaimsBadge.textContent = ov.pending_claims || 0;
+            if (inboxPunchesBadge) inboxPunchesBadge.textContent = ov.pending_punch_corrections || 0;
 
             // Update Monthly HR Snapshot (Active Loans & Monthly Fines)
             const activeLoansBalEl = document.getElementById('hr-dash-active-loans-bal');
@@ -184,6 +192,13 @@ async function fetchHrOverview() {
                 badge.style.display = claimsCount > 0 ? 'inline-block' : 'none';
             });
 
+            const navPunchBadges = Array.from(document.querySelectorAll('.pending-punch-badge, #pending-punch-badge'));
+            const punchCount = parseInt(ov.pending_punch_corrections) || 0;
+            navPunchBadges.forEach(badge => {
+                badge.textContent = punchCount;
+                badge.style.display = punchCount > 0 ? 'inline-block' : 'none';
+            });
+
             // 2. Company-Wide Monthly Leave Analytics
             const compLeaves = ov.company_leave_stats || {};
             const compCas = document.getElementById('hr-dash-company-casual');
@@ -207,6 +222,7 @@ async function fetchHrOverview() {
             renderDashboardPendingQueue(ov.pending_leaves_list || []);
             renderDashboardPendingLoansQueue(ov.pending_loans_list || []);
             renderDashboardPendingClaimsQueue(ov.pending_claims_list || []);
+            renderDashboardPendingPunchesQueue(ov.pending_punch_corrections_list || []);
 
             // 4. Render Today's On-Leave Staff
             renderDashboardOnLeaveRoster(ov.today_on_leave_staff || []);
@@ -270,11 +286,12 @@ function formatLeaveDaysBadge(daysCount, leaveType) {
 }
 
 function switchHrInboxTab(tabKey) {
-    const tabs = ['leaves', 'loans', 'claims'];
+    const tabs = ['leaves', 'loans', 'claims', 'punches'];
     const paneMap = {
-        leaves: { elId: 'hr-dash-pending-list', href: 'leaves.php', label: 'View All Leaves →' },
-        loans: { elId: 'hr-dash-pending-loans-list', href: 'loans.php', label: 'View All Loans →' },
-        claims: { elId: 'hr-dash-pending-claims-list', href: 'claims.php', label: 'View All Claims →' }
+        leaves:  { elId: 'hr-dash-pending-list', href: 'leaves.php', label: 'View All Leaves →' },
+        loans:   { elId: 'hr-dash-pending-loans-list', href: 'loans.php', label: 'View All Loans →' },
+        claims:  { elId: 'hr-dash-pending-claims-list', href: 'claims.php', label: 'View All Claims →' },
+        punches: { elId: 'hr-dash-pending-punches-list', href: 'punch_corrections.php', label: 'View All Corrections →' }
     };
 
     tabs.forEach(t => {
@@ -1146,9 +1163,36 @@ async function populateHrEmployeeDropdowns() {
         });
     }
 
+    // Filter dropdown in Punch Corrections table
+    const punchEmpFilter = document.getElementById('hr-punch-emp-filter');
+    if (punchEmpFilter) {
+        const currentVal = punchEmpFilter.value;
+        punchEmpFilter.innerHTML = '<option value="">👤 All Employees</option>';
+        employees.forEach(emp => {
+            const opt = document.createElement('option');
+            opt.value = emp.id;
+            opt.textContent = `${emp.name} (${emp.designation || 'Staff'})`;
+            punchEmpFilter.appendChild(opt);
+        });
+        punchEmpFilter.value = currentVal;
+    }
+
+    // Modal employee picker for Punch Corrections (searchable combobox)
+    const modalPunchEmpInput = document.getElementById('hr-punch-form-emp-id');
+    if (modalPunchEmpInput) {
+        const defaultEmpId = modalPunchEmpInput.value || (AppState.currentUser ? AppState.currentUser.id : (employees[0]?.id || ''));
+        if (defaultEmpId && typeof selectHrPunchEmployee === 'function') {
+            selectHrPunchEmployee(defaultEmpId, false, false);
+        }
+        if (typeof renderHrPunchEmpDropdownList === 'function') {
+            renderHrPunchEmpDropdownList('');
+        }
+    }
+
     // Populate Department filters across all HR subtabs
     const deptDropdownIds = [
         'hr-leave-dept-filter',
+        'hr-punch-dept-filter',
         'hr-loan-dept-filter',
         'hr-claims-dept-filter',
         'hr-notice-dept-filter',
@@ -5333,4 +5377,651 @@ function exportPayrollCSV() {
     URL.revokeObjectURL(url);
     showToast(`Payroll sheet exported successfully for ${month}!`, "success");
 }
+
+
+// ================= 8. MISSED PUNCH & ATTENDANCE CORRECTION REQUESTS =================
+
+function getPunchCorrectionTypeMeta(cType) {
+    const key = String(cType || 'missed_out').toLowerCase().trim();
+    const map = {
+        missed_out:      { label: '⚠️ Missed Check-Out', bg: 'rgba(245, 158, 11, 0.12)', color: '#b45309', border: 'rgba(245, 158, 11, 0.35)' },
+        missed_in:       { label: '🟢 Missed Check-In',  bg: 'rgba(16, 185, 129, 0.12)', color: '#059669', border: 'rgba(16, 185, 129, 0.35)' },
+        both:            { label: '🔄 Both In & Out',    bg: 'rgba(139, 92, 246, 0.12)', color: '#7c3aed', border: 'rgba(139, 92, 246, 0.35)' },
+        time_adjustment: { label: '✏️ Time Adjustment',  bg: 'rgba(59, 130, 246, 0.12)', color: '#2563eb', border: 'rgba(59, 130, 246, 0.35)' }
+    };
+    return map[key] || map.missed_out;
+}
+
+function renderDashboardPendingPunchesQueue(punchesList) {
+    const container = document.getElementById('hr-dash-pending-punches-list');
+    if (!container) return;
+
+    if (!punchesList || punchesList.length === 0) {
+        container.innerHTML = `
+            <div style="text-align: center; padding: 22px 15px; color: var(--text-muted); background: var(--bg-card-elevated); border-radius: var(--radius-md); border: 1px dashed var(--border-color);">
+                <span style="font-size: 20px;">⏱️</span>
+                <div style="font-weight: 700; font-size: 13px; margin-top: 2px; color: var(--text-main);">No Pending Punch Corrections</div>
+                <div style="font-size: 11px; color: var(--text-muted);">All missed biometric punch requests are processed.</div>
+            </div>
+        `;
+        return;
+    }
+
+    const { isAdmin, isHodOnly, currentUserId, userDeptId } = getHrDashboardRoleFlags();
+    let html = '';
+
+    punchesList.forEach(p => {
+        const avatarInitial = p.employee_name ? p.employee_name.charAt(0).toUpperCase() : '👤';
+        const avatarHtml = p.avatar
+            ? `<img src="${escapeHtml(p.avatar)}" style="width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" alt="${escapeHtml(p.employee_name)}">`
+            : `<div class="user-avatar" style="width: 34px; height: 34px; font-size: 13px; flex-shrink: 0;">${escapeHtml(avatarInitial)}</div>`;
+
+        const isHodForDept = (isHodOnly && p.department_id && p.department_id == userDeptId && p.employee_id != currentUserId);
+        let actionBtnHtml = '';
+        if (isAdmin) {
+            actionBtnHtml = `
+                <div style="display: inline-flex; gap: 6px; align-items: center; flex-wrap: nowrap;">
+                    <button type="button" class="hr-btn-approve" onclick="handlePunchAction(${p.id}, 'approved')" title="Approve & Sync to Attendance">✓ Approve</button>
+                    <button type="button" class="hr-btn-reject" onclick="handlePunchAction(${p.id}, 'rejected')" title="Reject Request">✕ Reject</button>
+                </div>
+            `;
+        } else if (p.status === 'approved_by_hod') {
+            actionBtnHtml = `<span style="font-size: 11px; color: #0284c7; font-weight: 700; white-space: nowrap;">🟡 Awaiting HR</span>`;
+        } else if (p.status === 'pending') {
+            if (isHodForDept) {
+                actionBtnHtml = `
+                    <div style="display: inline-flex; gap: 6px; align-items: center; flex-wrap: nowrap;">
+                        <button type="button" class="hr-btn-approve" onclick="handlePunchAction(${p.id}, 'approved_by_hod')" title="Endorse & Forward to HR">✓ Endorse</button>
+                        <button type="button" class="hr-btn-reject" onclick="handlePunchAction(${p.id}, 'rejected')" title="Reject Request">✕ Reject</button>
+                    </div>
+                `;
+            } else {
+                actionBtnHtml = `<span style="font-size: 11px; color: #f59e0b; font-weight: 700; white-space: nowrap;">⏳ Pending HOD</span>`;
+            }
+        }
+
+        const tMeta = getPunchCorrectionTypeMeta(p.correction_type);
+        const timeParts = [];
+        if (p.requested_in_time) timeParts.push(`In: <b>${escapeHtml(p.requested_in_time)}</b>`);
+        if (p.requested_out_time) timeParts.push(`Out: <b>${escapeHtml(p.requested_out_time)}</b>`);
+
+        html += `
+            <div class="hr-inbox-row">
+                <div style="display: flex; align-items: center; gap: 10px; min-width: 175px; max-width: 215px;">
+                    ${avatarHtml}
+                    <div style="min-width: 0;">
+                        <div style="font-weight: 700; font-size: 13px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(p.employee_name)}</div>
+                        <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(p.designation || 'Staff')} • ${escapeHtml(p.department_name || 'General')}</div>
+                    </div>
+                </div>
+                <div style="flex: 1; min-width: 155px;">
+                    <div style="font-size: 11.5px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        <span style="padding: 1px 7px; border-radius: 6px; background: ${tMeta.bg}; color: ${tMeta.color}; border: 1px solid ${tMeta.border};">${tMeta.label}</span>
+                        <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">• ${escapeHtml(p.correction_date)}</span>
+                        <span style="font-size: 11px; color: var(--primary); font-weight: 700;">• ${timeParts.join(' | ')}</span>
+                    </div>
+                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 3px; line-height: 1.35;">"${escapeHtml(p.reason)}"</div>
+                    ${p.hod_name ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;">HOD Endorsed: ${escapeHtml(p.hod_name)}</div>` : ''}
+                </div>
+                ${actionBtnHtml}
+            </div>
+        `;
+    });
+
+    container.innerHTML = html;
+}
+
+async function loadHrPunchCorrections() {
+    const tbody = document.getElementById('hr-punch-table-body');
+    if (!tbody) return;
+    populateHrEmployeeDropdowns();
+
+    const statusFilter = document.getElementById('hr-punch-status-filter')?.value || 'all';
+    const typeFilter = document.getElementById('hr-punch-type-filter')?.value || 'all';
+    const empFilter = document.getElementById('hr-punch-emp-filter')?.value || '';
+    const dateFrom = document.getElementById('hr-punch-date-from')?.value || '';
+    const dateTo = document.getElementById('hr-punch-date-to')?.value || '';
+
+    let url = `api/hr.php?action=get_punch_corrections&status=${encodeURIComponent(statusFilter)}&correction_type=${encodeURIComponent(typeFilter)}`;
+    if (empFilter) url += `&employee_id=${encodeURIComponent(empFilter)}`;
+    if (dateFrom) url += `&date_from=${encodeURIComponent(dateFrom)}`;
+    if (dateTo) url += `&date_to=${encodeURIComponent(dateTo)}`;
+
+    try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.success) {
+            HrState.punches = data.corrections || [];
+            if (data.current_user) HrState.currentUser = data.current_user;
+
+            // Update 4 Summary KPIs
+            const all = HrState.punches;
+            const kPend = document.getElementById('hr-punch-kpi-pending');
+            const kHod = document.getElementById('hr-punch-kpi-hod');
+            const kApp = document.getElementById('hr-punch-kpi-approved');
+            const kRej = document.getElementById('hr-punch-kpi-rejected');
+            if (kPend) kPend.textContent = all.filter(x => x.status === 'pending').length;
+            if (kHod) kHod.textContent = all.filter(x => x.status === 'approved_by_hod').length;
+            if (kApp) kApp.textContent = all.filter(x => x.status === 'approved').length;
+            if (kRej) kRej.textContent = all.filter(x => x.status === 'rejected').length;
+
+            applyPunchClientFilters();
+        } else {
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #ef4444; padding: 25px;">${escapeHtml(data.message || 'Error loading punch corrections.')}</td></tr>`;
+        }
+    } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #ef4444; padding: 25px;">Network error loading punch corrections.</td></tr>`;
+    }
+}
+
+function applyPunchClientFilters() {
+    const search = (document.getElementById('hr-punch-search')?.value || '').toLowerCase().trim();
+    const dept = (document.getElementById('hr-punch-dept-filter')?.value || '').toLowerCase().trim();
+    const status = document.getElementById('hr-punch-status-filter')?.value || 'all';
+    const type = document.getElementById('hr-punch-type-filter')?.value || 'all';
+    const empId = document.getElementById('hr-punch-emp-filter')?.value || '';
+    const dateFrom = document.getElementById('hr-punch-date-from')?.value || '';
+    const dateTo = document.getElementById('hr-punch-date-to')?.value || '';
+
+    const clearDateBtn = document.getElementById('hr-punch-date-clear-btn');
+    if (clearDateBtn) clearDateBtn.style.display = (dateFrom || dateTo) ? 'inline-block' : 'none';
+
+    const resetBtn = document.getElementById('hr-punch-reset-filters-btn');
+    if (resetBtn) {
+        const isFiltered = !!(search || dept || empId || (status !== 'all' && status !== '') || type !== 'all' || dateFrom || dateTo);
+        resetBtn.style.display = isFiltered ? 'inline-flex' : 'none';
+    }
+
+    let list = HrState.punches || [];
+    if (dept) {
+        list = list.filter(p => (p.department_name || '').toLowerCase() === dept || String(p.department_id) === dept);
+    }
+    if (search) {
+        const cleanQ = search.replace(/[^a-z0-9]/g, '');
+        list = list.filter(p => {
+            const code = (p.emp_code || '').toLowerCase();
+            const cleanCode = code.replace(/[^a-z0-9]/g, '');
+            return (p.employee_name || '').toLowerCase().includes(search) ||
+                   code.includes(search) ||
+                   (cleanQ && cleanCode.includes(cleanQ)) ||
+                   (p.reason || '').toLowerCase().includes(search) ||
+                   (p.department_name || '').toLowerCase().includes(search) ||
+                   (p.correction_date || '').includes(search);
+        });
+    }
+
+    renderPunchCorrectionsTable(list, true);
+}
+
+function clearPunchDates() {
+    if (document.getElementById('hr-punch-date-from')) document.getElementById('hr-punch-date-from').value = '';
+    if (document.getElementById('hr-punch-date-to')) document.getElementById('hr-punch-date-to').value = '';
+    loadHrPunchCorrections();
+}
+
+function resetPunchFilters() {
+    if (document.getElementById('hr-punch-search')) document.getElementById('hr-punch-search').value = '';
+    if (document.getElementById('hr-punch-dept-filter')) document.getElementById('hr-punch-dept-filter').value = '';
+    if (document.getElementById('hr-punch-status-filter')) document.getElementById('hr-punch-status-filter').value = 'all';
+    if (document.getElementById('hr-punch-type-filter')) document.getElementById('hr-punch-type-filter').value = 'all';
+    if (document.getElementById('hr-punch-emp-filter')) document.getElementById('hr-punch-emp-filter').value = '';
+    if (document.getElementById('hr-punch-date-from')) document.getElementById('hr-punch-date-from').value = '';
+    if (document.getElementById('hr-punch-date-to')) document.getElementById('hr-punch-date-to').value = '';
+    loadHrPunchCorrections();
+}
+
+function renderPunchCorrectionsTable(items, resetPage = false) {
+    const tbody = document.getElementById('hr-punch-table-body');
+    const countLabel = document.getElementById('hr-punch-count-label');
+    if (!tbody) return;
+
+    HrState.punchesFiltered = items || [];
+    if (resetPage) HrState.punchesPage = 1;
+    if (countLabel) countLabel.textContent = `Showing ${items.length} request${items.length === 1 ? '' : 's'}`;
+
+    if (!items || items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 36px; color: var(--text-muted);">No missed punch correction requests found.</td></tr>`;
+        renderGenericHrPagination({ containerId: 'hr-punch-pagination', totalItems: 0, currentPage: 1, pageSize: HrState.punchesPageSize, onPageChange: 'changePunchesPage', onPageSizeChange: 'changePunchesPageSize' });
+        return;
+    }
+
+    const pageSize = HrState.punchesPageSize || 15;
+    const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+    if (HrState.punchesPage > totalPages) HrState.punchesPage = totalPages;
+    if (HrState.punchesPage < 1) HrState.punchesPage = 1;
+    const paged = items.slice((HrState.punchesPage - 1) * pageSize, HrState.punchesPage * pageSize);
+
+    renderGenericHrPagination({
+        containerId: 'hr-punch-pagination',
+        totalItems: items.length,
+        currentPage: HrState.punchesPage,
+        pageSize: pageSize,
+        onPageChange: 'changePunchesPage',
+        onPageSizeChange: 'changePunchesPageSize'
+    });
+
+    const { isAdmin, isHodOnly, currentUserId, userDeptId } = getHrDashboardRoleFlags();
+    const statusBadges = {
+        pending:         { label: isHodOnly ? '⏳ Pending' : '⏳ Pending HOD', bg: 'rgba(245, 158, 11, 0.12)', color: '#d97706', border: 'rgba(245, 158, 11, 0.35)' },
+        approved_by_hod: { label: isHodOnly ? '🟡 Sent to HR' : '🟡 Awaiting HR', bg: 'rgba(14, 165, 233, 0.12)', color: '#0284c7', border: 'rgba(14, 165, 233, 0.35)' },
+        approved:        { label: '✅ Approved & Synced', bg: 'rgba(16, 185, 129, 0.12)', color: '#059669', border: 'rgba(16, 185, 129, 0.35)' },
+        rejected:        { label: '❌ Rejected', bg: 'rgba(239, 68, 68, 0.12)', color: '#dc2626', border: 'rgba(239, 68, 68, 0.35)' }
+    };
+
+    let html = '';
+    paged.forEach(p => {
+        const tMeta = getPunchCorrectionTypeMeta(p.correction_type);
+        const sBadge = statusBadges[p.status] || statusBadges.pending;
+        const avatarInitial = p.employee_name ? p.employee_name.charAt(0).toUpperCase() : '👤';
+        const avatarHtml = p.employee_avatar
+            ? `<img src="${escapeHtml(p.employee_avatar)}" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover;" alt="">`
+            : `<div class="user-avatar" style="width: 28px; height: 28px; font-size: 12px;">${escapeHtml(avatarInitial)}</div>`;
+
+        // Build clean Before → After times diff
+        let timesHtml = '';
+        if (p.requested_in_time) {
+            timesHtml += `<div style="font-size: 11.5px; white-space: nowrap;"><span style="color: var(--text-muted); font-weight: 700;">In:</span> <span style="color: var(--text-dim); text-decoration: ${p.existing_in_time ? 'line-through' : 'none'};">${escapeHtml(p.existing_in_time || 'Missing')}</span> → <strong style="color: #059669;">${escapeHtml(p.requested_in_time)}</strong></div>`;
+        }
+        if (p.requested_out_time) {
+            timesHtml += `<div style="font-size: 11.5px; white-space: nowrap; margin-top: 2px;"><span style="color: var(--text-muted); font-weight: 700;">Out:</span> <span style="color: var(--text-dim); text-decoration: ${p.existing_out_time ? 'line-through' : 'none'};">${escapeHtml(p.existing_out_time || 'Missing')}</span> → <strong style="color: #2563eb;">${escapeHtml(p.requested_out_time)}</strong></div>`;
+        }
+
+        const isDeptStaff = (p.department_id && p.department_id == userDeptId);
+        let actionHtml = '';
+        if (isAdmin) {
+            if (p.status === 'pending' || p.status === 'approved_by_hod') {
+                actionHtml = `
+                    <div style="display: inline-flex; gap: 5px; justify-content: center; align-items: center;">
+                        <button type="button" class="btn btn-success" style="padding: 4px 9px; font-size: 11px; font-weight: 700;" onclick="handlePunchAction(${p.id}, 'approved')" title="Approve & Sync to Attendance">✓ HR</button>
+                        <button type="button" class="btn btn-danger" style="padding: 4px 9px; font-size: 11px; font-weight: 700;" onclick="handlePunchAction(${p.id}, 'rejected')" title="Reject">✕ Reject</button>
+                    </div>
+                `;
+            } else {
+                actionHtml = `<button type="button" class="btn-icon-del" style="padding: 3px 6px;" onclick="handleDeletePunch(${p.id})" title="Delete record">🗑️</button>`;
+            }
+        } else if (isHodOnly && isDeptStaff && p.employee_id != currentUserId) {
+            if (p.status === 'pending') {
+                actionHtml = `
+                    <div style="display: inline-flex; gap: 5px; justify-content: center; align-items: center;">
+                        <button type="button" class="btn btn-success" style="padding: 4px 9px; font-size: 11px; font-weight: 700;" onclick="handlePunchAction(${p.id}, 'approved_by_hod')" title="Endorse & Forward to HR">✓ Endorse</button>
+                        <button type="button" class="btn btn-danger" style="padding: 4px 9px; font-size: 11px; font-weight: 700;" onclick="handlePunchAction(${p.id}, 'rejected')" title="Reject">✕ Reject</button>
+                    </div>
+                `;
+            } else {
+                actionHtml = `<span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">${p.status === 'approved' ? '✅ Synced' : (p.status === 'approved_by_hod' ? '✓ Sent to HR' : 'Closed')}</span>`;
+            }
+        } else if (p.employee_id == currentUserId && (p.status === 'pending' || p.status === 'approved_by_hod')) {
+            actionHtml = `<button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; color: #ef4444; border-color: #ef4444;" onclick="handleDeletePunch(${p.id})">Cancel</button>`;
+        } else {
+            actionHtml = `<span style="font-size: 11px; color: var(--text-muted);">Completed</span>`;
+        }
+
+        html += `
+            <tr>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        ${avatarHtml}
+                        <div>
+                            <div style="font-weight: 700; font-size: 13px; color: var(--text-main);">${escapeHtml(p.employee_name)}</div>
+                            <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(p.employee_designation || 'Staff')} • ${escapeHtml(p.department_name || 'General')}</div>
+                        </div>
+                    </div>
+                </td>
+                <td style="font-weight: 700; font-size: 12.5px; white-space: nowrap;">${escapeHtml(p.correction_date)}</td>
+                <td>
+                    <span style="display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; white-space: nowrap; background: ${tMeta.bg}; color: ${tMeta.color}; border: 1px solid ${tMeta.border};">${tMeta.label}</span>
+                </td>
+                <td>${timesHtml || '<span style="color: var(--text-dim);">-</span>'}</td>
+                <td>
+                    <div style="font-size: 12px; color: var(--text-main);">${escapeHtml(p.reason)}</div>
+                    ${p.hod_name ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;"><b>HOD:</b> ${escapeHtml(p.hod_name)}${p.hod_notes ? ' — "' + escapeHtml(p.hod_notes) + '"' : ''}</div>` : ''}
+                    ${p.admin_notes ? `<div style="font-size: 10.5px; color: #6366f1; margin-top: 2px;"><b>HR:</b> ${escapeHtml(p.admin_notes)}</div>` : ''}
+                </td>
+                <td style="text-align: center; white-space: nowrap;">
+                    <span style="display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; background: ${sBadge.bg}; color: ${sBadge.color}; border: 1px solid ${sBadge.border};">${sBadge.label}</span>
+                </td>
+                <td style="text-align: center; white-space: nowrap;">${actionHtml}</td>
+            </tr>
+        `;
+    });
+
+    tbody.innerHTML = html;
+}
+
+window.changePunchesPage = function(page) {
+    HrState.punchesPage = page;
+    renderPunchCorrectionsTable(HrState.punchesFiltered || HrState.punches, false);
+};
+window.changePunchesPageSize = function(size) {
+    HrState.punchesPageSize = size;
+    HrState.punchesPage = 1;
+    renderPunchCorrectionsTable(HrState.punchesFiltered || HrState.punches, false);
+};
+
+// Searchable Employee Picker for Punch Correction Modal
+function renderHrPunchEmpDropdownList(searchQuery = '') {
+    const listEl = document.getElementById('hr-punch-emp-dropdown-list');
+    if (!listEl) return;
+    const employees = AppState.employees || [];
+    const selectedId = String(document.getElementById('hr-punch-form-emp-id')?.value || '');
+    const q = String(searchQuery || '').toLowerCase().trim();
+    const cleanQ = q.replace(/[^a-z0-9]/g, '');
+
+    const matches = employees.filter(emp => {
+        if (!q) return true;
+        const name = (emp.name || '').toLowerCase();
+        const code = (emp.emp_code || '').toLowerCase();
+        const cleanCode = code.replace(/[^a-z0-9]/g, '');
+        return name.includes(q) || code.includes(q) || (cleanQ && cleanCode.includes(cleanQ)) || (emp.designation || '').toLowerCase().includes(q) || (emp.department_name || '').toLowerCase().includes(q);
+    });
+
+    if (matches.length === 0) {
+        listEl.innerHTML = `<div style="padding: 12px; text-align: center; color: var(--text-muted); font-size: 12px;">No matching employees found</div>`;
+        return;
+    }
+
+    listEl.innerHTML = '';
+    matches.slice(0, 80).forEach(emp => {
+        const isSelected = String(emp.id) === selectedId;
+        const item = document.createElement('div');
+        item.className = `searchable-emp-item ${isSelected ? 'selected' : ''}`;
+        item.style.cssText = 'display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 12.5px;';
+        const initial = emp.name ? emp.name.charAt(0).toUpperCase() : '👤';
+        const avatarHtml = emp.avatar
+            ? `<img src="${escapeHtml(emp.avatar)}" style="width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex-shrink: 0;">`
+            : `<div class="user-avatar" style="width: 26px; height: 26px; font-size: 11px; flex-shrink: 0;">${escapeHtml(initial)}</div>`;
+        const codeChip = emp.emp_code ? `<span style="font-size: 10px; font-weight: 700; color: var(--primary); background: rgba(16, 185, 129, 0.1); padding: 1px 5px; border-radius: 4px; margin-left: 4px;">${escapeHtml(emp.emp_code)}</span>` : '';
+
+        item.innerHTML = `
+            ${avatarHtml}
+            <div style="flex: 1; min-width: 0;">
+                <div style="font-weight: 700; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(emp.name)}${codeChip}</div>
+                <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(emp.designation || 'Staff')} • ${escapeHtml(emp.department_name || 'General')}</div>
+            </div>
+            ${isSelected ? '<span style="color: var(--primary); font-weight: 800; font-size: 13px;">✓</span>' : ''}
+        `;
+        item.onclick = () => selectHrPunchEmployee(emp.id, true, true);
+        listEl.appendChild(item);
+    });
+}
+
+function selectHrPunchEmployee(empId, closeMenu = true, refreshSnap = true) {
+    const hiddenInput = document.getElementById('hr-punch-form-emp-id');
+    const selectedLabel = document.getElementById('hr-punch-emp-selected-name');
+    const avatarEl = document.getElementById('hr-punch-emp-avatar');
+    const menu = document.getElementById('hr-punch-emp-dropdown-menu');
+
+    const emp = (AppState.employees || []).find(e => String(e.id) === String(empId)) || null;
+    if (hiddenInput) hiddenInput.value = emp ? emp.id : (empId || '');
+    if (selectedLabel) {
+        selectedLabel.textContent = emp ? `${emp.emp_code ? '[' + emp.emp_code + '] ' : ''}${emp.name} (${emp.designation || 'Staff'})` : '-- Select Employee --';
+    }
+    if (avatarEl) {
+        if (emp && emp.avatar) avatarEl.innerHTML = `<img src="${escapeHtml(emp.avatar)}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" alt="">`;
+        else avatarEl.textContent = (emp && emp.name) ? emp.name.charAt(0).toUpperCase() : '👤';
+    }
+    if (closeMenu && menu) menu.style.display = 'none';
+    if (refreshSnap) fetchPunchDaySnapshot();
+}
+
+function toggleHrPunchEmpDropdown() {
+    const menu = document.getElementById('hr-punch-emp-dropdown-menu');
+    const input = document.getElementById('hr-punch-emp-search-input');
+    if (!menu) return;
+    const isOpen = menu.style.display === 'block';
+    if (isOpen) {
+        menu.style.display = 'none';
+    } else {
+        menu.style.display = 'block';
+        if (input) {
+            input.value = '';
+            renderHrPunchEmpDropdownList('');
+            setTimeout(() => input.focus(), 30);
+        }
+    }
+}
+
+function filterHrPunchEmpDropdown(val) {
+    renderHrPunchEmpDropdownList(val);
+}
+
+if (!window._hrPunchEmpOutsideClickBound) {
+    window._hrPunchEmpOutsideClickBound = true;
+    document.addEventListener('click', function(e) {
+        const wrapper = document.getElementById('hr-punch-emp-search-wrapper');
+        const menu = document.getElementById('hr-punch-emp-dropdown-menu');
+        if (wrapper && menu && menu.style.display === 'block' && !wrapper.contains(e.target)) {
+            menu.style.display = 'none';
+        }
+    });
+}
+
+function setPunchFormTimePreset(field, hhmm) {
+    const el = document.getElementById(field === 'in' ? 'hr-punch-form-in-time' : 'hr-punch-form-out-time');
+    if (el) el.value = hhmm;
+}
+
+function onPunchFormTypeChange() {
+    const cType = document.getElementById('hr-punch-form-type')?.value || 'missed_out';
+    const inGroup = document.getElementById('hr-punch-in-group');
+    const outGroup = document.getElementById('hr-punch-out-group');
+    const inInput = document.getElementById('hr-punch-form-in-time');
+    const outInput = document.getElementById('hr-punch-form-out-time');
+
+    if (inGroup) {
+        const showIn = (cType === 'missed_in' || cType === 'both' || cType === 'time_adjustment');
+        inGroup.style.display = showIn ? 'block' : 'none';
+        if (inInput) inInput.required = (cType === 'missed_in' || cType === 'both');
+    }
+    if (outGroup) {
+        const showOut = (cType === 'missed_out' || cType === 'both' || cType === 'time_adjustment');
+        outGroup.style.display = showOut ? 'block' : 'none';
+        if (outInput) outInput.required = (cType === 'missed_out' || cType === 'both');
+    }
+}
+
+async function fetchPunchDaySnapshot() {
+    const box = document.getElementById('hr-punch-snapshot-box');
+    const dateVal = document.getElementById('hr-punch-form-date')?.value;
+    const empId = document.getElementById('hr-punch-form-emp-id')?.value || AppState.currentUser?.id || '';
+    if (!box || !dateVal) return;
+
+    box.innerHTML = `<span style="color: var(--text-muted); font-weight: 600;">Checking attendance record for ${escapeHtml(dateVal)}...</span>`;
+    try {
+        const res = await fetch(`api/hr.php?action=get_punch_day_snapshot&employee_id=${encodeURIComponent(empId)}&date=${encodeURIComponent(dateVal)}`);
+        const data = await res.json();
+        const s = data.snapshot;
+        if (!s || (!s.check_in_time && !s.check_out_time)) {
+            box.innerHTML = `
+                <span style="color: #dc2626; font-weight: 700;">⚪ No punch recorded on ${escapeHtml(dateVal)}</span>
+                <span style="font-size: 11px; color: var(--text-muted);">Both Check-In &amp; Check-Out are empty</span>
+            `;
+        } else {
+            const inTxt = s.check_in_time ? `<strong style="color: #059669;">${escapeHtml(s.check_in_time)}</strong>` : `<strong style="color: #d97706;">⚠️ Missing</strong>`;
+            const outTxt = s.check_out_time ? `<strong style="color: #2563eb;">${escapeHtml(s.check_out_time)}</strong>` : `<strong style="color: #d97706;">⚠️ Missing</strong>`;
+            box.innerHTML = `
+                <span style="font-weight: 700; color: var(--text-main);">Recorded (${escapeHtml(dateVal)}):</span>
+                <span>In: ${inTxt} &nbsp;•&nbsp; Out: ${outTxt}${s.total_duty_hours ? ' &nbsp;•&nbsp; Duty: <b>' + escapeHtml(s.total_duty_hours) + '</b>' : ''}</span>
+            `;
+        }
+    } catch (e) {
+        box.innerHTML = `<span style="color: var(--text-muted);">Could not load current punch snapshot.</span>`;
+    }
+}
+
+async function openApplyPunchModal(prefillDate = null, prefillType = 'missed_out') {
+    await populateHrEmployeeDropdowns();
+    const { isAdmin, currentUser } = getHrDashboardRoleFlags();
+
+    // Default to yesterday if no prefillDate (most missed checkouts are realized the next day)
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    const defaultDate = prefillDate || `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    const dateInput = document.getElementById('hr-punch-form-date');
+    const typeSelect = document.getElementById('hr-punch-form-type');
+    const inInput = document.getElementById('hr-punch-form-in-time');
+    const outInput = document.getElementById('hr-punch-form-out-time');
+    const reasonInput = document.getElementById('hr-punch-form-reason');
+    const autoAppWrap = document.getElementById('hr-punch-form-auto-approve-wrapper');
+    const autoAppInput = document.getElementById('hr-punch-form-auto-approve');
+    const empWrap = document.getElementById('hr-punch-form-emp-wrapper');
+
+    if (dateInput) dateInput.value = defaultDate;
+    if (typeSelect) typeSelect.value = prefillType || 'missed_out';
+    if (inInput) inInput.value = '';
+    if (outInput) outInput.value = '';
+    if (reasonInput) reasonInput.value = '';
+    if (autoAppInput) autoAppInput.checked = false;
+    if (autoAppWrap) autoAppWrap.style.display = isAdmin ? 'block' : 'none';
+    if (empWrap) empWrap.style.display = isAdmin ? 'block' : 'none';
+
+    if (currentUser && currentUser.id) {
+        selectHrPunchEmployee(currentUser.id, true, false);
+    }
+
+    onPunchFormTypeChange();
+    openModal('hr-punch-correction-modal');
+    fetchPunchDaySnapshot();
+}
+
+async function handleApplyPunchSubmit(e) {
+    if (e) e.preventDefault();
+    const empId = document.getElementById('hr-punch-form-emp-id')?.value || AppState.currentUser?.id;
+    const correctionDate = document.getElementById('hr-punch-form-date')?.value;
+    const correctionType = document.getElementById('hr-punch-form-type')?.value || 'missed_out';
+    const inTime = document.getElementById('hr-punch-form-in-time')?.value || '';
+    const outTime = document.getElementById('hr-punch-form-out-time')?.value || '';
+    const reason = (document.getElementById('hr-punch-form-reason')?.value || '').trim();
+    const autoApprove = document.getElementById('hr-punch-form-auto-approve')?.checked ? 1 : 0;
+
+    if (!correctionDate || !reason) {
+        showToast('Please select a date and provide a reason.', 'error');
+        return;
+    }
+
+    try {
+        const res = await fetch('api/hr.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'apply_punch_correction',
+                employee_id: empId,
+                correction_date: correctionDate,
+                correction_type: correctionType,
+                requested_in_time: inTime,
+                requested_out_time: outTime,
+                reason: reason,
+                auto_approve: autoApprove
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message || 'Punch correction submitted!', 'success');
+            closeModal('hr-punch-correction-modal');
+            await fetchHrOverview();
+            await loadHrPunchCorrections();
+            if (typeof updateGlobalSidebarBadges === 'function') updateGlobalSidebarBadges();
+        } else {
+            showToast(data.message || 'Failed to submit request.', 'error');
+        }
+    } catch (err) {
+        showToast('Network error submitting punch correction.', 'error');
+    }
+}
+
+async function handlePunchAction(correctionId, status) {
+    let notes = '';
+    if (status === 'rejected') {
+        const input = await showPromptDialog({
+            title: 'Reject Punch Correction',
+            message: 'Please provide a brief reason for rejecting this correction request:',
+            placeholder: 'e.g. Shift timing mismatch, no worksheet activity found...',
+            confirmText: 'Reject Request'
+        });
+        if (input === null) return;
+        notes = input;
+    } else if (status === 'approved_by_hod') {
+        const input = await showPromptDialog({
+            title: 'HOD Endorsement Note',
+            message: 'Optional confirmation note for HR approval:',
+            defaultValue: 'Verified — employee was on duty',
+            confirmText: 'Endorse Correction'
+        });
+        if (input === null) return;
+        notes = input;
+    }
+
+    try {
+        const res = await fetch('api/hr.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'update_punch_correction_status',
+                correction_id: correctionId,
+                status: status,
+                admin_notes: notes,
+                hod_notes: notes
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message || 'Punch correction updated!', 'success');
+            await fetchHrOverview();
+            await loadHrPunchCorrections();
+            if (typeof updateGlobalSidebarBadges === 'function') updateGlobalSidebarBadges();
+        } else {
+            showToast(data.message || 'Failed to update punch correction.', 'error');
+        }
+    } catch (err) {
+        showToast('Network error updating punch correction.', 'error');
+    }
+}
+
+async function handleDeletePunch(correctionId) {
+    const confirmed = await showConfirmDialog({
+        title: 'Remove Punch Correction Request',
+        message: 'Are you sure you want to remove this punch correction request?',
+        confirmText: 'Remove',
+        cancelText: 'Cancel',
+        type: 'danger',
+        icon: '🗑️'
+    });
+    if (!confirmed) return;
+
+    try {
+        const res = await fetch('api/hr.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'delete_punch_correction', correction_id: correctionId })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message || 'Removed.', 'info');
+            await fetchHrOverview();
+            await loadHrPunchCorrections();
+            if (typeof updateGlobalSidebarBadges === 'function') updateGlobalSidebarBadges();
+        } else {
+            showToast(data.message || 'Failed to delete.', 'error');
+        }
+    } catch (err) {
+        showToast('Network error removing request.', 'error');
+    }
+}
+
+window.loadHrPunchCorrections = loadHrPunchCorrections;
+window.applyPunchClientFilters = applyPunchClientFilters;
+window.clearPunchDates = clearPunchDates;
+window.resetPunchFilters = resetPunchFilters;
+window.openApplyPunchModal = openApplyPunchModal;
+window.handleApplyPunchSubmit = handleApplyPunchSubmit;
+window.handlePunchAction = handlePunchAction;
+window.handleDeletePunch = handleDeletePunch;
+window.onPunchFormTypeChange = onPunchFormTypeChange;
+window.fetchPunchDaySnapshot = fetchPunchDaySnapshot;
+window.setPunchFormTimePreset = setPunchFormTimePreset;
+window.toggleHrPunchEmpDropdown = toggleHrPunchEmpDropdown;
+window.filterHrPunchEmpDropdown = filterHrPunchEmpDropdown;
+window.selectHrPunchEmployee = selectHrPunchEmployee;
+
 
