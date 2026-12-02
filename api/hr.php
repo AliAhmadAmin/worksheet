@@ -330,8 +330,83 @@ function applyApprovedPunchCorrectionToSheet(PDO $pdo, array $req, $actorId, $ac
     }
 }
 
+/**
+ * Self-healing auto-sync for Advance Salary & Loans against Payroll disbursement cycles.
+ * Salaries for month M are transferred around the 7th–10th of month M+1:
+ *  - On day 1–10 of month C, payroll month (C - 1) is still pending transfer; months <= (C - 2) are settled.
+ *  - On day 11+ of month C, payroll month (C - 1) has been disbursed; months <= (C - 1) are settled.
+ * Also honors any explicitly paid month in hr_payroll immediately.
+ */
+function autoSyncLoansWithPayrollCycle(PDO $pdo) {
+    static $synced = false;
+    if ($synced) return;
+    $synced = true;
+
+    try {
+        $stmtActive = $pdo->query("
+            SELECT id, employee_id, request_type, amount, repayment_months, monthly_deduction, deduction_start_month, paid_amount, status
+            FROM hr_loans
+            WHERE status IN ('approved', 'active')
+        ");
+        $activeLoans = $stmtActive ? $stmtActive->fetchAll(PDO::FETCH_ASSOC) : [];
+        if (empty($activeLoans)) return;
+
+        // Fetch explicitly paid payroll months keyed by employee_id
+        $paidMonthsByEmp = [];
+        try {
+            $stmtPaidPay = $pdo->query("SELECT employee_id, salary_month FROM hr_payroll WHERE payment_status = 'paid'");
+            foreach ($stmtPaidPay->fetchAll(PDO::FETCH_ASSOC) as $pr) {
+                $paidMonthsByEmp[(int)$pr['employee_id']][$pr['salary_month']] = true;
+            }
+        } catch (Throwable $e) {}
+
+        // Latest calendar payroll month already disbursed (salaries transfer ~7th–10th of following month)
+        $todayDay = (int)date('j');
+        $firstOfThisMonth = date('Y-m-01');
+        $latestSettledMonth = ($todayDay <= 10)
+            ? date('Y-m', strtotime($firstOfThisMonth . ' -2 months'))
+            : date('Y-m', strtotime($firstOfThisMonth . ' -1 month'));
+
+        $stmtUpd = $pdo->prepare("UPDATE hr_loans SET paid_amount = ?, status = ? WHERE id = ?");
+
+        foreach ($activeLoans as $ln) {
+            $startMonth = trim($ln['deduction_start_month'] ?? '');
+            if (!preg_match('/^\d{4}-\d{2}$/', $startMonth)) continue;
+
+            $totalAmt = (float)($ln['amount'] ?? 0);
+            $months = max(1, (int)($ln['repayment_months'] ?? 1));
+            $monthlyDed = (float)($ln['monthly_deduction'] ?? ($totalAmt / $months));
+            $currPaid = (float)($ln['paid_amount'] ?? 0);
+            $empId = (int)$ln['employee_id'];
+
+            $settledMonths = 0;
+            for ($i = 0; $i < $months; $i++) {
+                $schedMonth = date('Y-m', strtotime($startMonth . '-01 +' . $i . ' months'));
+                $isPaidInPayroll = !empty($paidMonthsByEmp[$empId][$schedMonth]);
+                $isPastDisbursement = ($schedMonth <= $latestSettledMonth);
+                if ($isPaidInPayroll || $isPastDisbursement) {
+                    $settledMonths++;
+                }
+            }
+
+            if ($settledMonths <= 0) continue;
+
+            $computedPaid = ($settledMonths >= $months) ? $totalAmt : min($totalAmt, round($settledMonths * $monthlyDed, 2));
+            $newPaid = max($currPaid, $computedPaid);
+            $newStatus = ($newPaid >= ($totalAmt - 0.01)) ? 'repaid' : 'approved';
+
+            if ($newStatus !== $ln['status'] || abs($newPaid - $currPaid) >= 0.01) {
+                $stmtUpd->execute([round($newPaid, 2), $newStatus, (int)$ln['id']]);
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('[HR AutoSync Loans] ' . $e->getMessage());
+    }
+}
+
 switch ($action) {
     case 'get_overview':
+        autoSyncLoansWithPayrollCycle($pdo);
         $selectedMonth = $_GET['month'] ?? date('Y-m');
         $todayDate = date('Y-m-d');
 
@@ -1503,6 +1578,7 @@ switch ($action) {
 
 
     case 'get_loans':
+        autoSyncLoansWithPayrollCycle($pdo);
         $empFilter = $_GET['employee_id'] ?? null;
         $statusFilter = $_GET['status'] ?? null;
         $typeFilter = $_GET['request_type'] ?? null;
@@ -1511,7 +1587,7 @@ switch ($action) {
 
         $sql = "
             SELECT l.*, 
-                   CASE WHEN l.status = 'repaid' THEN 0.00 ELSE GREATEST(0.00, (l.amount - l.paid_amount)) END as remaining_amount,
+                   CASE WHEN l.status IN ('repaid', 'waived') THEN 0.00 ELSE GREATEST(0.00, (l.amount - l.paid_amount)) END as remaining_amount,
                    e.name as employee_name, 
                    e.designation as employee_designation,
                    e.avatar as employee_avatar,
@@ -1702,12 +1778,45 @@ switch ($action) {
             exit;
         }
 
-        if (!in_array($status, ['approved', 'rejected', 'repaid', 'pending', 'cancelled'])) {
+        if (!in_array($status, ['approved', 'rejected', 'repaid', 'waived', 'pending', 'cancelled'])) {
             echo json_encode(['success' => false, 'message' => 'Invalid status provided.']);
             exit;
         }
 
-        if ($status === 'repaid') {
+        if ($status === 'waived') {
+            $waiveNote = $notes !== '' ? $notes : 'Waived off by HR / Management';
+            $stmt = $pdo->prepare("
+                UPDATE hr_loans 
+                SET status = 'waived', admin_notes = ?, action_by = ?, action_at = NOW() 
+                WHERE id = ?
+            ");
+            $stmt->execute([$waiveNote, $currentUserId, $loanId]);
+
+            // Sync any unpaid draft payroll rows for this employee so waived deductions clear immediately
+            try {
+                $col = ($loan['request_type'] === 'advance_salary') ? 'advance_salary' : 'loan_deduction';
+                $typeCond = ($loan['request_type'] === 'advance_salary') ? "request_type = 'advance_salary'" : "request_type != 'advance_salary'";
+                $stmtSyncDraft = $pdo->prepare("
+                    UPDATE hr_payroll pay
+                    SET pay.{$col} = COALESCE((
+                        SELECT SUM(l.monthly_deduction)
+                        FROM hr_loans l
+                        WHERE l.employee_id = pay.employee_id
+                          AND l.status IN ('approved', 'active', 'repaid')
+                          AND {$typeCond}
+                          AND l.deduction_start_month <= pay.salary_month
+                          AND PERIOD_DIFF(
+                                CAST(REPLACE(pay.salary_month, '-', '') AS UNSIGNED),
+                                CAST(REPLACE(l.deduction_start_month, '-', '') AS UNSIGNED)
+                              ) < GREATEST(1, l.repayment_months)
+                    ), 0.00)
+                    WHERE pay.employee_id = ?
+                      AND COALESCE(pay.payment_status, 'draft') != 'paid'
+                      AND pay.salary_month >= ?
+                ");
+                $stmtSyncDraft->execute([$loan['employee_id'], $loan['deduction_start_month']]);
+            } catch (Exception $e) {}
+        } elseif ($status === 'repaid') {
             $newPaid = ($paidAmount !== null && $paidAmount > 0) ? $paidAmount : (float)$loan['amount'];
             $stmt = $pdo->prepare("
                 UPDATE hr_loans 
@@ -1750,7 +1859,12 @@ switch ($action) {
             exit;
         }
 
-        if (!$canManageHr && $loan['status'] !== 'pending') {
+        if (in_array($loan['status'], ['approved', 'repaid', 'waived'], true)) {
+            echo json_encode(['success' => false, 'message' => 'Approved, settled, or waived financial records cannot be deleted for payroll audit integrity.']);
+            exit;
+        }
+
+        if (!$canManageHr && !in_array($loan['status'], ['pending', 'approved_by_hod'], true)) {
             echo json_encode(['success' => false, 'message' => 'Only pending requests can be cancelled.']);
             exit;
         }
@@ -2428,8 +2542,10 @@ switch ($action) {
         $whereClauses = ["e.is_active = 1"];
         $params = [
             'month' => $month,
-            'advMonth' => $month,
-            'loanMonth' => $month,
+            'advMonth1' => $month,
+            'advMonth2' => $month,
+            'loanMonth1' => $month,
+            'loanMonth2' => $month,
             'firstDay1' => $firstDay,
             'lastDay1' => $lastDay,
             'firstDay2' => $firstDay,
@@ -2470,8 +2586,14 @@ switch ($action) {
                 COALESCE(pay.food_bills, clm.food_claims, 0.00) as food_bills,
                 COALESCE(pay.bonus, clm.bonus_claims, 0.00) as bonus,
                 pay.bonus_reason,
-                COALESCE(pay.advance_salary, adv_ded.advance_salary, 0.00) as advance_salary,
-                COALESCE(pay.loan_deduction, l_ded.loan_deduction, 0.00) as loan_deduction,
+                CASE
+                    WHEN pay.payment_status = 'paid' THEN COALESCE(pay.advance_salary, 0.00)
+                    ELSE GREATEST(COALESCE(pay.advance_salary, 0.00), COALESCE(adv_ded.advance_salary, 0.00))
+                END as advance_salary,
+                CASE
+                    WHEN pay.payment_status = 'paid' THEN COALESCE(pay.loan_deduction, 0.00)
+                    ELSE GREATEST(COALESCE(pay.loan_deduction, 0.00), COALESCE(l_ded.loan_deduction, 0.00))
+                END as loan_deduction,
                 COALESCE(pay.fines, f_ded.fines, 0.00) as fines,
                 COALESCE(pay.fine_reason, f_ded.fine_reason) as fine_reason,
                 COALESCE(pay.wht_amount, 0.00) as wht_amount,
@@ -2525,17 +2647,19 @@ switch ($action) {
             LEFT JOIN (
                 SELECT employee_id, SUM(monthly_deduction) as advance_salary
                 FROM hr_loans
-                WHERE status IN ('approved', 'active') 
+                WHERE status IN ('approved', 'active', 'repaid') 
                   AND request_type = 'advance_salary'
-                  AND deduction_start_month <= :advMonth
+                  AND deduction_start_month <= :advMonth1
+                  AND PERIOD_DIFF(CAST(REPLACE(:advMonth2, '-', '') AS UNSIGNED), CAST(REPLACE(deduction_start_month, '-', '') AS UNSIGNED)) < GREATEST(1, repayment_months)
                 GROUP BY employee_id
             ) adv_ded ON e.id = adv_ded.employee_id
             LEFT JOIN (
                 SELECT employee_id, SUM(monthly_deduction) as loan_deduction
                 FROM hr_loans
-                WHERE status IN ('approved', 'active') 
+                WHERE status IN ('approved', 'active', 'repaid') 
                   AND request_type != 'advance_salary'
-                  AND deduction_start_month <= :loanMonth
+                  AND deduction_start_month <= :loanMonth1
+                  AND PERIOD_DIFF(CAST(REPLACE(:loanMonth2, '-', '') AS UNSIGNED), CAST(REPLACE(deduction_start_month, '-', '') AS UNSIGNED)) < GREATEST(1, repayment_months)
                 GROUP BY employee_id
             ) l_ded ON e.id = l_ded.employee_id
             LEFT JOIN (
@@ -2728,9 +2852,11 @@ switch ($action) {
                         SELECT id, amount, paid_amount 
                         FROM hr_loans 
                         WHERE employee_id = ? AND request_type = 'advance_salary' AND status IN ('approved', 'active')
+                          AND deduction_start_month <= ?
+                          AND PERIOD_DIFF(CAST(REPLACE(?, '-', '') AS UNSIGNED), CAST(REPLACE(deduction_start_month, '-', '') AS UNSIGNED)) < GREATEST(1, repayment_months)
                         ORDER BY id ASC
                     ");
-                    $stmtAdv->execute([$empId]);
+                    $stmtAdv->execute([$empId, $salaryMonth, $salaryMonth]);
                     $advLoans = $stmtAdv->fetchAll();
 
                     $remainingToDeduct = $advanceSalary;
@@ -2759,9 +2885,11 @@ switch ($action) {
                         SELECT id, amount, paid_amount, monthly_deduction 
                         FROM hr_loans 
                         WHERE employee_id = ? AND request_type != 'advance_salary' AND status IN ('approved', 'active')
+                          AND deduction_start_month <= ?
+                          AND PERIOD_DIFF(CAST(REPLACE(?, '-', '') AS UNSIGNED), CAST(REPLACE(deduction_start_month, '-', '') AS UNSIGNED)) < GREATEST(1, repayment_months)
                         ORDER BY id ASC
                     ");
-                    $stmtLn->execute([$empId]);
+                    $stmtLn->execute([$empId, $salaryMonth, $salaryMonth]);
                     $regLoans = $stmtLn->fetchAll();
 
                     $remainingToDeduct = $loanDeduction;

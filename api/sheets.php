@@ -383,6 +383,25 @@ switch ($action) {
             }
         }
 
+        // Apply date-specific temporary shift override if scheduled for this date
+        try {
+            $ovStmt = $pdo->prepare("
+                SELECT shift_timing FROM duty_roster_overrides
+                WHERE employee_id = ? AND ? BETWEEN start_date AND end_date
+                ORDER BY id DESC LIMIT 1
+            ");
+            $ovStmt->execute([$empId, $date]);
+            $ovShift = $ovStmt->fetchColumn();
+            if (!empty($ovShift)) {
+                $scheduledShift = trim($ovShift);
+                if (strcasecmp($scheduledShift, 'OFF') === 0) {
+                    $isScheduledOff = true;
+                } else {
+                    $isScheduledOff = false;
+                }
+            }
+        } catch (Exception $e) {}
+
         // Determine effective day type:
         // If daily_sheets has an explicit day_type: use it.
         // Else if isScheduledOff and no active check-in exists: automatically default to holiday (rest day).

@@ -156,7 +156,7 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : ($isHodNav ? 'atten
     </div>
 
     <!-- Navigation Menu Scrollable Area -->
-    <nav class="sidebar-nav">
+    <nav class="sidebar-nav" id="app-sidebar-nav" data-portal="<?= htmlspecialchars($currentPortal) ?>">
     <?php if ($currentPortal === 'digital'): ?>
         <?php 
         $isHodNav = in_array($userRole, ['hod', 'deputy_hod']); 
@@ -574,3 +574,46 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : ($isHodNav ? 'atten
         </div>
     </div>
 </aside>
+<script>
+(function() {
+    var nav = document.getElementById('app-sidebar-nav');
+    if (!nav) return;
+    var portal = nav.getAttribute('data-portal') || 'default';
+    var storageKey = 'dp_sidebar_scroll_' + portal;
+
+    // 1. Restore saved scroll position immediately before paint (no flash/jump)
+    try {
+        var saved = sessionStorage.getItem(storageKey);
+        if (saved !== null) {
+            var pos = parseInt(saved, 10);
+            if (!isNaN(pos) && pos >= 0) {
+                nav.scrollTop = pos;
+            }
+        }
+    } catch (e) {}
+
+    // 2. Ensure the active menu item is visible if reached from an external link/dashboard
+    var activeItem = nav.querySelector('.nav-btn.active');
+    if (activeItem) {
+        var navRect = nav.getBoundingClientRect();
+        var itemRect = activeItem.getBoundingClientRect();
+        if (itemRect.top < navRect.top || itemRect.bottom > navRect.bottom) {
+            activeItem.scrollIntoView({ block: 'nearest' });
+        }
+    }
+
+    // 3. Persist scroll position on scroll & link click
+    var saveScroll = function() {
+        try {
+            sessionStorage.setItem(storageKey, String(nav.scrollTop));
+        } catch (e) {}
+    };
+    nav.addEventListener('scroll', saveScroll, { passive: true });
+    nav.addEventListener('click', function(e) {
+        if (e.target && e.target.closest('.nav-btn')) {
+            saveScroll();
+        }
+    });
+    window.addEventListener('pagehide', saveScroll);
+})();
+</script>

@@ -379,7 +379,7 @@ function renderDashboardPendingQueue(pendingList) {
                         ${l.leave_session ? `<span style="color: #d97706; font-weight: 600;">${escapeHtml(l.leave_session)} • </span>` : ''}${l.reference_date ? `<span style="color: #7c3aed; font-weight: 600;">${l.leave_type === 'swapped_off' ? 'With ' : 'Against '}${escapeHtml(l.reference_date)} • </span>` : ''}"${escapeHtml(l.reason)}"
                     </div>
                     ${l.hod_name 
-                        ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;">HOD Endorsed: ${escapeHtml(l.hod_name)}</div>` 
+                        ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;" title="Endorsed by ${escapeHtml(l.hod_name)}">✓ Endorsed by HOD</div>` 
                         : ''
                     }
                 </div>
@@ -460,7 +460,7 @@ function renderDashboardPendingLoansQueue(loanList) {
                         ${typeTitle} • "${escapeHtml(l.reason)}"
                     </div>
                     ${l.hod_name 
-                        ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;">HOD Endorsed: ${escapeHtml(l.hod_name)}</div>` 
+                        ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;" title="Endorsed by ${escapeHtml(l.hod_name)}">✓ Endorsed by HOD</div>` 
                         : ''}
                 </div>
 
@@ -1045,20 +1045,28 @@ async function populateHrEmployeeDropdowns() {
         }
     }
 
-    // Modal employee select for Loans
-    const modalLoanEmpSelect = document.getElementById('hr-loan-form-emp-id');
-    if (modalLoanEmpSelect) {
-        const currentVal = modalLoanEmpSelect.value;
-        modalLoanEmpSelect.innerHTML = '';
-        employees.forEach(emp => {
-            const opt = document.createElement('option');
-            opt.value = emp.id;
-            opt.textContent = `${emp.name} (${emp.designation || 'Staff'})`;
-            if (currentVal ? emp.id == currentVal : (AppState.currentUser && emp.id == AppState.currentUser.id)) {
-                opt.selected = true;
+    // Modal employee picker for Loans (searchable combobox)
+    const modalLoanEmpInput = document.getElementById('hr-loan-form-emp-id');
+    if (modalLoanEmpInput) {
+        if (modalLoanEmpInput.tagName === 'SELECT') {
+            const currentVal = modalLoanEmpInput.value;
+            modalLoanEmpInput.innerHTML = '';
+            employees.forEach(emp => {
+                const opt = document.createElement('option');
+                opt.value = emp.id;
+                opt.textContent = `${emp.name} (${emp.designation || 'Staff'})`;
+                if (currentVal ? emp.id == currentVal : (AppState.currentUser && emp.id == AppState.currentUser.id)) {
+                    opt.selected = true;
+                }
+                modalLoanEmpInput.appendChild(opt);
+            });
+        } else {
+            const defaultEmpId = modalLoanEmpInput.value || (AppState.currentUser ? AppState.currentUser.id : (employees[0]?.id || ''));
+            if (defaultEmpId) {
+                selectHrLoanEmployee(defaultEmpId, false);
             }
-            modalLoanEmpSelect.appendChild(opt);
-        });
+            renderHrLoanEmpDropdownList('');
+        }
     }
 
     // Target department select for Notices
@@ -1087,20 +1095,26 @@ async function populateHrEmployeeDropdowns() {
         finesFilter.value = currentVal;
     }
 
-    // Modal employee select for Fines
-    const modalFineEmpSelect = document.getElementById('hr-fine-form-emp-id');
-    if (modalFineEmpSelect) {
-        const currentVal = modalFineEmpSelect.value;
-        modalFineEmpSelect.innerHTML = '';
-        employees.forEach(emp => {
-            const opt = document.createElement('option');
-            opt.value = emp.id;
-            opt.textContent = `${emp.name} (${emp.designation || 'Staff'})`;
-            if (currentVal ? emp.id == currentVal : (AppState.currentUser && emp.id == AppState.currentUser.id)) {
-                opt.selected = true;
-            }
-            modalFineEmpSelect.appendChild(opt);
-        });
+    // Modal employee picker for Fines (searchable combobox)
+    const modalFineEmpInput = document.getElementById('hr-fine-form-emp-id');
+    if (modalFineEmpInput) {
+        if (modalFineEmpInput.tagName === 'SELECT') {
+            const currentVal = modalFineEmpInput.value;
+            modalFineEmpInput.innerHTML = '';
+            employees.forEach(emp => {
+                const opt = document.createElement('option');
+                opt.value = emp.id;
+                opt.textContent = `${emp.name} (${emp.designation || 'Staff'})`;
+                if (currentVal ? emp.id == currentVal : (AppState.currentUser && emp.id == AppState.currentUser.id)) {
+                    opt.selected = true;
+                }
+                modalFineEmpInput.appendChild(opt);
+            });
+        } else {
+            const defaultEmpId = modalFineEmpInput.value || (employees[0]?.id || '');
+            if (defaultEmpId) selectHrFineEmployee(defaultEmpId, false);
+            renderHrFineEmpDropdownList('');
+        }
     }
 
     // Filter dropdown in Show Cause table
@@ -1117,20 +1131,26 @@ async function populateHrEmployeeDropdowns() {
         scFilter.value = currentVal;
     }
 
-    // Modal employee select for Show Cause
-    const modalScEmpSelect = document.getElementById('hr-sc-form-emp-id');
-    if (modalScEmpSelect) {
-        const currentVal = modalScEmpSelect.value;
-        modalScEmpSelect.innerHTML = '';
-        employees.forEach(emp => {
-            const opt = document.createElement('option');
-            opt.value = emp.id;
-            opt.textContent = `${emp.name} (${emp.designation || 'Staff'})`;
-            if (currentVal ? emp.id == currentVal : (AppState.currentUser && emp.id == AppState.currentUser.id)) {
-                opt.selected = true;
-            }
-            modalScEmpSelect.appendChild(opt);
-        });
+    // Modal employee picker for Show Cause (searchable combobox)
+    const modalScEmpInput = document.getElementById('hr-sc-form-emp-id');
+    if (modalScEmpInput) {
+        if (modalScEmpInput.tagName === 'SELECT') {
+            const currentVal = modalScEmpInput.value;
+            modalScEmpInput.innerHTML = '';
+            employees.forEach(emp => {
+                const opt = document.createElement('option');
+                opt.value = emp.id;
+                opt.textContent = `${emp.name} (${emp.designation || 'Staff'})`;
+                if (currentVal ? emp.id == currentVal : (AppState.currentUser && emp.id == AppState.currentUser.id)) {
+                    opt.selected = true;
+                }
+                modalScEmpInput.appendChild(opt);
+            });
+        } else {
+            const defaultEmpId = modalScEmpInput.value || (employees[0]?.id || '');
+            if (defaultEmpId) selectHrScEmployee(defaultEmpId, false);
+            renderHrScEmpDropdownList('');
+        }
     }
 
     // Filter dropdown in Claims table
@@ -1470,14 +1490,8 @@ function renderLeavesTable(leaves, resetPage = false) {
         }
 
         let hodLeaveInfoHtml = '';
-        if (l.status === 'approved' || l.status === 'rejected') {
-            if (l.hod_name) {
-                hodLeaveInfoHtml = `<div style="font-size: 11px; color: #0284c7; margin-top: 3px; font-weight: 600;"><b>HOD Endorsed:</b> ${escapeHtml(l.hod_name)} ${l.hod_notes ? '— "' + escapeHtml(l.hod_notes) + '"' : ''}</div>`;
-            } else {
-                hodLeaveInfoHtml = `<div style="font-size: 11px; color: #dc2626; margin-top: 3px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">⚠️ Not approved by HOD <span style="font-size: 10px; color: var(--text-muted); font-weight: 500;">(Direct HR Approval)</span></div>`;
-            }
-        } else if (l.status === 'approved_by_hod') {
-            hodLeaveInfoHtml = `<div style="font-size: 11px; color: #0284c7; margin-top: 3px; font-weight: 600;"><b>HOD Endorsed:</b> ${escapeHtml(l.hod_name || 'HOD')} ${l.hod_notes ? '— "' + escapeHtml(l.hod_notes) + '"' : ''} <span style="color: #f59e0b; font-weight: 700;">(Pending HR)</span></div>`;
+        if (l.hod_name && ['approved_by_hod', 'approved', 'rejected'].includes(l.status)) {
+            hodLeaveInfoHtml = `<div style="font-size: 10.5px; color: #0284c7; margin-top: 3px; font-weight: 600;" title="Endorsed by ${escapeHtml(l.hod_name)}">✓ Endorsed by HOD</div>`;
         }
 
         html += `
@@ -1513,8 +1527,6 @@ function renderLeavesTable(leaves, resetPage = false) {
                     <span style="display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 10px; border-radius: 12px; font-size: 11.5px; font-weight: 700; white-space: nowrap; background: ${statBadge.bg}; color: ${statBadge.color}; border: 1px solid ${statBadge.border};" title="${l.status === 'approved_by_hod' ? 'Endorsed by HOD (' + (l.hod_name || 'HOD') + ') - Pending HR Final Approval' : ''}">
                         ${statBadge.label}
                     </span>
-                    ${l.status === 'approved' && !l.hod_name ? `<div style="font-size: 10.5px; color: #dc2626; font-weight: 800; margin-top: 3px;">⚠️ Not approved by HOD</div>` : ''}
-                    ${l.status === 'approved' && l.hod_name ? `<div style="font-size: 10px; color: #0284c7; font-weight: 700; margin-top: 2px;">✓ HOD Endorsed</div>` : ''}
                 </td>
                 <td style="text-align: center; white-space: nowrap;">
                     ${actionHtml}
@@ -1887,15 +1899,6 @@ async function handleLeaveAction(leaveId, status) {
         });
         if (input === null) return;
         notes = input;
-    } else if (status === 'approved_by_hod') {
-        const input = await showPromptDialog({
-            title: "HOD Endorsement Note",
-            message: "Optional remarks or recommendation for HR approval:",
-            defaultValue: "Recommended for approval",
-            confirmText: "Endorse Leave"
-        });
-        if (input === null) return;
-        notes = input;
     }
 
     try {
@@ -2119,7 +2122,7 @@ function renderLoansTable(loans, resetPage = false) {
         });
         tbody.innerHTML = `
             <tr>
-                <td colspan="8" style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
+                <td colspan="7" style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
                     <div style="font-size: 32px; margin-bottom: 8px;">💳</div>
                     <div style="font-weight: 700; font-size: 14px;">No loan or advance requests found</div>
                     <div style="font-size: 12px; margin-top: 4px;">Click "+ Request Advance / Loan" above to create an application.</div>
@@ -2157,8 +2160,9 @@ function renderLoansTable(loans, resetPage = false) {
     const statusBadges = {
         pending: { label: isHodOnly ? '⏳ Pending' : '⏳ Pending HOD', bg: 'rgba(245, 158, 11, 0.12)', color: '#f59e0b', border: 'rgba(245, 158, 11, 0.35)' },
         approved_by_hod: { label: isHodOnly ? '🟡 Sent to HR' : '🟡 Awaiting HR', bg: 'rgba(14, 165, 233, 0.12)', color: '#0284c7', border: 'rgba(14, 165, 233, 0.35)' },
-        approved: { label: isHodOnly ? '✅ Approved' : '✅ Active / Approved', bg: 'rgba(16, 185, 129, 0.12)', color: '#10b981', border: 'rgba(16, 185, 129, 0.35)' },
-        repaid: { label: '🎉 Fully Repaid', bg: 'rgba(59, 130, 246, 0.12)', color: '#3b82f6', border: 'rgba(59, 130, 246, 0.35)' },
+        approved: { label: '✅ Approved', bg: 'rgba(16, 185, 129, 0.12)', color: '#059669', border: 'rgba(16, 185, 129, 0.35)' },
+        repaid: { label: '✅ Approved', bg: 'rgba(16, 185, 129, 0.12)', color: '#059669', border: 'rgba(16, 185, 129, 0.35)' },
+        waived: { label: '🎁 Waived Off', bg: 'rgba(139, 92, 246, 0.12)', color: '#7c3aed', border: 'rgba(139, 92, 246, 0.35)' },
         rejected: { label: '❌ Rejected', bg: 'rgba(239, 68, 68, 0.12)', color: '#ef4444', border: 'rgba(239, 68, 68, 0.35)' },
         cancelled: { label: '🚫 Cancelled', bg: 'rgba(107, 114, 128, 0.12)', color: '#6b7280', border: 'rgba(107, 114, 128, 0.35)' }
     };
@@ -2193,16 +2197,15 @@ function renderLoansTable(loans, resetPage = false) {
                 `;
             } else if (l.status === 'approved') {
                 actionHtml = `
-                    <div style="display: inline-flex; gap: 4px; justify-content: center; align-items: center; flex-wrap: nowrap;">
-                        <button type="button" class="btn btn-outline" style="padding: 3px 6px; font-size: 11px; color: #10b981; white-space: nowrap;" onclick="handleLoanAction(${l.id}, 'repaid')" title="Mark as Fully Repaid">
-                            Mark Repaid
-                        </button>
-                        <button type="button" class="btn-icon-del" style="padding: 3px 6px; white-space: nowrap;" onclick="handleDeleteLoan(${l.id})" title="Delete record">🗑️</button>
-                    </div>
+                    <button type="button" class="btn btn-outline" style="padding: 3px 9px; font-size: 11px; font-weight: 700; color: #7c3aed; border-color: rgba(139, 92, 246, 0.38); background: rgba(139, 92, 246, 0.06); white-space: nowrap;" onclick="handleLoanAction(${l.id}, 'waived')" title="Waive off remaining balance (stops payroll deduction)">
+                        Waive Off
+                    </button>
                 `;
+            } else if (l.status === 'repaid' || l.status === 'waived') {
+                actionHtml = `<span style="color: var(--text-muted); font-size: 11px; font-weight: 600; white-space: nowrap;" title="Protected financial payroll record">🔒 Locked</span>`;
             } else {
                 actionHtml = `
-                    <button type="button" class="btn-icon-del" style="padding: 3px 6px; white-space: nowrap;" onclick="handleDeleteLoan(${l.id})" title="Delete record">🗑️</button>
+                    <button type="button" class="btn-icon-del" style="padding: 3px 6px; white-space: nowrap;" onclick="handleDeleteLoan(${l.id})" title="Delete rejected/cancelled request">🗑️</button>
                 `;
             }
         } else if (isHodOnly && isDeptStaff && l.employee_id != currentUserId) {
@@ -2231,14 +2234,37 @@ function renderLoansTable(loans, resetPage = false) {
         }
 
         let hodLoanInfoHtml = '';
-        if (l.status === 'approved' || l.status === 'repaid' || l.status === 'rejected') {
-            if (l.hod_name) {
-                hodLoanInfoHtml = `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;"><b>HOD Endorsed:</b> ${escapeHtml(l.hod_name)} ${l.hod_notes ? '— "' + escapeHtml(l.hod_notes) + '"' : ''}</div>`;
-            } else {
-                hodLoanInfoHtml = `<div style="font-size: 10.5px; color: #dc2626; margin-top: 2px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">⚠️ Not approved by HOD <span style="font-size: 9.5px; color: var(--text-muted); font-weight: 500;">(Direct HR Approval)</span></div>`;
-            }
-        } else if (l.status === 'approved_by_hod') {
-            hodLoanInfoHtml = `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;"><b>HOD Endorsed:</b> ${escapeHtml(l.hod_name || 'HOD')} ${l.hod_notes ? '— "' + escapeHtml(l.hod_notes) + '"' : ''} <span style="color: #f59e0b; font-weight: 700;">(Pending HR)</span></div>`;
+        if (l.hod_name && ['approved_by_hod', 'approved', 'repaid', 'waived', 'rejected'].includes(l.status)) {
+            hodLoanInfoHtml = `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;" title="Endorsed by ${escapeHtml(l.hod_name)}">✓ Endorsed by HOD</div>`;
+        }
+
+        const totalAmt = parseFloat(l.amount || 0);
+        const paidAmt = parseFloat(l.paid_amount || 0);
+        const remAmt = Math.max(0, parseFloat(l.remaining_amount || 0));
+        const repMonths = parseInt(l.repayment_months || 1, 10);
+        const isSingleMonth = (repMonths <= 1);
+        const pctPaid = totalAmt > 0 ? Math.min(100, Math.round((paidAmt / totalAmt) * 100)) : 0;
+
+        let payrollDedHtml = '';
+        if (l.status === 'waived') {
+            payrollDedHtml = `
+                <div style="font-weight: 700; font-size: 12px; color: #7c3aed; white-space: nowrap;">Waived Off</div>
+                <div style="font-size: 10.5px; color: var(--text-muted); white-space: nowrap;">No payroll deduction</div>
+            `;
+        } else if (isSingleMonth) {
+            payrollDedHtml = `
+                <div style="font-weight: 700; font-size: 12px; color: var(--text-main); white-space: nowrap;">${escapeHtml(l.deduction_start_month || '-')} Payroll</div>
+                <div style="font-size: 10.5px; color: ${l.status === 'repaid' ? '#059669' : 'var(--text-muted)'}; font-weight: 600; white-space: nowrap;">${l.status === 'repaid' ? '✓ Settled' : 'Full deduction'}</div>
+            `;
+        } else {
+            payrollDedHtml = `
+                <div style="font-weight: 700; font-size: 12px; color: var(--text-main); white-space: nowrap;">${repMonths} Mo × PKR ${Math.round(parseFloat(l.monthly_deduction || 0)).toLocaleString('en-US')}</div>
+                <div style="font-size: 10.5px; color: var(--text-muted); white-space: nowrap;">Starts: <b style="color: var(--primary);">${escapeHtml(l.deduction_start_month || '-')}</b>${l.status === 'approved' ? ` • Rem: PKR ${Math.round(remAmt).toLocaleString('en-US')}` : (l.status === 'repaid' ? ' • ✓ Settled' : '')}</div>
+                ${(l.status === 'approved' || l.status === 'repaid') ? `
+                <div style="width: 110px; height: 5px; background: rgba(148, 163, 184, 0.22); border-radius: 4px; overflow: hidden; margin-top: 4px;" title="Deducted: PKR ${Math.round(paidAmt).toLocaleString('en-US')} / PKR ${Math.round(totalAmt).toLocaleString('en-US')} (${pctPaid}%)">
+                    <div style="width: ${pctPaid}%; height: 100%; background: ${pctPaid >= 100 ? '#10b981' : '#3b82f6'};"></div>
+                </div>` : ''}
+            `;
         }
 
         html += `
@@ -2257,28 +2283,19 @@ function renderLoansTable(loans, resetPage = false) {
                         ${typeBadge.label}
                     </span>
                 </td>
-                <td style="font-weight: 800; font-size: 13.5px; color: var(--text-main); white-space: nowrap;">
-                    PKR ${Math.round(parseFloat(l.amount || 0)).toLocaleString('en-US')}
+                <td style="font-weight: 800; font-size: 13.5px; color: var(--text-main); white-space: nowrap; font-variant-numeric: tabular-nums;">
+                    PKR ${Math.round(totalAmt).toLocaleString('en-US')}
                 </td>
-                <td>
-                    <div style="font-weight: 600; font-size: 12px; white-space: nowrap;">${l.repayment_months} Mo @ PKR ${Math.round(parseFloat(l.monthly_deduction || 0)).toLocaleString('en-US')}/mo</div>
-                    <div style="font-size: 10.5px; color: var(--primary); white-space: nowrap;">Starts: ${escapeHtml(l.deduction_start_month)}</div>
-                </td>
-                <td>
-                    <div style="font-size: 12px; font-weight: 700; color: #10b981; white-space: nowrap;">Paid: PKR ${Math.round(parseFloat(l.paid_amount || 0)).toLocaleString('en-US')}</div>
-                    <div style="font-size: 11px; font-weight: 700; color: ${(l.status === 'repaid' || parseFloat(l.remaining_amount || 0) <= 0) ? '#10b981' : '#ef4444'}; white-space: nowrap;">${(l.status === 'repaid' || parseFloat(l.remaining_amount || 0) <= 0) ? '🎉 Settled (PKR 0)' : 'Rem: PKR ' + Math.round(parseFloat(l.remaining_amount || 0)).toLocaleString('en-US')}</div>
-                </td>
+                <td>${payrollDedHtml}</td>
                 <td>
                     <div style="font-size: 12px; color: var(--text-main);">${escapeHtml(l.reason)}</div>
                     ${hodLoanInfoHtml}
                     ${l.admin_notes ? `<div style="font-size: 10.5px; color: #6366f1; margin-top: 2px;"><b>HR note:</b> ${escapeHtml(l.admin_notes)}</div>` : ''}
                 </td>
                 <td style="text-align: center; white-space: nowrap;">
-                    <span style="display: inline-flex; align-items: center; justify-content: center; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; white-space: nowrap; background: ${statBadge.bg}; color: ${statBadge.color}; border: 1px solid ${statBadge.border || 'transparent'};" title="${l.status === 'approved_by_hod' ? 'Endorsed by HOD (' + (l.hod_name || 'HOD') + ') - Pending HR Final Approval' : ''}">
+                    <span style="display: inline-flex; align-items: center; justify-content: center; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; white-space: nowrap; background: ${statBadge.bg}; color: ${statBadge.color}; border: 1px solid ${statBadge.border || 'transparent'};" title="${l.status === 'approved_by_hod' ? 'Endorsed by HOD (' + (l.hod_name || 'HOD') + ') - Pending HR Final Approval' : ''}">
                         ${statBadge.label}
                     </span>
-                    ${(l.status === 'approved' || l.status === 'repaid') && !l.hod_name ? `<div style="font-size: 10.5px; color: #dc2626; font-weight: 800; margin-top: 3px;">⚠️ Not approved by HOD</div>` : ''}
-                    ${(l.status === 'approved' || l.status === 'repaid') && l.hod_name ? `<div style="font-size: 10px; color: #0284c7; font-weight: 700; margin-top: 2px;">✓ HOD Endorsed</div>` : ''}
                 </td>
                 <td style="text-align: center; white-space: nowrap;">
                     ${actionHtml}
@@ -2301,18 +2318,166 @@ window.changeLoansPageSize = function(size) {
     renderLoansTable(HrState.loansFiltered || HrState.loans, false);
 };
 
+// Searchable Employee Picker for Apply Loan / Advance Modal
+function renderHrLoanEmpDropdownList(searchQuery = '') {
+    const listEl = document.getElementById('hr-loan-emp-dropdown-list');
+    if (!listEl) return;
+
+    const employees = AppState.employees || [];
+    const selectedId = String(document.getElementById('hr-loan-form-emp-id')?.value || '');
+    const q = String(searchQuery || '').toLowerCase().trim();
+    const cleanQ = q.replace(/[^a-z0-9]/g, '');
+
+    const matches = employees.filter(emp => {
+        if (!q) return true;
+        const name = (emp.name || '').toLowerCase();
+        const code = (emp.emp_code || '').toLowerCase();
+        const cleanCode = code.replace(/[^a-z0-9]/g, '');
+        const desig = (emp.designation || '').toLowerCase();
+        const dept = (emp.department_name || '').toLowerCase();
+        return name.includes(q) || code.includes(q) || (cleanQ && cleanCode.includes(cleanQ)) || desig.includes(q) || dept.includes(q);
+    });
+
+    if (matches.length === 0) {
+        listEl.innerHTML = `<div style="padding: 12px; text-align: center; color: var(--text-muted); font-size: 12px;">No matching employees found</div>`;
+        return;
+    }
+
+    listEl.innerHTML = '';
+    matches.slice(0, 80).forEach(emp => {
+        const isSelected = String(emp.id) === selectedId;
+        const item = document.createElement('div');
+        item.className = `searchable-emp-item ${isSelected ? 'selected' : ''}`;
+        item.style.cssText = 'display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 12.5px;';
+
+        const initial = emp.name ? emp.name.charAt(0).toUpperCase() : '👤';
+        const avatarHtml = emp.avatar
+            ? `<img src="${escapeHtml(emp.avatar)}" style="width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex-shrink: 0;">`
+            : `<div class="user-avatar" style="width: 26px; height: 26px; font-size: 11px; flex-shrink: 0;">${escapeHtml(initial)}</div>`;
+        const codeChip = emp.emp_code ? `<span style="font-size: 10px; font-weight: 700; color: var(--primary); background: rgba(16, 185, 129, 0.1); padding: 1px 5px; border-radius: 4px; margin-left: 4px;">${escapeHtml(emp.emp_code)}</span>` : '';
+
+        item.innerHTML = `
+            ${avatarHtml}
+            <div style="flex: 1; min-width: 0;">
+                <div style="font-weight: 700; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(emp.name)}${codeChip}</div>
+                <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(emp.designation || 'Staff')} • ${escapeHtml(emp.department_name || 'General')}</div>
+            </div>
+            ${isSelected ? '<span style="color: var(--primary); font-weight: 800; font-size: 13px;">✓</span>' : ''}
+        `;
+        item.onclick = () => selectHrLoanEmployee(emp.id, true);
+        listEl.appendChild(item);
+    });
+}
+
+function selectHrLoanEmployee(empId, closeMenu = true) {
+    const hiddenInput = document.getElementById('hr-loan-form-emp-id');
+    const selectedLabel = document.getElementById('hr-loan-emp-selected-name');
+    const avatarEl = document.getElementById('hr-loan-emp-avatar');
+    const menu = document.getElementById('hr-loan-emp-dropdown-menu');
+
+    const employees = AppState.employees || [];
+    const emp = employees.find(e => String(e.id) === String(empId)) || null;
+
+    if (hiddenInput) hiddenInput.value = emp ? emp.id : (empId || '');
+    if (selectedLabel) {
+        if (emp) {
+            const codePart = emp.emp_code ? `[${emp.emp_code}] ` : '';
+            selectedLabel.textContent = `${codePart}${emp.name} (${emp.designation || 'Staff'})`;
+        } else {
+            selectedLabel.textContent = '-- Select Employee --';
+        }
+    }
+    if (avatarEl) {
+        if (emp && emp.avatar) {
+            avatarEl.innerHTML = `<img src="${escapeHtml(emp.avatar)}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" alt="${escapeHtml(emp.name)}">`;
+        } else if (emp && emp.name) {
+            avatarEl.textContent = emp.name.charAt(0).toUpperCase();
+        } else {
+            avatarEl.textContent = '👤';
+        }
+    }
+    if (closeMenu && menu) {
+        menu.style.display = 'none';
+    }
+}
+
+function toggleHrLoanEmpDropdown() {
+    const menu = document.getElementById('hr-loan-emp-dropdown-menu');
+    const input = document.getElementById('hr-loan-emp-search-input');
+    if (!menu) return;
+
+    const isOpen = menu.style.display === 'block';
+    if (isOpen) {
+        menu.style.display = 'none';
+    } else {
+        menu.style.display = 'block';
+        if (input) {
+            input.value = '';
+            renderHrLoanEmpDropdownList('');
+            setTimeout(() => input.focus(), 30);
+        }
+    }
+}
+
+function filterHrLoanEmpDropdown(val) {
+    renderHrLoanEmpDropdownList(val);
+}
+
+window.toggleHrLoanEmpDropdown = toggleHrLoanEmpDropdown;
+window.filterHrLoanEmpDropdown = filterHrLoanEmpDropdown;
+window.selectHrLoanEmployee = selectHrLoanEmployee;
+
+if (!window._hrLoanEmpOutsideClickBound) {
+    window._hrLoanEmpOutsideClickBound = true;
+    document.addEventListener('click', function(e) {
+        const wrapper = document.getElementById('hr-loan-emp-search-wrapper');
+        const menu = document.getElementById('hr-loan-emp-dropdown-menu');
+        if (wrapper && menu && menu.style.display === 'block' && !wrapper.contains(e.target)) {
+            menu.style.display = 'none';
+        }
+    });
+}
+
+function onLoanFormTypeChange() {
+    const typeEl = document.getElementById('hr-loan-form-type');
+    const monthsEl = document.getElementById('hr-loan-form-months');
+    if (!typeEl || !monthsEl) return;
+
+    const currentUser = AppState.currentUser || {};
+    const isMainHrAdmin = (currentUser.role === 'super_admin' || currentUser.role === 'admin' || (currentUser.can_manage_hr && currentUser.role !== 'hod')) && currentUser.role !== 'hod';
+
+    if (typeEl.value === 'advance_salary') {
+        if (isMainHrAdmin) {
+            monthsEl.disabled = false;
+        } else {
+            monthsEl.value = '1';
+            monthsEl.disabled = true;
+        }
+    } else {
+        monthsEl.disabled = false;
+    }
+    calculateLoanFormDeduction();
+}
+window.onLoanFormTypeChange = onLoanFormTypeChange;
+
 async function openApplyLoanModal() {
     await populateHrEmployeeDropdowns();
-    const currentMonth = new Date().toISOString().slice(0, 7);
+    const now = new Date();
+    const defaultSalaryMonth = now.toISOString().slice(0, 7);
     const startMonthInput = document.getElementById('hr-loan-form-start-month');
+    const typeSelect = document.getElementById('hr-loan-form-type');
+    const monthsSelect = document.getElementById('hr-loan-form-months');
     const amountInput = document.getElementById('hr-loan-form-amount');
     const reasonInput = document.getElementById('hr-loan-form-reason');
     const autoApproveInput = document.getElementById('hr-loan-form-auto-approve');
     const autoApproveWrapper = document.getElementById('hr-loan-form-auto-approve-wrapper');
     const empWrapper = document.getElementById('hr-loan-form-emp-wrapper');
-    const empSelect = document.getElementById('hr-loan-form-emp-id');
+    const empMenu = document.getElementById('hr-loan-emp-dropdown-menu');
 
-    if (startMonthInput) startMonthInput.value = currentMonth;
+    if (empMenu) empMenu.style.display = 'none';
+    if (typeSelect) typeSelect.value = 'advance_salary';
+    if (monthsSelect) monthsSelect.value = '1';
+    if (startMonthInput) startMonthInput.value = defaultSalaryMonth;
     if (amountInput) amountInput.value = '';
     if (reasonInput) reasonInput.value = '';
     if (autoApproveInput) autoApproveInput.checked = false;
@@ -2327,10 +2492,11 @@ async function openApplyLoanModal() {
     if (empWrapper) {
         empWrapper.style.display = isMainHrAdmin ? 'block' : 'none';
     }
-    if (empSelect && !isMainHrAdmin && currentUser.id) {
-        empSelect.value = currentUser.id;
+    if (currentUser.id) {
+        selectHrLoanEmployee(currentUser.id, false);
     }
 
+    onLoanFormTypeChange();
     calculateLoanFormDeduction();
     openModal('hr-apply-loan-modal');
 }
@@ -2340,9 +2506,15 @@ function calculateLoanFormDeduction() {
     const months = parseInt(document.getElementById('hr-loan-form-months')?.value) || 1;
     const monthly = Math.round(amount / months);
 
+    const labelEl = document.getElementById('hr-loan-form-monthly-label');
     const display = document.getElementById('hr-loan-form-monthly-display');
+    if (labelEl) {
+        labelEl.textContent = months > 1 ? `Monthly Installment (${months} Mos)` : 'Payroll Deduction (1-Time)';
+    }
     if (display) {
-        display.textContent = `PKR ${monthly.toLocaleString()} / mo`;
+        display.textContent = months > 1
+            ? `PKR ${monthly.toLocaleString()} / mo`
+            : `PKR ${Math.round(amount).toLocaleString()}`;
     }
 }
 
@@ -2405,12 +2577,12 @@ async function handleLoanAction(loanId, status) {
         });
         if (input === null) return;
         adminNotes = input;
-    } else if (status === 'approved_by_hod') {
+    } else if (status === 'waived') {
         const input = await showPromptDialog({
-            title: "Approve & Endorse Loan Request",
-            message: "Add recommendation notes for HR approval (optional):",
-            placeholder: "e.g. Recommended for approval due to urgent personal need...",
-            confirmText: "Endorse & Forward to HR"
+            title: "Waive Off Advance / Loan",
+            message: "Waiving off will stop payroll deductions for this request immediately. Add an optional note:",
+            placeholder: "e.g. Waived off by Management / Medical relief...",
+            confirmText: "Confirm Waive Off"
         });
         if (input === null) return;
         adminNotes = input;
@@ -3277,38 +3449,190 @@ function switchDisciplinarySubView(view) {
     const finesView = document.getElementById('hr-disc-view-fines');
     const btnSc = document.getElementById('hr-disc-tab-btn-showcause');
     const btnFines = document.getElementById('hr-disc-tab-btn-fines');
+    const scCountChip = document.getElementById('hr-sc-count-label');
+    const finesCountChip = document.getElementById('hr-fines-count-label');
+    const scBadge = document.getElementById('hr-sc-pending-badge');
+    const finesBadge = document.getElementById('hr-fines-count-badge');
 
     if (view === 'fines') {
         if (scView) scView.style.display = 'none';
         if (finesView) finesView.style.display = 'block';
+        if (scCountChip) scCountChip.style.display = 'none';
+        if (finesCountChip) finesCountChip.style.display = 'inline-flex';
 
         if (btnSc) {
             btnSc.style.background = 'transparent';
             btnSc.style.color = 'var(--text-muted)';
             btnSc.style.boxShadow = 'none';
         }
+        if (scBadge) {
+            scBadge.style.background = 'rgba(148, 163, 184, 0.18)';
+            scBadge.style.color = 'var(--text-muted)';
+        }
         if (btnFines) {
-            btnFines.style.background = 'var(--primary)';
+            btnFines.style.background = '#dc2626';
             btnFines.style.color = '#ffffff';
-            btnFines.style.boxShadow = '0 1px 3px rgba(37, 99, 235, 0.3)';
+            btnFines.style.boxShadow = '0 1px 2px rgba(220, 38, 38, 0.28)';
+        }
+        if (finesBadge) {
+            finesBadge.style.background = 'rgba(255,255,255,0.28)';
+            finesBadge.style.color = '#ffffff';
         }
         loadHrFines();
     } else {
         if (scView) scView.style.display = 'block';
         if (finesView) finesView.style.display = 'none';
+        if (scCountChip) scCountChip.style.display = 'inline-flex';
+        if (finesCountChip) finesCountChip.style.display = 'none';
 
         if (btnSc) {
             btnSc.style.background = '#d97706';
             btnSc.style.color = '#ffffff';
-            btnSc.style.boxShadow = '0 1px 3px rgba(217, 119, 6, 0.3)';
+            btnSc.style.boxShadow = '0 1px 2px rgba(217, 119, 6, 0.28)';
+        }
+        if (scBadge) {
+            scBadge.style.background = 'rgba(255,255,255,0.28)';
+            scBadge.style.color = '#ffffff';
         }
         if (btnFines) {
             btnFines.style.background = 'transparent';
             btnFines.style.color = 'var(--text-muted)';
             btnFines.style.boxShadow = 'none';
         }
+        if (finesBadge) {
+            finesBadge.style.background = 'rgba(148, 163, 184, 0.18)';
+            finesBadge.style.color = 'var(--text-muted)';
+        }
         loadHrShowCauseNotices();
     }
+}
+
+// Reusable Searchable Employee Picker Helpers for Show Cause & Direct Fine Modals
+function _renderDisciplinaryEmpList(prefix, hiddenId, selectFn, searchQuery = '') {
+    const listEl = document.getElementById(`${prefix}-emp-dropdown-list`);
+    if (!listEl) return;
+
+    const employees = AppState.employees || [];
+    const selectedId = String(document.getElementById(hiddenId)?.value || '');
+    const q = String(searchQuery || '').toLowerCase().trim();
+    const cleanQ = q.replace(/[^a-z0-9]/g, '');
+
+    const matches = employees.filter(emp => {
+        if (!q) return true;
+        const name = (emp.name || '').toLowerCase();
+        const code = (emp.emp_code || '').toLowerCase();
+        const cleanCode = code.replace(/[^a-z0-9]/g, '');
+        const desig = (emp.designation || '').toLowerCase();
+        const dept = (emp.department_name || '').toLowerCase();
+        return name.includes(q) || code.includes(q) || (cleanQ && cleanCode.includes(cleanQ)) || desig.includes(q) || dept.includes(q);
+    });
+
+    if (matches.length === 0) {
+        listEl.innerHTML = `<div style="padding: 12px; text-align: center; color: var(--text-muted); font-size: 12px;">No matching employees found</div>`;
+        return;
+    }
+
+    listEl.innerHTML = '';
+    matches.slice(0, 80).forEach(emp => {
+        const isSelected = String(emp.id) === selectedId;
+        const item = document.createElement('div');
+        item.className = `searchable-emp-item ${isSelected ? 'selected' : ''}`;
+        item.style.cssText = 'display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 12.5px;';
+
+        const initial = emp.name ? emp.name.charAt(0).toUpperCase() : '👤';
+        const avatarHtml = emp.avatar
+            ? `<img src="${escapeHtml(emp.avatar)}" style="width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex-shrink: 0;">`
+            : `<div class="user-avatar" style="width: 26px; height: 26px; font-size: 11px; flex-shrink: 0;">${escapeHtml(initial)}</div>`;
+        const codeChip = emp.emp_code ? `<span style="font-size: 10px; font-weight: 700; color: var(--primary); background: rgba(16, 185, 129, 0.1); padding: 1px 5px; border-radius: 4px; margin-left: 4px;">${escapeHtml(emp.emp_code)}</span>` : '';
+
+        item.innerHTML = `
+            ${avatarHtml}
+            <div style="flex: 1; min-width: 0;">
+                <div style="font-weight: 700; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(emp.name)}${codeChip}</div>
+                <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(emp.designation || 'Staff')} • ${escapeHtml(emp.department_name || 'General')}</div>
+            </div>
+            ${isSelected ? '<span style="color: var(--primary); font-weight: 800; font-size: 13px;">✓</span>' : ''}
+        `;
+        item.onclick = () => selectFn(emp.id, true);
+        listEl.appendChild(item);
+    });
+}
+
+function _selectDisciplinaryEmp(prefix, hiddenId, empId, closeMenu = true) {
+    const hiddenInput = document.getElementById(hiddenId);
+    const selectedLabel = document.getElementById(`${prefix}-emp-selected-name`);
+    const avatarEl = document.getElementById(`${prefix}-emp-avatar`);
+    const menu = document.getElementById(`${prefix}-emp-dropdown-menu`);
+
+    const employees = AppState.employees || [];
+    const emp = employees.find(e => String(e.id) === String(empId)) || null;
+
+    if (hiddenInput) hiddenInput.value = emp ? emp.id : (empId || '');
+    if (selectedLabel) {
+        if (emp) {
+            const codePart = emp.emp_code ? `[${emp.emp_code}] ` : '';
+            selectedLabel.textContent = `${codePart}${emp.name} (${emp.designation || 'Staff'})`;
+        } else {
+            selectedLabel.textContent = '-- Select Employee --';
+        }
+    }
+    if (avatarEl) {
+        if (emp && emp.avatar) {
+            avatarEl.innerHTML = `<img src="${escapeHtml(emp.avatar)}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" alt="${escapeHtml(emp.name)}">`;
+        } else if (emp && emp.name) {
+            avatarEl.textContent = emp.name.charAt(0).toUpperCase();
+        } else {
+            avatarEl.textContent = '👤';
+        }
+    }
+    if (closeMenu && menu) menu.style.display = 'none';
+}
+
+function _toggleDisciplinaryEmpDropdown(prefix, renderFn) {
+    const menu = document.getElementById(`${prefix}-emp-dropdown-menu`);
+    const input = document.getElementById(`${prefix}-emp-search-input`);
+    if (!menu) return;
+    const isOpen = menu.style.display === 'block';
+    if (isOpen) {
+        menu.style.display = 'none';
+    } else {
+        menu.style.display = 'block';
+        if (input) {
+            input.value = '';
+            renderFn('');
+            setTimeout(() => input.focus(), 30);
+        }
+    }
+}
+
+function renderHrScEmpDropdownList(q = '') { _renderDisciplinaryEmpList('hr-sc', 'hr-sc-form-emp-id', selectHrScEmployee, q); }
+function selectHrScEmployee(empId, closeMenu = true) { _selectDisciplinaryEmp('hr-sc', 'hr-sc-form-emp-id', empId, closeMenu); }
+function toggleHrScEmpDropdown() { _toggleDisciplinaryEmpDropdown('hr-sc', renderHrScEmpDropdownList); }
+function filterHrScEmpDropdown(val) { renderHrScEmpDropdownList(val); }
+
+function renderHrFineEmpDropdownList(q = '') { _renderDisciplinaryEmpList('hr-fine', 'hr-fine-form-emp-id', selectHrFineEmployee, q); }
+function selectHrFineEmployee(empId, closeMenu = true) { _selectDisciplinaryEmp('hr-fine', 'hr-fine-form-emp-id', empId, closeMenu); }
+function toggleHrFineEmpDropdown() { _toggleDisciplinaryEmpDropdown('hr-fine', renderHrFineEmpDropdownList); }
+function filterHrFineEmpDropdown(val) { renderHrFineEmpDropdownList(val); }
+
+window.toggleHrScEmpDropdown = toggleHrScEmpDropdown;
+window.filterHrScEmpDropdown = filterHrScEmpDropdown;
+window.selectHrScEmployee = selectHrScEmployee;
+window.toggleHrFineEmpDropdown = toggleHrFineEmpDropdown;
+window.filterHrFineEmpDropdown = filterHrFineEmpDropdown;
+window.selectHrFineEmployee = selectHrFineEmployee;
+
+if (!window._hrDisciplinaryEmpOutsideClickBound) {
+    window._hrDisciplinaryEmpOutsideClickBound = true;
+    document.addEventListener('click', function(e) {
+        ['hr-sc', 'hr-fine'].forEach(prefix => {
+            const wrapper = document.getElementById(`${prefix}-emp-search-wrapper`);
+            const menu = document.getElementById(`${prefix}-emp-dropdown-menu`);
+            if (wrapper && menu && menu.style.display === 'block' && !wrapper.contains(e.target)) {
+                menu.style.display = 'none';
+            }
+        });
+    });
 }
 
 async function refreshDisciplinaryCenter() {
@@ -3437,12 +3761,12 @@ function renderShowCauseTable(notices) {
     if (!notices || notices.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="8" style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
-                    <div style="font-size: 32px; margin-bottom: 8px;">📜</div>
-                    <div style="font-weight: 700; font-size: 14px;">No Show Cause Inquiries Found</div>
+                <td colspan="6" style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
+                    <div style="font-size: 30px; margin-bottom: 8px;">📜</div>
+                    <div style="font-weight: 700; font-size: 14px; color: var(--text-main);">No Show Cause Inquiries Found</div>
                     <div style="font-size: 12px; margin-top: 4px;">
                         ${canManage 
-                            ? 'Click "📜 Issue Show Cause Notice" above to call for an employee explanation.' 
+                            ? 'Click "📜 Show Cause Notice" above to issue a formal inquiry.' 
                             : 'You have no active show cause notices or inquiries.'}
                     </div>
                 </td>
@@ -3452,12 +3776,12 @@ function renderShowCauseTable(notices) {
     }
 
     const categoryBadges = {
-        late_arrival: { label: '⏱️ Late Arrival', bg: 'rgba(245, 158, 11, 0.12)', color: '#d97706' },
-        unauthorized_absence: { label: '🚫 Absence', bg: 'rgba(239, 68, 68, 0.12)', color: '#ef4444' },
-        sop_violation: { label: '⚠️ Policy Breach', bg: 'rgba(139, 92, 246, 0.12)', color: '#8b5cf6' },
-        negligence: { label: '⚠️ Negligence', bg: 'rgba(249, 115, 22, 0.12)', color: '#ea580c' },
-        misconduct: { label: '🛑 Misconduct', bg: 'rgba(220, 38, 38, 0.12)', color: '#dc2626' },
-        other: { label: '📝 Incident', bg: 'rgba(107, 114, 128, 0.12)', color: '#6b7280' }
+        late_arrival: { label: '⏱️ Late Arrival', bg: 'rgba(245, 158, 11, 0.12)', color: '#b45309', border: 'rgba(245, 158, 11, 0.25)' },
+        unauthorized_absence: { label: '🚫 Absence', bg: 'rgba(239, 68, 68, 0.1)', color: '#dc2626', border: 'rgba(239, 68, 68, 0.25)' },
+        sop_violation: { label: '⚠️ Policy Breach', bg: 'rgba(139, 92, 246, 0.1)', color: '#7c3aed', border: 'rgba(139, 92, 246, 0.25)' },
+        negligence: { label: '⚠️ Negligence', bg: 'rgba(249, 115, 22, 0.1)', color: '#c2410c', border: 'rgba(249, 115, 22, 0.25)' },
+        misconduct: { label: '🛑 Misconduct', bg: 'rgba(220, 38, 38, 0.1)', color: '#b91c1c', border: 'rgba(220, 38, 38, 0.28)' },
+        other: { label: '📝 Incident', bg: 'rgba(100, 116, 139, 0.1)', color: '#475569', border: 'rgba(100, 116, 139, 0.25)' }
     };
 
     let html = '';
@@ -3465,92 +3789,83 @@ function renderShowCauseTable(notices) {
         const catBadge = categoryBadges[n.violation_category] || categoryBadges.sop_violation;
         const avatarInitial = n.employee_name ? n.employee_name.charAt(0).toUpperCase() : '👤';
         const avatarHtml = n.employee_avatar
-            ? `<img src="${escapeHtml(n.employee_avatar)}" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover;" alt="${escapeHtml(n.employee_name)}" onerror="this.outerHTML='<div class=\\'user-avatar\\' style=\\'width:28px;height:28px;font-size:12px;\\'>${escapeHtml(avatarInitial)}</div>';">`
-            : `<div class="user-avatar" style="width: 28px; height: 28px; font-size: 12px;">${escapeHtml(avatarInitial)}</div>`;
+            ? `<img src="${escapeHtml(n.employee_avatar)}" style="width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" alt="${escapeHtml(n.employee_name)}" onerror="this.outerHTML='<div class=\\'user-avatar\\' style=\\'width:30px;height:30px;font-size:12px;flex-shrink:0;\\'>${escapeHtml(avatarInitial)}</div>';">`
+            : `<div class="user-avatar" style="width: 30px; height: 30px; font-size: 12px; flex-shrink: 0;">${escapeHtml(avatarInitial)}</div>`;
 
-        // Status badge
+        // Crisp bordered status badge
         let statusBadge = '';
         if (n.status === 'pending_reply') {
-            statusBadge = `<span style="display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; background: rgba(217, 119, 6, 0.12); color: #d97706;">⏳ Awaiting Reply</span>`;
+            statusBadge = `<span style="display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; white-space: nowrap; background: rgba(245, 158, 11, 0.12); color: #b45309; border: 1px solid rgba(245, 158, 11, 0.3);">⏳ Awaiting Reply</span>`;
         } else if (n.status === 'under_review') {
-            statusBadge = `<span style="display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; background: rgba(37, 99, 235, 0.12); color: #2563eb;">🔍 Under Review</span>`;
+            statusBadge = `<span style="display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; white-space: nowrap; background: rgba(37, 99, 235, 0.1); color: #1d4ed8; border: 1px solid rgba(37, 99, 235, 0.25);">🔍 Under Review</span>`;
         } else if (n.status === 'satisfied_closed') {
-            statusBadge = `<span style="display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; background: rgba(16, 185, 129, 0.12); color: #10b981;">🟢 Explanation Accepted</span>`;
+            statusBadge = `<span style="display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; white-space: nowrap; background: rgba(16, 185, 129, 0.12); color: #047857; border: 1px solid rgba(16, 185, 129, 0.3);">✅ Cleared</span>`;
         } else if (n.status === 'fine_issued') {
-            statusBadge = `<span style="display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; background: rgba(239, 68, 68, 0.12); color: #ef4444;">🔴 Fine PKR ${Math.round(parseFloat(n.fine_amount || 0)).toLocaleString('en-US')}</span>`;
+            statusBadge = `<span style="display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; white-space: nowrap; background: rgba(239, 68, 68, 0.1); color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.28);">⚖️ Fine PKR ${Math.round(parseFloat(n.fine_amount || 0)).toLocaleString('en-US')}</span>`;
         }
 
         // Employee explanation column preview
         let replyHtml = '';
         if (n.employee_reply) {
             replyHtml = `
-                <div style="font-size: 11.5px; color: var(--text-main); line-height: 1.45; white-space: pre-line; word-break: break-word; max-height: 56px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;" title="${escapeHtml(n.employee_reply)}">
+                <div style="font-size: 11.5px; color: var(--text-main); line-height: 1.4; white-space: pre-line; word-break: break-word; max-height: 48px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;" title="${escapeHtml(n.employee_reply)}">
                     ${formatInquiryContent(n.employee_reply)}
                 </div>
             `;
             if (n.reply_attachment_path) {
                 replyHtml += `
-                    <div style="margin-top: 5px;">
-                        <a href="${escapeHtml(n.reply_attachment_path)}" target="_blank" download style="display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; color: #2563eb; text-decoration: none; background: rgba(37, 99, 235, 0.08); border: 1px solid rgba(37, 99, 235, 0.2); padding: 2px 7px; border-radius: 4px;">
-                            📎 ${escapeHtml(n.reply_attachment_name || 'Proof Attached')}
+                    <div style="margin-top: 4px;">
+                        <a href="${escapeHtml(n.reply_attachment_path)}" target="_blank" download style="display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; color: #2563eb; text-decoration: none; background: rgba(37, 99, 235, 0.08); border: 1px solid rgba(37, 99, 235, 0.2); padding: 1px 6px; border-radius: 4px;">
+                            📎 ${escapeHtml(n.reply_attachment_name || 'Proof')}
                         </a>
                     </div>
                 `;
             }
         } else {
-            replyHtml = `<span style="display: inline-flex; align-items: center; gap: 4px; color: #d97706; font-size: 11.5px; font-weight: 600; background: rgba(217, 119, 6, 0.08); padding: 2px 7px; border-radius: 4px;">⏳ Awaiting response</span>`;
+            replyHtml = `<span style="color: var(--text-muted); font-size: 11.5px; font-style: italic;">Pending response</span>`;
         }
 
-        // Deadline
-        let deadlineHtml = '';
-        if (n.deadline_date) {
-            const isOverdue = n.status === 'pending_reply' && new Date(n.deadline_date) < new Date(new Date().toDateString());
-            deadlineHtml = `<span style="font-size: 11.5px; font-weight: 700; color: ${isOverdue ? '#ef4444' : 'var(--text-main)'};">${escapeHtml(n.deadline_date)} ${isOverdue ? '<span title="Overdue deadline">⚠️</span>' : ''}</span>`;
-        } else {
-            deadlineHtml = `<span style="color: var(--text-muted); font-size: 11px;">Open</span>`;
-        }
+        // Combined Dates & Deadline cell
+        const isOverdue = n.deadline_date && n.status === 'pending_reply' && new Date(n.deadline_date) < new Date(new Date().toDateString());
+        const datesHtml = `
+            <div style="font-size: 12px; font-weight: 700; color: var(--text-main); white-space: nowrap;">${escapeHtml(n.notice_date || '-')}</div>
+            <div style="font-size: 10.5px; color: var(--text-muted); white-space: nowrap; margin-top: 1px;">Incident: ${escapeHtml(n.incident_date || '-')}</div>
+            ${n.deadline_date ? `<div style="font-size: 10.5px; font-weight: 700; color: ${isOverdue ? '#dc2626' : '#0284c7'}; white-space: nowrap; margin-top: 2px;">Due: ${escapeHtml(n.deadline_date)}${isOverdue ? ' ⚠️' : ''}</div>` : ''}
+        `;
 
         // Actions
-        const canManage = (isAdmin || isHod);
         const isMyNotice = (currentUserId && n.employee_id == currentUserId);
-
         let buttons = [];
 
-        // If pending reply, employee can respond (or management on employee's behalf)
-        if (n.status === 'pending_reply') {
-            if (isMyNotice || canManage) {
-                buttons.push(`
-                    <button type="button" class="btn btn-outline" style="padding: 3px 7px; font-size: 11px; font-weight: 700; color: #2563eb; border-color: #2563eb;" onclick="openShowCauseReplyModal(${n.id})" title="Submit employee explanation">
-                        ✍️ Reply
-                    </button>
-                `);
-            }
+        if (n.status === 'pending_reply' && (isMyNotice || canManage)) {
+            buttons.push(`
+                <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 700; color: #2563eb; border-color: rgba(37, 99, 235, 0.35); background: rgba(37, 99, 235, 0.06); white-space: nowrap;" onclick="openShowCauseReplyModal(${n.id})" title="Submit employee explanation">
+                    ✍️ Reply
+                </button>
+            `);
         }
 
-        // If under review, management can decide (Accept or Impose Fine)
         if (n.status === 'under_review' && canManage) {
             buttons.push(`
-                <button type="button" class="btn" style="padding: 3px 8px; font-size: 11px; font-weight: 800; background: #d97706; color: #fff; border: 1px solid #b45309;" onclick="openShowCauseDecideModal(${n.id})" title="Review response and decide (Clear or Issue Fine)">
+                <button type="button" class="btn" style="padding: 3px 8px; font-size: 11px; font-weight: 700; background: #d97706; color: #fff; border: 1px solid #b45309; white-space: nowrap;" onclick="openShowCauseDecideModal(${n.id})" title="Review response and decide">
                     ⚖️ Decide
                 </button>
             `);
         }
 
-        // View full inquiry record button
         buttons.push(`
-            <button type="button" class="btn btn-outline" style="padding: 3px 6px; font-size: 11px;" onclick="viewShowCauseDetails(${n.id})" title="View full inquiry record">
-                👁️ View
+            <button type="button" class="btn btn-outline" style="padding: 3px 7px; font-size: 11px; white-space: nowrap;" onclick="viewShowCauseDetails(${n.id})" title="View full inquiry record">
+                👁️
             </button>
         `);
 
-        // Delete button for Admin
-        if (isAdmin) {
+        if (isAdmin && n.status === 'pending_reply') {
             buttons.push(`
-                <button type="button" class="btn-icon-del" style="padding: 3px 6px;" onclick="handleDeleteShowCause(${n.id})" title="Delete inquiry record">🗑️</button>
+                <button type="button" class="btn-icon-del" style="padding: 3px 6px;" onclick="handleDeleteShowCause(${n.id})" title="Delete pending inquiry">🗑️</button>
             `);
         }
 
-        const actionHtml = `<div style="display: flex; gap: 4px; justify-content: center; flex-wrap: wrap;">${buttons.join('')}</div>`;
+        const actionHtml = `<div style="display: inline-flex; gap: 4px; justify-content: center; align-items: center; flex-wrap: nowrap;">${buttons.join('')}</div>`;
 
         html += `
             <tr>
@@ -3563,34 +3878,19 @@ function renderShowCauseTable(notices) {
                         </div>
                     </div>
                 </td>
-                <td style="font-size: 12px; font-weight: 600; color: var(--text-main);">
-                    <div>${escapeHtml(n.notice_date)}</div>
-                    <div style="font-size: 10px; color: var(--text-muted); margin-top: 1px;">Incident: ${escapeHtml(n.incident_date)}</div>
-                </td>
                 <td>
-                    <span style="display: inline-block; padding: 2px 7px; border-radius: 10px; font-size: 10.5px; font-weight: 700; background: ${catBadge.bg}; color: ${catBadge.color}; margin-bottom: 3px;">
+                    <span style="display: inline-block; padding: 2px 7px; border-radius: 10px; font-size: 10.5px; font-weight: 700; background: ${catBadge.bg}; color: ${catBadge.color}; border: 1px solid ${catBadge.border}; margin-bottom: 3px;">
                         ${catBadge.label}
                     </span>
-                    <div style="font-size: 12px; font-weight: 700; color: var(--text-main); line-height: 1.3;">${escapeHtml(n.title)}</div>
-                </td>
-                <td style="max-width: 280px; vertical-align: top;">
-                    <div style="font-size: 12px; color: var(--text-main); line-height: 1.45; white-space: pre-line; word-break: break-word; max-height: 56px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;" title="${escapeHtml(n.allegation_details)}">
+                    <div style="font-size: 12.5px; font-weight: 700; color: var(--text-main); line-height: 1.3;">${escapeHtml(n.title)}</div>
+                    <div style="font-size: 11.5px; color: var(--text-muted); line-height: 1.35; margin-top: 2px; max-height: 34px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;" title="${escapeHtml(n.allegation_details)}">
                         ${formatInquiryContent(n.allegation_details)}
                     </div>
-                    <div style="font-size: 10.5px; color: var(--text-muted); margin-top: 4px;">Issued by <b>${escapeHtml(n.issued_by_name || 'HR')}</b></div>
                 </td>
-                <td>
-                    ${deadlineHtml}
-                </td>
-                <td>
-                    ${replyHtml}
-                </td>
-                <td style="text-align: center;">
-                    ${statusBadge}
-                </td>
-                <td style="text-align: center;">
-                    ${actionHtml}
-                </td>
+                <td>${datesHtml}</td>
+                <td>${replyHtml}</td>
+                <td style="text-align: center; white-space: nowrap;">${statusBadge}</td>
+                <td style="text-align: center; white-space: nowrap;">${actionHtml}</td>
             </tr>
         `;
     });
@@ -3607,6 +3907,9 @@ async function openIssueShowCauseModal() {
     }
 
     await populateHrEmployeeDropdowns();
+    const scMenu = document.getElementById('hr-sc-emp-dropdown-menu');
+    if (scMenu) scMenu.style.display = 'none';
+
     const today = new Date().toISOString().slice(0, 10);
     const deadlineDefault = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
@@ -3698,20 +4001,20 @@ function openShowCauseReplyModal(noticeId) {
 
     if (summaryBox) {
         summaryBox.innerHTML = `
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px;">
                 <div>
                     <div style="font-size: 13.5px; font-weight: 800; color: #92400e;">${escapeHtml(notice.title)}</div>
                     <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">
                         <b>Employee:</b> ${escapeHtml(notice.employee_name)} • <b>Issued:</b> ${escapeHtml(notice.notice_date)} • <b>Incident:</b> ${escapeHtml(notice.incident_date)}
                     </div>
                 </div>
-                <div style="text-align: right; font-size: 11px;">
+                <div style="text-align: right; font-size: 11px; white-space: nowrap;">
                     <span style="font-weight: 800; color: #dc2626;">Deadline: ${escapeHtml(notice.deadline_date || 'Open')}</span>
                 </div>
             </div>
-            <div style="font-size: 12.5px; color: var(--text-main); background: rgba(255,255,255,0.7); padding: 10px 12px; border-radius: 6px; border: 1px solid rgba(217, 119, 6, 0.25); border-left: 3px solid #d97706; line-height: 1.55; white-space: pre-wrap; word-break: break-word;">
-                <b style="color: #92400e;">Allegations & Charge:</b>
-                <div style="margin-top: 4px;">${formatInquiryContent(notice.allegation_details)}</div>
+            <div style="font-size: 12px; color: var(--text-main); background: var(--bg-card); padding: 9px 12px; border-radius: 6px; border: 1px solid rgba(217, 119, 6, 0.25); border-left: 3px solid #d97706;">
+                <div style="font-size: 11px; font-weight: 800; color: #b45309; text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 4px;">Allegation &amp; Charge</div>
+                <div style="line-height: 1.5; white-space: pre-line; word-break: break-word;">${formatInquiryContent((notice.allegation_details || '').trim())}</div>
             </div>
         `;
     }
@@ -3792,23 +4095,23 @@ function openShowCauseDecideModal(noticeId) {
 
     if (summaryBox) {
         summaryBox.innerHTML = `
-            <div style="margin-bottom: 8px;">
+            <div style="margin-bottom: 9px;">
                 <div style="font-size: 13.5px; font-weight: 800; color: var(--text-main);">${escapeHtml(notice.title)}</div>
                 <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">
                     <b>Employee:</b> ${escapeHtml(notice.employee_name)} (${escapeHtml(notice.department_name || 'General')}) • <b>Incident Date:</b> ${escapeHtml(notice.incident_date)}
                 </div>
             </div>
-            <div style="font-size: 12px; color: var(--text-main); background: var(--bg-card); padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border-color); border-left: 3px solid #d97706; margin-bottom: 10px; line-height: 1.55; white-space: pre-wrap; word-break: break-word;">
-                <b style="color: #d97706;">Allegation:</b>
-                <div style="margin-top: 4px;">${formatInquiryContent(notice.allegation_details)}</div>
+            <div style="font-size: 12px; color: var(--text-main); background: var(--bg-card); padding: 9px 12px; border-radius: 6px; border: 1px solid var(--border-color); border-left: 3px solid #d97706; margin-bottom: 8px;">
+                <div style="font-size: 11px; font-weight: 800; color: #b45309; text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 4px;">Allegation</div>
+                <div style="line-height: 1.5; white-space: pre-line; word-break: break-word;">${formatInquiryContent((notice.allegation_details || '').trim())}</div>
             </div>
-            <div style="font-size: 12px; color: var(--text-main); background: rgba(37, 99, 235, 0.05); padding: 10px 12px; border-radius: 6px; border: 1px solid rgba(37, 99, 235, 0.2); border-left: 3px solid #2563eb; line-height: 1.55; white-space: pre-wrap; word-break: break-word;">
-                <b style="color: #2563eb;">Employee Explanation:</b>
-                <div style="margin-top: 4px;">${notice.employee_reply ? formatInquiryContent(notice.employee_reply) : '<i style="color: var(--text-muted);">No written explanation provided.</i>'}</div>
+            <div style="font-size: 12px; color: var(--text-main); background: rgba(37, 99, 235, 0.05); padding: 9px 12px; border-radius: 6px; border: 1px solid rgba(37, 99, 235, 0.2); border-left: 3px solid #2563eb;">
+                <div style="font-size: 11px; font-weight: 800; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 4px;">Employee Explanation</div>
+                <div style="line-height: 1.5; white-space: pre-line; word-break: break-word;">${notice.employee_reply ? formatInquiryContent(notice.employee_reply.trim()) : '<i style="color: var(--text-muted);">No written explanation provided.</i>'}</div>
                 ${notice.reply_attachment_path ? `
-                    <div style="margin-top: 8px; padding-top: 6px; border-top: 1px dashed rgba(37, 99, 235, 0.3);">
+                    <div style="margin-top: 8px; padding-top: 6px; border-top: 1px dashed rgba(37, 99, 235, 0.28);">
                         <a href="${escapeHtml(notice.reply_attachment_path)}" target="_blank" download style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #2563eb; text-decoration: none;">
-                            📎 View / Download Submitted Proof: ${escapeHtml(notice.reply_attachment_name || 'Attachment')}
+                            📎 View / Download Proof: ${escapeHtml(notice.reply_attachment_name || 'Attachment')}
                         </a>
                     </div>
                 ` : ''}
@@ -3834,14 +4137,14 @@ function toggleDecisionFineInputs() {
         if (submitBtn) {
             submitBtn.style.background = '#dc2626';
             submitBtn.style.borderColor = '#dc2626';
-            submitBtn.textContent = '⚠️ Confirm: Reject & Issue Disciplinary Fine';
+            submitBtn.textContent = '⚖️ Confirm & Impose Fine';
         }
     } else {
         if (fineSection) fineSection.style.display = 'none';
         if (submitBtn) {
             submitBtn.style.background = '#10b981';
             submitBtn.style.borderColor = '#10b981';
-            submitBtn.textContent = '🟢 Confirm: Accept Explanation (Close Inquiry)';
+            submitBtn.textContent = '✅ Accept Explanation & Close';
         }
     }
 }
@@ -3949,30 +4252,30 @@ function viewShowCauseDetails(noticeId) {
             <div><b>Explanation Deadline:</b> ${escapeHtml(notice.deadline_date || 'N/A')}</div>
         </div>
 
-        <div style="margin-bottom: 18px;">
-            <div style="font-size: 11.5px; font-weight: 800; color: #b45309; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+        <div style="margin-bottom: 14px;">
+            <div style="font-size: 11px; font-weight: 800; color: #b45309; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 5px; display: flex; align-items: center; gap: 6px;">
                 <span>⚠️</span>
-                <span>Allegation & Charge Details</span>
+                <span>Allegation &amp; Charge Details</span>
             </div>
-            <div style="padding: 14px 16px; background: rgba(245, 158, 11, 0.05); border: 1px solid rgba(245, 158, 11, 0.25); border-left: 4px solid #f59e0b; border-radius: 8px; font-size: 13px; line-height: 1.65; color: var(--text-main); white-space: pre-wrap; word-break: break-word; overflow-wrap: break-word; font-family: inherit;">
-                ${formatInquiryContent(notice.allegation_details)}
+            <div style="padding: 11px 14px; background: rgba(245, 158, 11, 0.05); border: 1px solid rgba(245, 158, 11, 0.25); border-left: 3px solid #f59e0b; border-radius: 8px; font-size: 12.5px; line-height: 1.55; color: var(--text-main); font-family: inherit;">
+                <div style="white-space: pre-line; word-break: break-word;">${formatInquiryContent((notice.allegation_details || '').trim())}</div>
             </div>
         </div>
 
-        <div style="margin-bottom: 18px;">
-            <div style="font-size: 11.5px; font-weight: 800; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;">
+        <div style="margin-bottom: 14px;">
+            <div style="font-size: 11px; font-weight: 800; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center;">
                 <span style="display: flex; align-items: center; gap: 6px;">
                     <span>✍️</span>
-                    <span>Employee Explanation & Defense</span>
+                    <span>Employee Explanation &amp; Defense</span>
                 </span>
                 <span style="font-weight: 600; font-size: 11px; text-transform: none; color: var(--text-muted);">${notice.reply_submitted_at ? 'Submitted: ' + escapeHtml(notice.reply_submitted_at) : ''}</span>
             </div>
-            <div style="padding: 14px 16px; background: rgba(37, 99, 235, 0.05); border: 1px solid rgba(37, 99, 235, 0.25); border-left: 4px solid #2563eb; border-radius: 8px; font-size: 13px; line-height: 1.65; color: var(--text-main); white-space: pre-wrap; word-break: break-word; overflow-wrap: break-word; font-family: inherit;">
-                ${notice.employee_reply ? formatInquiryContent(notice.employee_reply) : '<span style="color: var(--text-muted); font-style: italic;">No response submitted yet.</span>'}
+            <div style="padding: 11px 14px; background: rgba(37, 99, 235, 0.05); border: 1px solid rgba(37, 99, 235, 0.25); border-left: 3px solid #2563eb; border-radius: 8px; font-size: 12.5px; line-height: 1.55; color: var(--text-main); font-family: inherit;">
+                <div style="white-space: pre-line; word-break: break-word;">${notice.employee_reply ? formatInquiryContent(notice.employee_reply.trim()) : '<span style="color: var(--text-muted); font-style: italic;">No response submitted yet.</span>'}</div>
                 ${notice.reply_attachment_path ? `
-                    <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(37, 99, 235, 0.3);">
-                        <a href="${escapeHtml(notice.reply_attachment_path)}" target="_blank" download style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #2563eb; text-decoration: none; background: rgba(37, 99, 235, 0.08); border: 1px solid rgba(37, 99, 235, 0.2); padding: 5px 12px; border-radius: 6px;">
-                            📎 Attached Verification Document: ${escapeHtml(notice.reply_attachment_name || 'Download Proof')}
+                    <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(37, 99, 235, 0.28);">
+                        <a href="${escapeHtml(notice.reply_attachment_path)}" target="_blank" download style="display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: #2563eb; text-decoration: none; background: rgba(37, 99, 235, 0.08); border: 1px solid rgba(37, 99, 235, 0.2); padding: 4px 10px; border-radius: 6px;">
+                            📎 Attached Proof: ${escapeHtml(notice.reply_attachment_name || 'Download Proof')}
                         </a>
                     </div>
                 ` : ''}
@@ -3980,19 +4283,19 @@ function viewShowCauseDetails(noticeId) {
         </div>
 
         ${notice.decision_remarks || notice.action_at ? `
-            <div style="margin-bottom: 16px;">
-                <div style="font-size: 11.5px; font-weight: 800; color: ${notice.status === 'fine_issued' ? '#dc2626' : '#059669'}; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+            <div style="margin-bottom: 12px;">
+                <div style="font-size: 11px; font-weight: 800; color: ${notice.status === 'fine_issued' ? '#dc2626' : '#059669'}; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 5px; display: flex; align-items: center; gap: 6px;">
                     <span>⚖️</span>
-                    <span>Inquiry Finding & Management Final Decision</span>
+                    <span>Inquiry Finding &amp; Final Decision</span>
                 </div>
-                <div style="padding: 14px 16px; background: ${notice.status === 'fine_issued' ? 'rgba(239, 68, 68, 0.06)' : 'rgba(16, 185, 129, 0.06)'}; border: 1px solid ${notice.status === 'fine_issued' ? 'rgba(239, 68, 68, 0.25)' : 'rgba(16, 185, 129, 0.25)'}; border-left: 4px solid ${notice.status === 'fine_issued' ? '#ef4444' : '#10b981'}; border-radius: 8px; font-size: 13px; line-height: 1.65; color: var(--text-main); white-space: pre-wrap; word-break: break-word; font-family: inherit;">
-                    <div>${formatInquiryContent(notice.decision_remarks || 'Case reviewed and concluded.')}</div>
+                <div style="padding: 11px 14px; background: ${notice.status === 'fine_issued' ? 'rgba(239, 68, 68, 0.06)' : 'rgba(16, 185, 129, 0.06)'}; border: 1px solid ${notice.status === 'fine_issued' ? 'rgba(239, 68, 68, 0.25)' : 'rgba(16, 185, 129, 0.25)'}; border-left: 3px solid ${notice.status === 'fine_issued' ? '#ef4444' : '#10b981'}; border-radius: 8px; font-size: 12.5px; line-height: 1.55; color: var(--text-main); font-family: inherit;">
+                    <div style="white-space: pre-line; word-break: break-word;">${formatInquiryContent((notice.decision_remarks || 'Case reviewed and concluded.').trim())}</div>
                     ${notice.fine_amount ? `
-                        <div style="margin-top: 10px; padding: 8px 12px; background: rgba(239, 68, 68, 0.1); border-radius: 6px; font-weight: 800; color: #dc2626; font-size: 12.5px;">
+                        <div style="margin-top: 8px; padding: 7px 11px; background: rgba(239, 68, 68, 0.1); border-radius: 6px; font-weight: 800; color: #dc2626; font-size: 12px;">
                             Deduction Applied: PKR ${Math.round(parseFloat(notice.fine_amount)).toLocaleString('en-US')} (Salary Month: ${escapeHtml(notice.fine_salary_month || 'N/A')})
                         </div>
                     ` : ''}
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 8px;">
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">
                         Decided by <b>${escapeHtml(notice.action_by_name || 'Management')}</b> on ${escapeHtml(notice.action_at || 'N/A')}
                     </div>
                 </div>
@@ -4185,12 +4488,12 @@ function renderFinesTable(fines) {
     if (!fines || fines.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="8" style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
-                    <div style="font-size: 32px; margin-bottom: 8px;">✨</div>
-                    <div style="font-weight: 700; font-size: 14px;">No Disciplinary Fines Recorded</div>
+                <td colspan="6" style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
+                    <div style="font-size: 30px; margin-bottom: 8px;">✨</div>
+                    <div style="font-weight: 700; font-size: 14px; color: var(--text-main);">No Disciplinary Fines Recorded</div>
                     <div style="font-size: 12px; margin-top: 4px;">
                         ${canManage 
-                            ? 'Click "+ Issue Direct Fine" above to log a penalty or violation.' 
+                            ? 'Click "+ Direct Fine" above to log a payroll penalty.' 
                             : 'You have no disciplinary fines recorded.'}
                     </div>
                 </td>
@@ -4200,12 +4503,12 @@ function renderFinesTable(fines) {
     }
 
     const categoryBadges = {
-        late_arrival: { label: '⏱️ Late Arrival', bg: 'rgba(245, 158, 11, 0.12)', color: '#d97706' },
-        unauthorized_absence: { label: '🚫 Unauthorized Absence', bg: 'rgba(239, 68, 68, 0.12)', color: '#ef4444' },
-        sop_violation: { label: '⚠️ Policy / SOP Breach', bg: 'rgba(139, 92, 246, 0.12)', color: '#8b5cf6' },
-        negligence: { label: '⚠️ Negligence / Damage', bg: 'rgba(249, 115, 22, 0.12)', color: '#ea580c' },
-        misconduct: { label: '🛑 Misconduct', bg: 'rgba(220, 38, 38, 0.12)', color: '#dc2626' },
-        other: { label: '📝 Disciplinary Note', bg: 'rgba(107, 114, 128, 0.12)', color: '#6b7280' }
+        late_arrival: { label: '⏱️ Late Arrival', bg: 'rgba(245, 158, 11, 0.12)', color: '#b45309', border: 'rgba(245, 158, 11, 0.25)' },
+        unauthorized_absence: { label: '🚫 Absence', bg: 'rgba(239, 68, 68, 0.1)', color: '#dc2626', border: 'rgba(239, 68, 68, 0.25)' },
+        sop_violation: { label: '⚠️ Policy Breach', bg: 'rgba(139, 92, 246, 0.1)', color: '#7c3aed', border: 'rgba(139, 92, 246, 0.25)' },
+        negligence: { label: '⚠️ Negligence', bg: 'rgba(249, 115, 22, 0.1)', color: '#c2410c', border: 'rgba(249, 115, 22, 0.25)' },
+        misconduct: { label: '🛑 Misconduct', bg: 'rgba(220, 38, 38, 0.1)', color: '#b91c1c', border: 'rgba(220, 38, 38, 0.28)' },
+        other: { label: '📝 Disciplinary Note', bg: 'rgba(100, 116, 139, 0.1)', color: '#475569', border: 'rgba(100, 116, 139, 0.25)' }
     };
 
     let html = '';
@@ -4215,28 +4518,22 @@ function renderFinesTable(fines) {
 
         const avatarInitial = f.employee_name ? f.employee_name.charAt(0).toUpperCase() : '👤';
         const avatarHtml = f.employee_avatar
-            ? `<img src="${escapeHtml(f.employee_avatar)}" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover;" alt="${escapeHtml(f.employee_name)}" onerror="this.outerHTML='<div class=\\'user-avatar\\' style=\\'width:28px;height:28px;font-size:12px;\\'>${escapeHtml(avatarInitial)}</div>';">`
-            : `<div class="user-avatar" style="width: 28px; height: 28px; font-size: 12px;">${escapeHtml(avatarInitial)}</div>`;
+            ? `<img src="${escapeHtml(f.employee_avatar)}" style="width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" alt="${escapeHtml(f.employee_name)}" onerror="this.outerHTML='<div class=\\'user-avatar\\' style=\\'width:30px;height:30px;font-size:12px;flex-shrink:0;\\'>${escapeHtml(avatarInitial)}</div>';">`
+            : `<div class="user-avatar" style="width: 30px; height: 30px; font-size: 12px; flex-shrink: 0;">${escapeHtml(avatarInitial)}</div>`;
 
         let actionHtml = '';
         if (isAdmin) {
             if (isWaived) {
                 actionHtml = `
-                    <div style="display: flex; gap: 4px; justify-content: center;">
-                        <button type="button" class="btn btn-outline" style="padding: 3px 6px; font-size: 11px; color: #ef4444;" onclick="handleFineAction(${f.id}, 'applied')" title="Re-apply Fine to Payroll">
-                            Re-Apply
-                        </button>
-                        <button type="button" class="btn-icon-del" style="padding: 3px 6px;" onclick="handleDeleteFine(${f.id})" title="Delete fine record">🗑️</button>
-                    </div>
+                    <button type="button" class="btn btn-outline" style="padding: 3px 9px; font-size: 11px; font-weight: 700; color: #dc2626; border-color: rgba(220, 38, 38, 0.35); background: rgba(220, 38, 38, 0.05); white-space: nowrap;" onclick="handleFineAction(${f.id}, 'applied')" title="Re-apply Fine to Payroll">
+                        Re-Apply
+                    </button>
                 `;
             } else {
                 actionHtml = `
-                    <div style="display: flex; gap: 4px; justify-content: center;">
-                        <button type="button" class="btn btn-outline" style="padding: 3px 6px; font-size: 11px; color: #10b981;" onclick="handleFineAction(${f.id}, 'waived')" title="Waive / Forgive Fine">
-                            Waive
-                        </button>
-                        <button type="button" class="btn-icon-del" style="padding: 3px 6px;" onclick="handleDeleteFine(${f.id})" title="Delete fine record">🗑️</button>
-                    </div>
+                    <button type="button" class="btn btn-outline" style="padding: 3px 9px; font-size: 11px; font-weight: 700; color: #7c3aed; border-color: rgba(139, 92, 246, 0.38); background: rgba(139, 92, 246, 0.06); white-space: nowrap;" onclick="handleFineAction(${f.id}, 'waived')" title="Waive off fine (removes from payroll)">
+                        Waive Off
+                    </button>
                 `;
             }
         } else {
@@ -4244,7 +4541,7 @@ function renderFinesTable(fines) {
         }
 
         html += `
-            <tr style="${isWaived ? 'opacity: 0.65; background: rgba(107, 114, 128, 0.03);' : ''}">
+            <tr style="${isWaived ? 'opacity: 0.7; background: rgba(107, 114, 128, 0.03);' : ''}">
                 <td>
                     <div style="display: flex; align-items: center; gap: 8px;">
                         ${avatarHtml}
@@ -4254,37 +4551,30 @@ function renderFinesTable(fines) {
                         </div>
                     </div>
                 </td>
-                <td style="font-size: 12px; font-weight: 600; color: var(--text-main);">
-                    ${escapeHtml(f.fine_date)}
+                <td>
+                    <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 3px;">
+                        <span style="display: inline-block; padding: 2px 7px; border-radius: 10px; font-size: 10.5px; font-weight: 700; background: ${catBadge.bg}; color: ${catBadge.color}; border: 1px solid ${catBadge.border};">
+                            ${catBadge.label}
+                        </span>
+                        ${f.show_cause_id ? `<span style="display: inline-block; font-size: 10px; font-weight: 700; background: rgba(217, 119, 6, 0.12); color: #b45309; padding: 1px 6px; border-radius: 4px;">📜 Inquiry</span>` : ''}
+                    </div>
+                    <div style="font-size: 12px; color: var(--text-main); font-weight: 500; line-height: 1.4;">${escapeHtml(f.reason)}</div>
+                    ${f.waived_reason ? `<div style="font-size: 10.5px; color: #059669; margin-top: 2px;"><b>Waived:</b> ${escapeHtml(f.waived_reason)}</div>` : ''}
                 </td>
                 <td>
-                    <span style="display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; background: ${catBadge.bg}; color: ${catBadge.color};">
-                        ${catBadge.label}
-                    </span>
-                    ${f.show_cause_id ? `
-                        <div style="margin-top: 3px;">
-                            <span style="display: inline-block; font-size: 10px; font-weight: 800; background: rgba(217, 119, 6, 0.12); color: #d97706; padding: 1px 6px; border-radius: 4px;">📜 From Show Cause Notice</span>
-                        </div>
-                    ` : ''}
+                    <div style="font-size: 12px; font-weight: 700; color: var(--text-main); white-space: nowrap;">${escapeHtml(f.salary_month)} Payroll</div>
+                    <div style="font-size: 10.5px; color: var(--text-muted); white-space: nowrap; margin-top: 1px;">Incident: ${escapeHtml(f.fine_date)}</div>
                 </td>
-                <td>
-                    <div style="font-size: 12.5px; color: var(--text-main); font-weight: 500; line-height: 1.4;">${escapeHtml(f.reason)}</div>
-                    ${f.waived_reason ? `<div style="font-size: 11px; color: #10b981; margin-top: 2px;"><b>Waived Note:</b> ${escapeHtml(f.waived_reason)}</div>` : ''}
-                    <div style="font-size: 10.5px; color: var(--text-muted); margin-top: 3px;">Issued by ${escapeHtml(f.issued_by_name || 'HR')}</div>
-                </td>
-                <td style="font-weight: 700; font-size: 12px; color: var(--primary);">
-                    ${escapeHtml(f.salary_month)}
-                </td>
-                <td style="font-weight: 800; font-size: 13.5px; color: ${isWaived ? '#6b7280; text-decoration: line-through;' : '#ef4444;'}">
+                <td style="font-weight: 800; font-size: 13.5px; white-space: nowrap; font-variant-numeric: tabular-nums; color: ${isWaived ? '#6b7280; text-decoration: line-through;' : '#dc2626;'}">
                     PKR ${Math.round(parseFloat(f.amount || 0)).toLocaleString('en-US')}
                 </td>
-                <td style="text-align: center;">
+                <td style="text-align: center; white-space: nowrap;">
                     ${isWaived 
-                        ? `<span style="display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; background: rgba(16, 185, 129, 0.12); color: #10b981;">Waived</span>`
-                        : `<span style="display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; background: rgba(239, 68, 68, 0.12); color: #ef4444;">Applied</span>`
+                        ? `<span style="display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; background: rgba(139, 92, 246, 0.1); color: #7c3aed; border: 1px solid rgba(139, 92, 246, 0.28);">🎁 Waived Off</span>`
+                        : `<span style="display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; background: rgba(239, 68, 68, 0.1); color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.28);">⚖️ Applied</span>`
                     }
                 </td>
-                <td style="text-align: center;">
+                <td style="text-align: center; white-space: nowrap;">
                     ${actionHtml}
                 </td>
             </tr>
@@ -4303,6 +4593,8 @@ async function openIssueFineModal() {
     }
 
     await populateHrEmployeeDropdowns();
+    const fineMenu = document.getElementById('hr-fine-emp-dropdown-menu');
+    if (fineMenu) fineMenu.style.display = 'none';
     const today = new Date().toISOString().slice(0, 10);
     const currentMonth = today.slice(0, 7);
 
@@ -5461,7 +5753,7 @@ function renderDashboardPendingPunchesQueue(punchesList) {
                         <span style="font-size: 11px; color: var(--primary); font-weight: 700;">• ${timeParts.join(' | ')}</span>
                     </div>
                     <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 3px; line-height: 1.35;">"${escapeHtml(p.reason)}"</div>
-                    ${p.hod_name ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;">HOD Endorsed: ${escapeHtml(p.hod_name)}</div>` : ''}
+                    ${p.hod_name ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;" title="Endorsed by ${escapeHtml(p.hod_name)}">✓ Endorsed by HOD</div>` : ''}
                 </div>
                 ${actionBtnHtml}
             </div>
@@ -5674,7 +5966,7 @@ function renderPunchCorrectionsTable(items, resetPage = false) {
                 <td>${timesHtml || '<span style="color: var(--text-dim);">-</span>'}</td>
                 <td>
                     <div style="font-size: 12px; color: var(--text-main);">${escapeHtml(p.reason)}</div>
-                    ${p.hod_name ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;"><b>HOD:</b> ${escapeHtml(p.hod_name)}${p.hod_notes ? ' — "' + escapeHtml(p.hod_notes) + '"' : ''}</div>` : ''}
+                    ${p.hod_name ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;" title="Endorsed by ${escapeHtml(p.hod_name)}">✓ Endorsed by HOD</div>` : ''}
                     ${p.admin_notes ? `<div style="font-size: 10.5px; color: #6366f1; margin-top: 2px;"><b>HR:</b> ${escapeHtml(p.admin_notes)}</div>` : ''}
                 </td>
                 <td style="text-align: center; white-space: nowrap;">
@@ -5938,15 +6230,6 @@ async function handlePunchAction(correctionId, status) {
             message: 'Please provide a brief reason for rejecting this correction request:',
             placeholder: 'e.g. Shift timing mismatch, no worksheet activity found...',
             confirmText: 'Reject Request'
-        });
-        if (input === null) return;
-        notes = input;
-    } else if (status === 'approved_by_hod') {
-        const input = await showPromptDialog({
-            title: 'HOD Endorsement Note',
-            message: 'Optional confirmation note for HR approval:',
-            defaultValue: 'Verified — employee was on duty',
-            confirmText: 'Endorse Correction'
         });
         if (input === null) return;
         notes = input;

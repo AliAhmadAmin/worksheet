@@ -782,10 +782,11 @@ $activeHrTab = $currentPage ?? 'hr';
 
                     <select id="hr-loan-status-filter" onchange="loadHrLoans()">
                         <option value="all" selected>All Statuses</option>
-                        <option value="pending">⏳ Pending Review</option>
-                        <option value="approved_by_hod">🟡 Approved by HOD</option>
-                        <option value="approved">✅ Active / Approved</option>
-                        <option value="repaid">🎉 Fully Repaid</option>
+                        <option value="pending">⏳ Pending HOD</option>
+                        <option value="approved_by_hod">🟡 Awaiting HR</option>
+                        <option value="approved">✅ Approved</option>
+                        <option value="repaid">✅ Settled</option>
+                        <option value="waived">🎁 Waived Off</option>
                         <option value="rejected">❌ Rejected</option>
                         <option value="cancelled">🚫 Cancelled</option>
                     </select>
@@ -808,19 +809,18 @@ $activeHrTab = $currentPage ?? 'hr';
                 <table class="interactive-table">
                     <thead>
                         <tr>
-                            <th style="width: 20%; min-width: 170px;">Employee</th>
-                            <th style="width: 12%; min-width: 120px;">Request Type</th>
-                            <th style="width: 12%; min-width: 100px; font-weight: 800;">Total Amount</th>
-                            <th style="width: 14%; min-width: 130px;">Repayment Plan</th>
-                            <th style="width: 14%; min-width: 130px;">Paid / Remaining</th>
-                            <th style="width: 16%; min-width: 150px;">Reason & Notes</th>
-                            <th style="width: 6%; min-width: 90px; text-align: center;">Status</th>
-                            <th style="width: 6%; min-width: 90px; text-align: center;">Actions</th>
+                            <th style="width: 21%; min-width: 165px;">Employee</th>
+                            <th style="width: 12%; min-width: 115px;">Type</th>
+                            <th style="width: 11%; min-width: 95px; font-weight: 800;">Amount</th>
+                            <th style="width: 17%; min-width: 140px;">Payroll Deduction</th>
+                            <th style="width: 19%; min-width: 145px;">Reason &amp; Notes</th>
+                            <th style="width: 11%; min-width: 115px; text-align: center;">Status</th>
+                            <th style="width: 9%; min-width: 95px; text-align: center;">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="hr-loans-table-body">
                         <tr>
-                            <td colspan="8" style="text-align: center; padding: 30px; color: var(--text-muted);">
+                            <td colspan="7" style="text-align: center; padding: 30px; color: var(--text-muted);">
                                 Loading loan records...
                             </td>
                         </tr>
@@ -1074,145 +1074,159 @@ $activeHrTab = $currentPage ?? 'hr';
         );
         ?>
 
-        <!-- Fines & Disciplinary Header Card -->
-        <div class="worksheet-card" style="margin-bottom: 18px;">
+        <!-- Executive Header & KPI Strip Card -->
+        <div class="worksheet-card" style="margin-bottom: 16px; padding: 16px 20px;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-                <div>
-                    <h2 style="font-size: 18px; font-weight: 800; color: var(--text-main); margin-bottom: 2px; display: flex; align-items: center; gap: 8px;">
-                        ⚠️ <span class="admin-only" style="<?= $canIssueDisciplinary ? '' : 'display: none;' ?>">Disciplinary & Show Cause Inquiry Center</span><span class="employee-only" style="<?= $canIssueDisciplinary ? 'display: none;' : '' ?>">My Disciplinary & Show Cause Notices</span>
+                <div style="flex: 1 1 280px; min-width: 0;">
+                    <h2 style="font-size: 17px; font-weight: 800; color: var(--text-main); margin: 0 0 2px; display: flex; align-items: center; gap: 8px; letter-spacing: -0.2px;">
+                        <span>⚠️</span>
+                        <span class="admin-only" style="<?= $canIssueDisciplinary ? '' : 'display: none;' ?>">Disciplinary &amp; Show Cause Center</span>
+                        <span class="employee-only" style="<?= $canIssueDisciplinary ? 'display: none;' : '' ?>">My Disciplinary &amp; Show Cause Notices</span>
                     </h2>
-                    <p class="admin-only" style="color: var(--text-muted); font-size: 12.5px; margin: 0; <?= $canIssueDisciplinary ? '' : 'display: none;' ?>">
-                        Issue formal show cause notices, receive employee explanations, conduct inquiry reviews, and enforce payroll fine deductions.
+                    <p class="admin-only" style="color: var(--text-muted); font-size: 12px; margin: 0; <?= $canIssueDisciplinary ? '' : 'display: none;' ?>">
+                        Issue show cause notices, review explanations, and manage payroll fine deductions.
                     </p>
-                    <p class="employee-only" style="color: var(--text-muted); font-size: 12.5px; margin: 0; <?= $canIssueDisciplinary ? 'display: none;' : '' ?>">
-                        Review formal show cause notices issued to you, submit your explanations with attachments, and track disciplinary records.
+                    <p class="employee-only" style="color: var(--text-muted); font-size: 12px; margin: 0; <?= $canIssueDisciplinary ? 'display: none;' : '' ?>">
+                        Review show cause notices issued to you, submit explanations, and track disciplinary records.
                     </p>
                 </div>
 
-                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                    <button type="button" class="btn admin-only" onclick="openIssueShowCauseModal()" style="display: <?= $canIssueDisciplinary ? 'inline-flex' : 'none' ?>; align-items: center; gap: 6px; font-weight: 700; background: #d97706; color: #ffffff; border: 1px solid #b45309; box-shadow: 0 1px 3px rgba(217, 119, 6, 0.3);">
-                        📜 Issue Show Cause Notice
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0;">
+                    <button type="button" class="btn admin-only" onclick="openIssueShowCauseModal()" style="display: <?= $canIssueDisciplinary ? 'inline-flex' : 'none' ?>; align-items: center; gap: 6px; padding: 7px 13px; font-size: 12.5px; font-weight: 700; background: #d97706; color: #ffffff; border: 1px solid #b45309; border-radius: var(--radius-md); box-shadow: 0 1px 2px rgba(217, 119, 6, 0.25);">
+                        📜 Show Cause Notice
                     </button>
-                    <button type="button" class="btn btn-primary admin-only" onclick="openIssueFineModal()" style="display: <?= $canIssueDisciplinary ? 'inline-flex' : 'none' ?>; align-items: center; gap: 6px; font-weight: 700;">
-                        ➕ Issue Direct Fine
+                    <button type="button" class="btn btn-primary admin-only" onclick="openIssueFineModal()" style="display: <?= $canIssueDisciplinary ? 'inline-flex' : 'none' ?>; align-items: center; gap: 6px; padding: 7px 13px; font-size: 12.5px; font-weight: 700;">
+                        + Direct Fine
                     </button>
-                    <button type="button" class="btn btn-outline" onclick="refreshDisciplinaryCenter()" title="Refresh All Disciplinary Records">
+                    <button type="button" class="btn btn-outline" onclick="refreshDisciplinaryCenter()" style="padding: 7px 12px; font-size: 12.5px; font-weight: 600;" title="Refresh All Disciplinary Records">
                         🔄 Refresh
                     </button>
                 </div>
             </div>
 
-            <!-- Disciplinary Summary Metrics -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 16px;">
-                <div style="padding: 14px 18px; background: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(217, 119, 6, 0.03) 100%); border-radius: var(--radius-md); border: 1px solid rgba(245, 158, 11, 0.28); box-shadow: 0 1px 3px rgba(0,0,0,0.03); transition: transform 0.2s ease, box-shadow 0.2s ease;">
+            <!-- Executive Light-Tinted KPI Strip -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-top: 14px;">
+                <div style="padding: 12px 15px; background: linear-gradient(180deg, rgba(245, 158, 11, 0.08) 0%, rgba(255, 255, 255, 0.6) 100%); border-radius: var(--radius-md); border: 1px solid rgba(245, 158, 11, 0.22); border-top: 3px solid #d97706;">
                     <div style="display: flex; align-items: center; justify-content: space-between;">
-                        <span style="font-size: 11px; font-weight: 800; color: #d97706; text-transform: uppercase; letter-spacing: 0.5px;">Show Cause Inquiries</span>
-                        <span style="font-size: 16px;">📜</span>
+                        <span style="font-size: 10.5px; font-weight: 800; color: #b45309; text-transform: uppercase; letter-spacing: 0.45px;">Show Cause Inquiries</span>
+                        <span style="font-size: 14px;">📜</span>
                     </div>
-                    <div id="hr-sc-stat-total" style="font-size: 22px; font-weight: 800; color: #b45309; margin-top: 4px; line-height: 1.2;">0 Inquiries</div>
-                    <div id="hr-sc-stat-sub" style="font-size: 11px; color: var(--text-muted); margin-top: 4px; font-weight: 500;">0 pending employee reply</div>
+                    <div id="hr-sc-stat-total" style="font-size: 20px; font-weight: 800; color: #92400e; margin-top: 3px; line-height: 1.2; font-variant-numeric: tabular-nums;">0 Inquiries</div>
+                    <div id="hr-sc-stat-sub" style="font-size: 11px; color: var(--text-muted); margin-top: 3px; font-weight: 500;">0 pending employee reply</div>
                 </div>
 
-                <div style="padding: 14px 18px; background: linear-gradient(135deg, rgba(239, 68, 68, 0.08) 0%, rgba(220, 38, 38, 0.03) 100%); border-radius: var(--radius-md); border: 1px solid rgba(239, 68, 68, 0.25); box-shadow: 0 1px 3px rgba(0,0,0,0.03); transition: transform 0.2s ease, box-shadow 0.2s ease;">
+                <div style="padding: 12px 15px; background: linear-gradient(180deg, rgba(239, 68, 68, 0.07) 0%, rgba(255, 255, 255, 0.6) 100%); border-radius: var(--radius-md); border: 1px solid rgba(239, 68, 68, 0.22); border-top: 3px solid #dc2626;">
                     <div style="display: flex; align-items: center; justify-content: space-between;">
-                        <span style="font-size: 11px; font-weight: 800; color: #dc2626; text-transform: uppercase; letter-spacing: 0.5px;">Active Fine Deductions</span>
-                        <span style="font-size: 16px;">🔴</span>
+                        <span style="font-size: 10.5px; font-weight: 800; color: #b91c1c; text-transform: uppercase; letter-spacing: 0.45px;">Active Fine Deductions</span>
+                        <span style="font-size: 14px;">⚖️</span>
                     </div>
-                    <div id="hr-fines-total-applied-amount" style="font-size: 22px; font-weight: 800; color: #dc2626; margin-top: 4px; line-height: 1.2;">PKR 0</div>
-                    <div id="hr-fines-total-applied-count" style="font-size: 11px; color: var(--text-muted); margin-top: 4px; font-weight: 500;">0 penalties applied to payroll</div>
+                    <div id="hr-fines-total-applied-amount" style="font-size: 20px; font-weight: 800; color: #dc2626; margin-top: 3px; line-height: 1.2; font-variant-numeric: tabular-nums;">PKR 0</div>
+                    <div id="hr-fines-total-applied-count" style="font-size: 11px; color: var(--text-muted); margin-top: 3px; font-weight: 500;">0 penalties applied to payroll</div>
                 </div>
 
-                <div style="padding: 14px 18px; background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(5, 150, 105, 0.03) 100%); border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.25); box-shadow: 0 1px 3px rgba(0,0,0,0.03); transition: transform 0.2s ease, box-shadow 0.2s ease;">
+                <div style="padding: 12px 15px; background: linear-gradient(180deg, rgba(16, 185, 129, 0.07) 0%, rgba(255, 255, 255, 0.6) 100%); border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.22); border-top: 3px solid #059669;">
                     <div style="display: flex; align-items: center; justify-content: space-between;">
-                        <span style="font-size: 11px; font-weight: 800; color: #059669; text-transform: uppercase; letter-spacing: 0.5px;">Waived / Cleared Cases</span>
-                        <span style="font-size: 16px;">🟢</span>
+                        <span style="font-size: 10.5px; font-weight: 800; color: #047857; text-transform: uppercase; letter-spacing: 0.45px;">Waived / Cleared</span>
+                        <span style="font-size: 14px;">✅</span>
                     </div>
-                    <div id="hr-fines-total-waived-amount" style="font-size: 22px; font-weight: 800; color: #059669; margin-top: 4px; line-height: 1.2;">PKR 0</div>
-                    <div id="hr-fines-total-waived-count" style="font-size: 11px; color: var(--text-muted); margin-top: 4px; font-weight: 500;">0 forgiven penalties</div>
+                    <div id="hr-fines-total-waived-amount" style="font-size: 20px; font-weight: 800; color: #059669; margin-top: 3px; line-height: 1.2; font-variant-numeric: tabular-nums;">PKR 0</div>
+                    <div id="hr-fines-total-waived-count" style="font-size: 11px; color: var(--text-muted); margin-top: 3px; font-weight: 500;">0 forgiven penalties</div>
                 </div>
 
-                <div style="padding: 14px 18px; background: linear-gradient(135deg, rgba(59, 130, 246, 0.08) 0%, rgba(37, 99, 235, 0.03) 100%); border-radius: var(--radius-md); border: 1px solid rgba(59, 130, 246, 0.25); box-shadow: 0 1px 3px rgba(0,0,0,0.03); transition: transform 0.2s ease, box-shadow 0.2s ease;">
+                <div style="padding: 12px 15px; background: linear-gradient(180deg, rgba(59, 130, 246, 0.07) 0%, rgba(255, 255, 255, 0.6) 100%); border-radius: var(--radius-md); border: 1px solid rgba(59, 130, 246, 0.22); border-top: 3px solid #2563eb;">
                     <div style="display: flex; align-items: center; justify-content: space-between;">
-                        <span style="font-size: 11px; font-weight: 800; color: #2563eb; text-transform: uppercase; letter-spacing: 0.5px;">Total Disciplinary Actions</span>
-                        <span style="font-size: 16px;">📋</span>
+                        <span style="font-size: 10.5px; font-weight: 800; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.45px;">Total Records</span>
+                        <span style="font-size: 14px;">📋</span>
                     </div>
-                    <div id="hr-fines-total-count" style="font-size: 22px; font-weight: 800; color: #2563eb; margin-top: 4px; line-height: 1.2;">0 Records</div>
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px; font-weight: 500;">Logged incidents & inquiries</div>
+                    <div id="hr-fines-total-count" style="font-size: 20px; font-weight: 800; color: #2563eb; margin-top: 3px; line-height: 1.2; font-variant-numeric: tabular-nums;">0 Records</div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px; font-weight: 500;">Logged incidents &amp; inquiries</div>
                 </div>
             </div>
         </div>
 
-        <!-- Disciplinary Center Tabs Card -->
+        <!-- Disciplinary Center Tabs & Tables Card -->
         <div class="worksheet-card">
-            <!-- Sub-Navigation View Toggle -->
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 16px;">
-                <div style="display: inline-flex; background: var(--bg-card-elevated); padding: 4px; border-radius: var(--radius-md); border: 1px solid var(--border-color); gap: 6px;">
-                    <button type="button" id="hr-disc-tab-btn-showcause" class="btn btn-primary" onclick="switchDisciplinarySubView('showcause')" style="font-weight: 700; font-size: 12.5px; border-radius: var(--radius-sm); padding: 7px 16px; border: none; background: #d97706; color: #ffffff; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 3px rgba(217, 119, 6, 0.3);">
-                        📜 Show Cause Notices & Inquiries 
-                        <span id="hr-sc-pending-badge" style="background: rgba(255,255,255,0.28); color: #fff; padding: 1px 7px; border-radius: 10px; font-size: 11px; font-weight: 800;">0</span>
+            <!-- Clean Sub-Tab Header + Active Count Pill -->
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 14px;">
+                <div style="display: inline-flex; background: var(--bg-card-elevated); padding: 3px; border-radius: var(--radius-md); border: 1px solid var(--border-color); gap: 4px;">
+                    <button type="button" id="hr-disc-tab-btn-showcause" class="btn btn-primary" onclick="switchDisciplinarySubView('showcause')" style="font-weight: 700; font-size: 12px; border-radius: var(--radius-sm); padding: 6px 14px; border: none; background: #d97706; color: #ffffff; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(217, 119, 6, 0.28);">
+                        📜 Show Cause Notices
+                        <span id="hr-sc-pending-badge" style="background: rgba(255,255,255,0.28); color: #fff; padding: 1px 6px; border-radius: 10px; font-size: 10.5px; font-weight: 800;">0</span>
                     </button>
-                    <button type="button" id="hr-disc-tab-btn-fines" class="btn btn-outline" onclick="switchDisciplinarySubView('fines')" style="font-weight: 600; font-size: 12.5px; border-radius: var(--radius-sm); padding: 7px 16px; border: 1px solid transparent; background: transparent; color: var(--text-muted); cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px;">
-                        ⚠️ Disciplinary Fines & Deductions 
-                        <span id="hr-fines-count-badge" style="background: rgba(0,0,0,0.06); color: var(--text-muted); padding: 1px 7px; border-radius: 10px; font-size: 11px; font-weight: 700;">0</span>
+                    <button type="button" id="hr-disc-tab-btn-fines" class="btn btn-outline" onclick="switchDisciplinarySubView('fines')" style="font-weight: 600; font-size: 12px; border-radius: var(--radius-sm); padding: 6px 14px; border: 1px solid transparent; background: transparent; color: var(--text-muted); cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px;">
+                        ⚠️ Fines &amp; Deductions
+                        <span id="hr-fines-count-badge" style="background: rgba(148, 163, 184, 0.18); color: var(--text-muted); padding: 1px 6px; border-radius: 10px; font-size: 10.5px; font-weight: 700;">0</span>
                     </button>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span id="hr-sc-count-label" class="filter-count-chip">Showing 0 notice(s)</span>
+                    <span id="hr-fines-count-label" class="filter-count-chip" style="display: none;">Showing 0 fine record(s)</span>
                 </div>
             </div>
 
             <!-- SUBVIEW 1: SHOW CAUSE NOTICES & INQUIRIES -->
             <div id="hr-disc-view-showcause">
-                <!-- Unified Filter Toolbar for Show Cause Notices -->
-                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; background: var(--bg-card-elevated); padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-color); box-shadow: 0 1px 2px rgba(0,0,0,0.02);">
-                    <!-- Search Box (Flex-1 so it contracts gracefully when Reset button appears) -->
-                    <div style="position: relative; flex: 1 1 180px; min-width: 150px;">
-                        <input type="text" id="hr-sc-search" class="input-control" placeholder="🔍 Search employee, notice, allegation..." style="width: 100%; padding: 7px 12px; font-size: 12px; border-radius: var(--radius-md);" oninput="applyShowCauseClientFilters()">
+                <!-- Clean 2-Row Filter Toolbar (matches Leaves & Loans pages) -->
+                <div class="modern-filter-toolbar">
+                    <div class="filter-row-primary">
+                        <div class="filter-search-wrap">
+                            <span class="search-icon">🔍</span>
+                            <input type="text" id="hr-sc-search" placeholder="Search employee, notice title, allegation..." oninput="applyShowCauseClientFilters()">
+                        </div>
+
+                        <div class="filter-date-group">
+                            <span class="date-label">📅 Month:</span>
+                            <input type="month" id="hr-sc-month-filter" value="<?php echo date('Y-m'); ?>" onchange="loadHrShowCauseNotices()" style="background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 4px 7px; font-size: 12px; font-weight: 600; color: var(--text-main); cursor: pointer; width: 145px;">
+                        </div>
+
+                        <div class="filter-toolbar-actions">
+                            <button type="button" id="hr-sc-reset-filters-btn" class="btn btn-outline" style="padding: 5px 10px; font-size: 11.5px; font-weight: 700; border-radius: var(--radius-md); display: none; color: #ef4444; border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.05);" onclick="resetShowCauseFilters()" title="Reset all filters">
+                                ↺ Reset
+                            </button>
+                        </div>
                     </div>
 
-                    <input type="month" id="hr-sc-month-filter" class="input-control" style="width: auto; padding: 6px 10px; font-size: 12px; font-weight: 600; border-radius: var(--radius-md);" value="<?php echo date('Y-m'); ?>" onchange="loadHrShowCauseNotices()">
+                    <div class="filter-row-secondary">
+                        <select id="hr-sc-dept-filter" class="admin-only" style="<?= $canIssueDisciplinary ? '' : 'display: none;' ?>" onchange="applyShowCauseClientFilters()">
+                            <option value="">🏢 All Departments</option>
+                        </select>
 
-                    <select id="hr-sc-dept-filter" class="input-control admin-only" style="width: auto; padding: 7px 10px; font-size: 12px; font-weight: 600; border-radius: var(--radius-md); <?= $canIssueDisciplinary ? '' : 'display: none;' ?>" onchange="applyShowCauseClientFilters()">
-                        <option value="">🏢 All Departments</option>
-                    </select>
+                        <select id="hr-sc-status-filter" onchange="loadHrShowCauseNotices()">
+                            <option value="all" selected>All Inquiry Statuses</option>
+                            <option value="pending_reply">⏳ Awaiting Reply</option>
+                            <option value="under_review">🔍 Under Review</option>
+                            <option value="satisfied_closed">✅ Explanation Accepted</option>
+                            <option value="fine_issued">⚖️ Fine Imposed</option>
+                        </select>
 
-                    <select id="hr-sc-status-filter" class="input-control" style="width: auto; padding: 7px 10px; font-size: 12px; font-weight: 600; border-radius: var(--radius-md);" onchange="loadHrShowCauseNotices()">
-                        <option value="all" selected>All Inquiry Statuses</option>
-                        <option value="pending_reply">⏳ Awaiting Employee Reply</option>
-                        <option value="under_review">🔍 Response Under Review</option>
-                        <option value="satisfied_closed">🟢 Explanation Accepted (No Fine)</option>
-                        <option value="fine_issued">🔴 Fine Imposed</option>
-                    </select>
-
-                    <select id="hr-sc-cat-filter" class="input-control" style="width: auto; padding: 7px 10px; font-size: 12px; font-weight: 600; border-radius: var(--radius-md);" onchange="loadHrShowCauseNotices()">
-                        <option value="all">⚠️ All Violations</option>
-                        <option value="late_arrival">⏱️ Late Arrival</option>
-                        <option value="unauthorized_absence">🚫 Unauthorized Absence</option>
-                        <option value="sop_violation">⚠️ SOP / Policy Violation</option>
-                        <option value="negligence">⚠️ Negligence / Damage</option>
-                        <option value="misconduct">🛑 Misconduct</option>
-                        <option value="other">📝 Other Reason</option>
-                    </select>
-
-                    <button type="button" id="hr-sc-reset-filters-btn" class="btn btn-outline" style="padding: 6px 10px; font-size: 12px; font-weight: 600; border-radius: var(--radius-md); display: none; color: var(--text-muted); white-space: nowrap; flex-shrink: 0;" onclick="resetShowCauseFilters()" title="Reset all filters">
-                        ↺ Reset
-                    </button>
+                        <select id="hr-sc-cat-filter" onchange="loadHrShowCauseNotices()">
+                            <option value="all">⚠️ All Violations</option>
+                            <option value="late_arrival">⏱️ Late Arrival</option>
+                            <option value="unauthorized_absence">🚫 Unauthorized Absence</option>
+                            <option value="sop_violation">⚠️ Policy / SOP Breach</option>
+                            <option value="negligence">⚠️ Negligence / Damage</option>
+                            <option value="misconduct">🛑 Misconduct</option>
+                            <option value="other">📝 Other Reason</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="table-responsive">
                     <table class="interactive-table">
                         <thead>
                             <tr>
-                                <th style="width: 18%; min-width: 170px;">Employee</th>
-                                <th style="width: 9%; min-width: 90px;">Notice Date</th>
-                                <th style="width: 16%; min-width: 140px;">Violation Category & Title</th>
-                                <th style="width: 21%; min-width: 180px;">Allegation & Incident Details</th>
-                                <th style="width: 9%; min-width: 85px;">Reply Deadline</th>
-                                <th style="width: 14%; min-width: 130px;">Employee Explanation</th>
-                                <th style="width: 13%; min-width: 110px; text-align: center;">Inquiry Status</th>
-                                <th style="width: 10%; min-width: 100px; text-align: center;">Actions</th>
+                                <th style="width: 20%; min-width: 165px;">Employee</th>
+                                <th style="width: 26%; min-width: 200px;">Violation &amp; Allegation</th>
+                                <th style="width: 13%; min-width: 115px;">Dates &amp; Deadline</th>
+                                <th style="width: 18%; min-width: 145px;">Employee Explanation</th>
+                                <th style="width: 12%; min-width: 115px; text-align: center;">Status</th>
+                                <th style="width: 11%; min-width: 105px; text-align: center;">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="hr-sc-table-body">
                             <tr>
-                                <td colspan="8" style="text-align: center; padding: 30px; color: var(--text-muted);">
+                                <td colspan="6" style="text-align: center; padding: 30px; color: var(--text-muted);">
                                     Loading show cause notices...
                                 </td>
                             </tr>
@@ -1223,57 +1237,64 @@ $activeHrTab = $currentPage ?? 'hr';
 
             <!-- SUBVIEW 2: DIRECT FINES & DEDUCTIONS -->
             <div id="hr-disc-view-fines" style="display: none;">
-                <!-- Unified Filter Toolbar for Fines -->
-                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; background: var(--bg-card-elevated); padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-color); box-shadow: 0 1px 2px rgba(0,0,0,0.02);">
-                    <!-- Search Box (Flex-1 so it contracts gracefully when Reset button appears) -->
-                    <div style="position: relative; flex: 1 1 180px; min-width: 150px;">
-                        <input type="text" id="hr-fines-search" class="input-control" placeholder="🔍 Search employee, violation, reason..." style="width: 100%; padding: 7px 12px; font-size: 12px; border-radius: var(--radius-md);" oninput="applyFinesClientFilters()">
+                <!-- Clean 2-Row Filter Toolbar (matches Leaves & Loans pages) -->
+                <div class="modern-filter-toolbar">
+                    <div class="filter-row-primary">
+                        <div class="filter-search-wrap">
+                            <span class="search-icon">🔍</span>
+                            <input type="text" id="hr-fines-search" placeholder="Search employee, violation, reason..." oninput="applyFinesClientFilters()">
+                        </div>
+
+                        <div class="filter-date-group">
+                            <span class="date-label">📅 Month:</span>
+                            <input type="month" id="hr-fines-month-filter" value="<?php echo date('Y-m'); ?>" onchange="loadHrFines()" style="background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 4px 7px; font-size: 12px; font-weight: 600; color: var(--text-main); cursor: pointer; width: 145px;">
+                        </div>
+
+                        <div class="filter-toolbar-actions">
+                            <button type="button" id="hr-fines-reset-filters-btn" class="btn btn-outline" style="padding: 5px 10px; font-size: 11.5px; font-weight: 700; border-radius: var(--radius-md); display: none; color: #ef4444; border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.05);" onclick="resetFinesFilters()" title="Reset all filters">
+                                ↺ Reset
+                            </button>
+                        </div>
                     </div>
 
-                    <input type="month" id="hr-fines-month-filter" class="input-control" style="width: auto; padding: 6px 10px; font-size: 12px; font-weight: 600; border-radius: var(--radius-md);" value="<?php echo date('Y-m'); ?>" onchange="loadHrFines()">
+                    <div class="filter-row-secondary">
+                        <select id="hr-fines-dept-filter" class="admin-only" style="<?= $canIssueDisciplinary ? '' : 'display: none;' ?>" onchange="applyFinesClientFilters()">
+                            <option value="">🏢 All Departments</option>
+                        </select>
 
-                    <select id="hr-fines-dept-filter" class="input-control admin-only" style="width: auto; padding: 7px 10px; font-size: 12px; font-weight: 600; border-radius: var(--radius-md); <?= $canIssueDisciplinary ? '' : 'display: none;' ?>" onchange="applyFinesClientFilters()">
-                        <option value="">🏢 All Departments</option>
-                    </select>
+                        <select id="hr-fines-status-filter" onchange="loadHrFines()">
+                            <option value="all" selected>All Fine Statuses</option>
+                            <option value="applied">⚖️ Applied to Payroll</option>
+                            <option value="waived">✅ Waived Off</option>
+                        </select>
 
-                    <select id="hr-fines-status-filter" class="input-control" style="width: auto; padding: 7px 10px; font-size: 12px; font-weight: 600; border-radius: var(--radius-md);" onchange="loadHrFines()">
-                        <option value="all" selected>All Fine Statuses</option>
-                        <option value="applied">🔴 Applied</option>
-                        <option value="waived">🟢 Waived</option>
-                    </select>
-
-                    <select id="hr-fines-cat-filter" class="input-control" style="width: auto; padding: 7px 10px; font-size: 12px; font-weight: 600; border-radius: var(--radius-md);" onchange="loadHrFines()">
-                        <option value="all">⚠️ All Violations</option>
-                        <option value="late_arrival">⏱️ Late Arrival</option>
-                        <option value="unauthorized_absence">🚫 Unauthorized Absence</option>
-                        <option value="sop_violation">⚠️ SOP / Policy Violation</option>
-                        <option value="negligence">⚠️ Negligence / Damage</option>
-                        <option value="misconduct">🛑 Misconduct</option>
-                        <option value="other">📝 Other Reason</option>
-                    </select>
-
-                    <button type="button" id="hr-fines-reset-filters-btn" class="btn btn-outline" style="padding: 6px 10px; font-size: 12px; font-weight: 600; border-radius: var(--radius-md); display: none; color: var(--text-muted); white-space: nowrap; flex-shrink: 0;" onclick="resetFinesFilters()" title="Reset all filters">
-                        ↺ Reset
-                    </button>
+                        <select id="hr-fines-cat-filter" onchange="loadHrFines()">
+                            <option value="all">⚠️ All Violations</option>
+                            <option value="late_arrival">⏱️ Late Arrival</option>
+                            <option value="unauthorized_absence">🚫 Unauthorized Absence</option>
+                            <option value="sop_violation">⚠️ Policy / SOP Breach</option>
+                            <option value="negligence">⚠️ Negligence / Damage</option>
+                            <option value="misconduct">🛑 Misconduct</option>
+                            <option value="other">📝 Other Reason</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="table-responsive">
                     <table class="interactive-table">
                         <thead>
                             <tr>
-                                <th style="width: 20%; min-width: 170px;">Employee</th>
-                                <th style="width: 10%; min-width: 95px;">Incident Date</th>
-                                <th style="width: 14%; min-width: 130px;">Violation Category</th>
-                                <th style="width: 22%; min-width: 180px;">Reason & Incident Details</th>
-                                <th style="width: 10%; min-width: 90px;">Salary Month</th>
-                                <th style="width: 10%; min-width: 95px;">Fine Amount</th>
-                                <th style="width: 8%; min-width: 85px; text-align: center;">Status</th>
-                                <th style="width: 6%; min-width: 75px; text-align: center;">Action</th>
+                                <th style="width: 21%; min-width: 165px;">Employee</th>
+                                <th style="width: 29%; min-width: 210px;">Violation &amp; Details</th>
+                                <th style="width: 14%; min-width: 115px;">Date &amp; Payroll</th>
+                                <th style="width: 12%; min-width: 100px; font-weight: 800;">Fine Amount</th>
+                                <th style="width: 11%; min-width: 95px; text-align: center;">Status</th>
+                                <th style="width: 13%; min-width: 105px; text-align: center;">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="hr-fines-table-body">
                             <tr>
-                                <td colspan="8" style="text-align: center; padding: 30px; color: var(--text-muted);">
+                                <td colspan="6" style="text-align: center; padding: 30px; color: var(--text-muted);">
                                     Loading disciplinary fine records...
                                 </td>
                             </tr>
@@ -1751,65 +1772,87 @@ $activeHrTab = $currentPage ?? 'hr';
 
 <!-- 2. Apply Advance / Loan Modal -->
 <div id="hr-apply-loan-modal" class="modal-overlay">
-    <div class="modal-card" style="max-width: 500px;">
+    <div class="modal-card" style="max-width: 520px;">
         <div class="modal-header">
             <h3 class="modal-title">💳 Request Salary Advance / Loan</h3>
             <button type="button" class="modal-close" onclick="closeModal('hr-apply-loan-modal')">&times;</button>
         </div>
         <form id="hr-apply-loan-form" onsubmit="handleApplyLoanSubmit(event)">
-            <div class="modal-body">
-                <div id="hr-loan-form-emp-wrapper" class="form-group" style="margin-bottom: 14px; display: none;">
-                    <label class="form-label">Employee</label>
-                    <select id="hr-loan-form-emp-id" class="input-control" style="width: 100%;">
-                        <!-- Dynamic Employees -->
-                    </select>
+            <div class="modal-body" style="max-height: 78vh; overflow-y: auto;">
+                <div id="hr-loan-form-emp-wrapper" class="form-group" style="margin-bottom: 12px; display: none;">
+                    <label class="form-label" style="font-weight: 700;">Employee</label>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <div id="hr-loan-emp-avatar" class="admin-inspector-avatar" style="width: 38px; height: 38px; font-size: 15px; flex-shrink: 0;">👤</div>
+                        <div class="searchable-dropdown-wrapper" id="hr-loan-emp-search-wrapper" style="position: relative; flex: 1;">
+                            <button type="button" id="hr-loan-emp-dropdown-btn" class="input-control" style="font-weight: 700; font-size: 13px; padding: 8px 12px; width: 100%; background: var(--bg-card); cursor: pointer; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleHrLoanEmpDropdown()">
+                                <span id="hr-loan-emp-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">-- Select Employee --</span>
+                                <span style="font-size: 10px; color: var(--text-muted); flex-shrink: 0;">▼</span>
+                            </button>
+                            <input type="hidden" id="hr-loan-form-emp-id" value="">
+
+                            <!-- Floating Search Dropdown Menu -->
+                            <div id="hr-loan-emp-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated, var(--bg-card)); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 1060; padding: 8px; text-align: left;">
+                                <div style="padding-bottom: 6px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px;">
+                                    <input type="text" id="hr-loan-emp-search-input" class="input-control" placeholder="🔍 Search by Name, Code (DP-025), Dept..." style="width: 100%; padding: 6px 10px; font-size: 12.5px;" oninput="filterHrLoanEmpDropdown(this.value)" autocomplete="off">
+                                </div>
+                                <div id="hr-loan-emp-dropdown-list" style="max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;">
+                                    <!-- Populated dynamically -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 14px;">
-                    <label class="form-label">Request Type</label>
-                    <select id="hr-loan-form-type" class="input-control" style="width: 100%; font-weight: 600;" required>
-                        <option value="advance_salary">💵 Advance Salary (Deducted from upcoming payroll)</option>
-                        <option value="emergency_loan">🚨 Emergency Loan (Multi-month installment)</option>
-                        <option value="medical_aid">🩺 Medical Aid / Health Support</option>
-                    </select>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" style="font-weight: 700;">Request Type</label>
+                        <select id="hr-loan-form-type" class="input-control" style="width: 100%; font-weight: 600;" required onchange="onLoanFormTypeChange()">
+                            <option value="advance_salary">💵 Advance Salary</option>
+                            <option value="emergency_loan">🚨 Emergency Loan</option>
+                            <option value="medical_aid">🩺 Medical Aid</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" style="font-weight: 700;">Deduction Month</label>
+                        <input type="month" id="hr-loan-form-start-month" class="input-control" style="width: 100%; font-weight: 700;" required>
+                    </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
-                    <div class="form-group">
-                        <label class="form-label">Requested Amount (PKR)</label>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" style="font-weight: 700;">Amount (PKR)</label>
                         <input type="number" step="any" min="0" id="hr-loan-form-amount" class="input-control" placeholder="e.g. 25000" style="width: 100%; font-weight: 700;" required oninput="calculateLoanFormDeduction()">
                     </div>
-                    <div class="form-group">
-                        <label class="form-label">Repayment Tenure (Months)</label>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" style="font-weight: 700;">Installments</label>
                         <select id="hr-loan-form-months" class="input-control" style="width: 100%; font-weight: 600;" onchange="calculateLoanFormDeduction()">
-                            <option value="1">1 Month (Full Deduction)</option>
+                            <option value="1">1 Month (Full)</option>
                             <option value="2">2 Months</option>
                             <option value="3">3 Months</option>
+                            <option value="4">4 Months</option>
                             <option value="6">6 Months</option>
                             <option value="12">12 Months</option>
                         </select>
                     </div>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 14px;">
-                    <label class="form-label">Deduction Starting Month</label>
-                    <input type="month" id="hr-loan-form-start-month" class="input-control" style="width: 100%; font-weight: 700;" required>
+                <div style="padding: 9px 13px; background: rgba(16, 185, 129, 0.07); border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.2); margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                    <div>
+                        <div id="hr-loan-form-monthly-label" style="font-size: 12px; font-weight: 700; color: var(--text-main);">Payroll Deduction</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">Auto-deducts from Payroll once approved</div>
+                    </div>
+                    <span id="hr-loan-form-monthly-display" style="font-size: 15px; font-weight: 800; color: var(--primary); white-space: nowrap;">PKR 0</span>
                 </div>
 
-                <div style="padding: 10px 14px; background: rgba(59, 130, 246, 0.08); border-radius: var(--radius-sm); border: 1px solid rgba(59, 130, 246, 0.2); margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;">
-                    <span style="font-size: 12.5px; font-weight: 700; color: var(--text-main);">Estimated Monthly Installment:</span>
-                    <span id="hr-loan-form-monthly-display" style="font-size: 15px; font-weight: 800; color: var(--primary);">PKR 0.00 / mo</span>
+                <div class="form-group" style="margin-bottom: 10px;">
+                    <label class="form-label" style="font-weight: 700;">Reason / Purpose</label>
+                    <textarea id="hr-loan-form-reason" class="input-control" rows="2" placeholder="Briefly explain the purpose of this request..." style="width: 100%; resize: vertical;" required></textarea>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 14px;">
-                    <label class="form-label">Reason / Emergency Purpose</label>
-                    <textarea id="hr-loan-form-reason" class="input-control" rows="3" placeholder="Explain the purpose for this advance / loan request..." style="width: 100%; resize: vertical;" required></textarea>
-                </div>
-
-                <div id="hr-loan-form-auto-approve-wrapper" class="form-group" style="margin-bottom: 10px; display: none;">
+                <div id="hr-loan-form-auto-approve-wrapper" class="form-group" style="margin-bottom: 4px; display: none;">
                     <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer;">
                         <input type="checkbox" id="hr-loan-form-auto-approve" value="1">
-                        <b>Directly approve and activate this loan request</b>
+                        <b>Directly approve &amp; sync to Payroll</b>
                     </label>
                 </div>
             </div>
@@ -1965,57 +2008,71 @@ $activeHrTab = $currentPage ?? 'hr';
 
 <!-- 5. Issue Disciplinary Fine Modal -->
 <div id="hr-issue-fine-modal" class="modal-overlay">
-    <div class="modal-card" style="max-width: 500px;">
+    <div class="modal-card" style="max-width: 520px;">
         <div class="modal-header">
-            <h3 class="modal-title">⚠️ Issue Disciplinary Fine / Penalty</h3>
+            <h3 class="modal-title">⚠️ Issue Direct Fine</h3>
             <button type="button" class="modal-close" onclick="closeModal('hr-issue-fine-modal')">&times;</button>
         </div>
         <form id="hr-issue-fine-form" onsubmit="handleIssueFineSubmit(event)">
-            <div class="modal-body">
-                <div class="form-group" style="margin-bottom: 14px;">
-                    <label class="form-label">Employee</label>
-                    <select id="hr-fine-form-emp-id" class="input-control" style="width: 100%;" required>
-                        <!-- Dynamic Staff List -->
-                    </select>
+            <div class="modal-body" style="max-height: 78vh; overflow-y: auto;">
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label class="form-label" style="font-weight: 700;">Employee</label>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <div id="hr-fine-emp-avatar" class="admin-inspector-avatar" style="width: 38px; height: 38px; font-size: 15px; flex-shrink: 0;">👤</div>
+                        <div class="searchable-dropdown-wrapper" id="hr-fine-emp-search-wrapper" style="position: relative; flex: 1;">
+                            <button type="button" id="hr-fine-emp-dropdown-btn" class="input-control" style="font-weight: 700; font-size: 13px; padding: 8px 12px; width: 100%; background: var(--bg-card); cursor: pointer; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleHrFineEmpDropdown()">
+                                <span id="hr-fine-emp-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">-- Select Employee --</span>
+                                <span style="font-size: 10px; color: var(--text-muted); flex-shrink: 0;">▼</span>
+                            </button>
+                            <input type="hidden" id="hr-fine-form-emp-id" value="">
+
+                            <div id="hr-fine-emp-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated, var(--bg-card)); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 1060; padding: 8px; text-align: left;">
+                                <div style="padding-bottom: 6px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px;">
+                                    <input type="text" id="hr-fine-emp-search-input" class="input-control" placeholder="🔍 Search by Name, Code (DP-025), Dept..." style="width: 100%; padding: 6px 10px; font-size: 12.5px;" oninput="filterHrFineEmpDropdown(this.value)" autocomplete="off">
+                                </div>
+                                <div id="hr-fine-emp-dropdown-list" style="max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;"></div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
-                    <div class="form-group">
-                        <label class="form-label">Incident Date</label>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" style="font-weight: 700;">Incident Date</label>
                         <input type="date" id="hr-fine-form-date" class="input-control" style="width: 100%;" required onchange="updateFineFormSalaryMonth()">
                     </div>
-                    <div class="form-group">
-                        <label class="form-label">Salary Deduction Month</label>
-                        <input type="month" id="hr-fine-form-month" class="input-control" style="width: 100%; font-weight: 600;" required>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" style="font-weight: 700;">Payroll Deduction Month</label>
+                        <input type="month" id="hr-fine-form-month" class="input-control" style="width: 100%; font-weight: 700;" required>
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
-                    <div class="form-group">
-                        <label class="form-label">Violation Category</label>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" style="font-weight: 700;">Violation Category</label>
                         <select id="hr-fine-form-category" class="input-control" style="width: 100%; font-weight: 600;" required>
                             <option value="late_arrival">⏱️ Late Arrival</option>
                             <option value="unauthorized_absence">🚫 Unauthorized Absence</option>
-                            <option value="sop_violation" selected>⚠️ SOP / Policy Violation</option>
+                            <option value="sop_violation" selected>⚠️ Policy / SOP Breach</option>
                             <option value="negligence">⚠️ Negligence / Damage</option>
                             <option value="misconduct">🛑 Misconduct</option>
                             <option value="other">📝 Other Reason</option>
                         </select>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label">Fine Amount (PKR)</label>
-                        <input type="number" step="any" min="0" id="hr-fine-form-amount" class="input-control" placeholder="e.g. 1000" style="width: 100%; font-weight: 700; color: #ef4444;" required>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" style="font-weight: 700;">Fine Amount (PKR)</label>
+                        <input type="number" step="any" min="0" id="hr-fine-form-amount" class="input-control" placeholder="e.g. 1000" style="width: 100%; font-weight: 700; color: #dc2626;" required>
                     </div>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 14px;">
-                    <label class="form-label">Reason & Violation Incident Details</label>
-                    <textarea id="hr-fine-form-reason" class="input-control" rows="3" placeholder="Explain the exact incident, policy breach, or disciplinary notice..." style="width: 100%; resize: vertical;" required></textarea>
+                <div class="form-group" style="margin-bottom: 6px;">
+                    <label class="form-label" style="font-weight: 700;">Reason &amp; Incident Details</label>
+                    <textarea id="hr-fine-form-reason" class="input-control" rows="3" placeholder="Explain the exact incident, policy breach, or disciplinary reason..." style="width: 100%; resize: vertical;" required></textarea>
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline" onclick="closeModal('hr-issue-fine-modal')">Cancel</button>
-                <button type="submit" class="btn btn-primary" style="background: #dc2626; border-color: #dc2626;">⚠️ Issue Disciplinary Fine</button>
+                <button type="submit" class="btn btn-primary" style="background: #dc2626; border-color: #dc2626;">⚠️ Issue Fine</button>
             </div>
         </form>
     </div>
@@ -2113,63 +2170,77 @@ $activeHrTab = $currentPage ?? 'hr';
 
 <!-- Modal A: Issue Show Cause Notice Modal -->
 <div id="hr-issue-showcause-modal" class="modal-overlay">
-    <div class="modal-card" style="max-width: 560px;">
+    <div class="modal-card" style="max-width: 540px;">
         <div class="modal-header">
-            <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">📜 Issue Formal Show Cause Notice</h3>
-            <button type="button" class="btn-modal-close" onclick="closeModal('hr-issue-showcause-modal')">&times;</button>
+            <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">📜 Issue Show Cause Notice</h3>
+            <button type="button" class="modal-close" onclick="closeModal('hr-issue-showcause-modal')">&times;</button>
         </div>
         <form id="hr-issue-showcause-form" onsubmit="handleIssueShowCauseSubmit(event)">
-            <div class="modal-body">
-                <div class="form-group" style="margin-bottom: 14px;">
-                    <label class="form-label">Employee</label>
-                    <select id="hr-sc-form-emp-id" class="input-control" style="width: 100%; font-weight: 600;" required>
-                        <!-- Dynamic Staff List -->
-                    </select>
+            <div class="modal-body" style="max-height: 78vh; overflow-y: auto;">
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label class="form-label" style="font-weight: 700;">Employee</label>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <div id="hr-sc-emp-avatar" class="admin-inspector-avatar" style="width: 38px; height: 38px; font-size: 15px; flex-shrink: 0;">👤</div>
+                        <div class="searchable-dropdown-wrapper" id="hr-sc-emp-search-wrapper" style="position: relative; flex: 1;">
+                            <button type="button" id="hr-sc-emp-dropdown-btn" class="input-control" style="font-weight: 700; font-size: 13px; padding: 8px 12px; width: 100%; background: var(--bg-card); cursor: pointer; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleHrScEmpDropdown()">
+                                <span id="hr-sc-emp-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">-- Select Employee --</span>
+                                <span style="font-size: 10px; color: var(--text-muted); flex-shrink: 0;">▼</span>
+                            </button>
+                            <input type="hidden" id="hr-sc-form-emp-id" value="">
+
+                            <div id="hr-sc-emp-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated, var(--bg-card)); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 1060; padding: 8px; text-align: left;">
+                                <div style="padding-bottom: 6px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px;">
+                                    <input type="text" id="hr-sc-emp-search-input" class="input-control" placeholder="🔍 Search by Name, Code (DP-025), Dept..." style="width: 100%; padding: 6px 10px; font-size: 12.5px;" oninput="filterHrScEmpDropdown(this.value)" autocomplete="off">
+                                </div>
+                                <div id="hr-sc-emp-dropdown-list" style="max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;"></div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
-                    <div class="form-group">
-                        <label class="form-label">Notice Date</label>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" style="font-weight: 700;">Notice Date</label>
                         <input type="date" id="hr-sc-form-notice-date" class="input-control" style="width: 100%;" required>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label">Incident / Violation Date</label>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" style="font-weight: 700;">Incident Date</label>
                         <input type="date" id="hr-sc-form-incident-date" class="input-control" style="width: 100%; font-weight: 600;" required>
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
-                    <div class="form-group">
-                        <label class="form-label">Violation Category</label>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" style="font-weight: 700;">Violation Category</label>
                         <select id="hr-sc-form-category" class="input-control" style="width: 100%; font-weight: 600;" required>
                             <option value="late_arrival">⏱️ Late Arrival</option>
                             <option value="unauthorized_absence">🚫 Unauthorized Absence</option>
-                            <option value="sop_violation" selected>⚠️ SOP / Policy Violation</option>
+                            <option value="sop_violation" selected>⚠️ Policy / SOP Breach</option>
                             <option value="negligence">⚠️ Negligence / Damage</option>
                             <option value="misconduct">🛑 Misconduct</option>
                             <option value="other">📝 Other Incident</option>
                         </select>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label">Response Deadline Date</label>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" style="font-weight: 700;">Reply Deadline</label>
                         <input type="date" id="hr-sc-form-deadline" class="input-control" style="width: 100%; font-weight: 600;" required>
                     </div>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 14px;">
-                    <label class="form-label">Notice Subject / Allegation Title</label>
-                    <input type="text" id="hr-sc-form-title" class="input-control" placeholder="e.g. Explanation called regarding unannounced absence on Oct 12" style="width: 100%; font-weight: 600;" required>
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label class="form-label" style="font-weight: 700;">Subject / Allegation Title</label>
+                    <input type="text" id="hr-sc-form-title" class="input-control" placeholder="e.g. Explanation called regarding unannounced absence" style="width: 100%; font-weight: 600;" required>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 14px;">
-                    <label class="form-label">Allegation & Incident Details (Fact Finding)</label>
-                    <textarea id="hr-sc-form-details" class="input-control" rows="4" placeholder="Detail the specific incident, negligence, time of breach, or failure to perform duties. Ask the employee to submit their written justification before the deadline..." style="width: 100%; resize: vertical;" required></textarea>
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 5px;">💡 Spaces, line breaks, and paragraphs are preserved. Use <b>**bold text**</b> for emphasis.</div>
+                <div class="form-group" style="margin-bottom: 6px;">
+                    <label class="form-label" style="font-weight: 700;">Allegation &amp; Incident Details</label>
+                    <textarea id="hr-sc-form-details" class="input-control" rows="3" placeholder="Detail the specific incident, policy breach, or negligence..." style="width: 100%; resize: vertical;" required></textarea>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">💡 Paragraphs are preserved. Use <b>**bold**</b> for emphasis.</div>
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline" onclick="closeModal('hr-issue-showcause-modal')">Cancel</button>
-                <button type="submit" class="btn btn-primary" style="background: #d97706; border-color: #d97706;">📜 Issue Notice to Employee</button>
+                <button type="submit" class="btn btn-primary" style="background: #d97706; border-color: #d97706;">📜 Issue Notice</button>
             </div>
         </form>
     </div>
@@ -2177,34 +2248,34 @@ $activeHrTab = $currentPage ?? 'hr';
 
 <!-- Modal B: Submit Employee Response / Explanation Modal -->
 <div id="hr-reply-showcause-modal" class="modal-overlay">
-    <div class="modal-card" style="max-width: 580px;">
+    <div class="modal-card" style="max-width: 560px;">
         <div class="modal-header">
-            <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">✍️ Submit Response to Show Cause Notice</h3>
-            <button type="button" class="btn-modal-close" onclick="closeModal('hr-reply-showcause-modal')">&times;</button>
+            <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">✍️ Submit Show Cause Explanation</h3>
+            <button type="button" class="modal-close" onclick="closeModal('hr-reply-showcause-modal')">&times;</button>
         </div>
         <form id="hr-reply-showcause-form" onsubmit="handleSubmitShowCauseReply(event)">
             <input type="hidden" id="hr-reply-sc-notice-id" value="">
-            <div class="modal-body">
+            <div class="modal-body" style="max-height: 75vh; overflow-y: auto;">
                 <!-- Summary of Allegation -->
-                <div id="hr-reply-sc-summary-box" style="background: rgba(217, 119, 6, 0.08); border: 1px solid rgba(217, 119, 6, 0.25); border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 16px;">
+                <div id="hr-reply-sc-summary-box" style="background: rgba(245, 158, 11, 0.06); border: 1px solid rgba(245, 158, 11, 0.22); border-radius: var(--radius-md); padding: 11px 13px; margin-bottom: 13px;">
                     <!-- Rendered Dynamically -->
                 </div>
 
-                <div class="form-group" style="margin-bottom: 14px;">
+                <div class="form-group" style="margin-bottom: 12px;">
                     <label class="form-label" style="font-weight: 700;">Employee Explanation / Justification *</label>
-                    <textarea id="hr-reply-sc-text" class="input-control" rows="6" placeholder="State your detailed clarification, circumstances, evidence, reasons for absence/delay, or defense..." style="width: 100%; resize: vertical;" required></textarea>
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 5px;">💡 Spaces, line breaks, and paragraphs are preserved. Use <b>**bold text**</b> for emphasis.</div>
+                    <textarea id="hr-reply-sc-text" class="input-control" rows="4" placeholder="State your clarification, circumstances, evidence, or defense..." style="width: 100%; resize: vertical;" required></textarea>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">💡 Paragraphs are preserved. Use <b>**bold**</b> for emphasis.</div>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 14px;">
-                    <label class="form-label">Supporting Evidence / Attachment (Optional)</label>
+                <div class="form-group" style="margin-bottom: 4px;">
+                    <label class="form-label" style="font-weight: 700;">Supporting Evidence / Attachment (Optional)</label>
                     <input type="file" id="hr-reply-sc-file" class="input-control" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp,.txt" style="width: 100%; padding: 6px;">
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Upload medical certificate, screenshot, gate pass, or signed explanation (Max 20MB).</div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">Medical certificate, screenshot, gate pass, or signed letter (Max 20MB).</div>
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline" onclick="closeModal('hr-reply-showcause-modal')">Cancel</button>
-                <button type="submit" class="btn btn-primary" style="background: #2563eb; border-color: #2563eb;">📤 Submit Formal Explanation</button>
+                <button type="submit" class="btn btn-primary" style="background: #2563eb; border-color: #2563eb;">📤 Submit Explanation</button>
             </div>
         </form>
     </div>
@@ -2212,62 +2283,62 @@ $activeHrTab = $currentPage ?? 'hr';
 
 <!-- Modal C: Review & Disciplinary Decision Modal -->
 <div id="hr-decide-showcause-modal" class="modal-overlay">
-    <div class="modal-card" style="max-width: 600px;">
+    <div class="modal-card" style="max-width: 580px;">
         <div class="modal-header">
-            <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">⚖️ Review & Disciplinary Decision</h3>
-            <button type="button" class="btn-modal-close" onclick="closeModal('hr-decide-showcause-modal')">&times;</button>
+            <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">⚖️ Review &amp; Disciplinary Decision</h3>
+            <button type="button" class="modal-close" onclick="closeModal('hr-decide-showcause-modal')">&times;</button>
         </div>
         <form id="hr-decide-showcause-form" onsubmit="handleShowCauseDecisionSubmit(event)">
             <input type="hidden" id="hr-decide-sc-notice-id" value="">
-            <div class="modal-body">
+            <div class="modal-body" style="max-height: 75vh; overflow-y: auto;">
                 <!-- Case Summary Review Box -->
-                <div id="hr-decide-sc-summary-box" style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 16px;">
+                <div id="hr-decide-sc-summary-box" style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 11px 13px; margin-bottom: 13px;">
                     <!-- Rendered Dynamically -->
                 </div>
 
                 <!-- Decision Toggle -->
-                <div class="form-group" style="margin-bottom: 16px;">
-                    <label class="form-label" style="font-weight: 800; font-size: 13px;">Management Inquiry Findings *</label>
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label class="form-label" style="font-weight: 800; font-size: 12px;">Management Inquiry Findings *</label>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px;">
-                        <label style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: rgba(16, 185, 129, 0.08); border: 2px solid #10b981; border-radius: var(--radius-sm); cursor: pointer;">
-                            <input type="radio" name="hr_sc_decision" value="satisfied" checked onchange="toggleDecisionFineInputs()">
+                        <label style="display: flex; align-items: flex-start; gap: 8px; padding: 9px 11px; background: rgba(16, 185, 129, 0.07); border: 1.5px solid rgba(16, 185, 129, 0.45); border-radius: var(--radius-md); cursor: pointer;">
+                            <input type="radio" name="hr_sc_decision" value="satisfied" checked onchange="toggleDecisionFineInputs()" style="margin-top: 2px;">
                             <div>
-                                <b style="color: #10b981; font-size: 13px;">🟢 Accept Explanation</b>
-                                <div style="font-size: 11px; color: var(--text-muted);">Satisfied with reply. Close without fine penalty.</div>
+                                <b style="color: #059669; font-size: 12.5px;">✅ Accept Explanation</b>
+                                <div style="font-size: 11px; color: var(--text-muted); margin-top: 1px;">Close inquiry with no fine penalty.</div>
                             </div>
                         </label>
 
-                        <label style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: rgba(239, 68, 68, 0.08); border: 2px solid #ef4444; border-radius: var(--radius-sm); cursor: pointer;">
-                            <input type="radio" name="hr_sc_decision" value="fine_issued" onchange="toggleDecisionFineInputs()">
+                        <label style="display: flex; align-items: flex-start; gap: 8px; padding: 9px 11px; background: rgba(239, 68, 68, 0.06); border: 1.5px solid rgba(239, 68, 68, 0.45); border-radius: var(--radius-md); cursor: pointer;">
+                            <input type="radio" name="hr_sc_decision" value="fine_issued" onchange="toggleDecisionFineInputs()" style="margin-top: 2px;">
                             <div>
-                                <b style="color: #ef4444; font-size: 13px;">🔴 Not Satisfied</b>
-                                <div style="font-size: 11px; color: var(--text-muted);">Reject reply and issue disciplinary payroll fine.</div>
+                                <b style="color: #dc2626; font-size: 12.5px;">⚖️ Impose Fine</b>
+                                <div style="font-size: 11px; color: var(--text-muted); margin-top: 1px;">Reject reply and deduct fine in payroll.</div>
                             </div>
                         </label>
                     </div>
                 </div>
 
                 <!-- Conditional Fine Imposition Section -->
-                <div id="hr-decide-sc-fine-section" style="display: none; background: rgba(239, 68, 68, 0.05); border: 1px dashed rgba(239, 68, 68, 0.4); border-radius: var(--radius-sm); padding: 14px; margin-bottom: 16px;">
-                    <div style="font-size: 12px; font-weight: 800; color: #ef4444; text-transform: uppercase; margin-bottom: 10px;">
-                        ⚠️ Disciplinary Fine Imposition Details
+                <div id="hr-decide-sc-fine-section" style="display: none; background: rgba(239, 68, 68, 0.04); border: 1px dashed rgba(239, 68, 68, 0.4); border-radius: var(--radius-md); padding: 12px; margin-bottom: 12px;">
+                    <div style="font-size: 11px; font-weight: 800; color: #dc2626; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 8px;">
+                        ⚠️ Payroll Fine Deduction Details
                     </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px;">
-                        <div class="form-group">
-                            <label class="form-label">Fine Amount (PKR) *</label>
-                            <input type="number" step="any" min="0" id="hr-decide-sc-fine-amount" class="input-control" placeholder="e.g. 1500" style="width: 100%; font-weight: 800; color: #ef4444;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label class="form-label" style="font-weight: 700;">Fine Amount (PKR) *</label>
+                            <input type="number" step="any" min="0" id="hr-decide-sc-fine-amount" class="input-control" placeholder="e.g. 1500" style="width: 100%; font-weight: 800; color: #dc2626;">
                         </div>
-                        <div class="form-group">
-                            <label class="form-label">Deduction Month *</label>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label class="form-label" style="font-weight: 700;">Deduction Month *</label>
                             <input type="month" id="hr-decide-sc-fine-month" class="input-control" style="width: 100%; font-weight: 600;" value="<?php echo date('Y-m'); ?>">
                         </div>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label">Category</label>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" style="font-weight: 700;">Category</label>
                         <select id="hr-decide-sc-fine-cat" class="input-control" style="width: 100%; font-weight: 600;">
                             <option value="late_arrival">⏱️ Late Arrival</option>
                             <option value="unauthorized_absence">🚫 Unauthorized Absence</option>
-                            <option value="sop_violation" selected>⚠️ SOP / Policy Violation</option>
+                            <option value="sop_violation" selected>⚠️ Policy / SOP Breach</option>
                             <option value="negligence">⚠️ Negligence / Damage</option>
                             <option value="misconduct">🛑 Misconduct</option>
                             <option value="other">📝 Other</option>
@@ -2276,16 +2347,15 @@ $activeHrTab = $currentPage ?? 'hr';
                 </div>
 
                 <!-- Final Decision Remarks -->
-                <div class="form-group" style="margin-bottom: 14px;">
-                    <label class="form-label">Official Decision Remarks / Findings</label>
-                    <textarea id="hr-decide-sc-remarks" class="input-control" rows="3" placeholder="State management findings, verbal counseling, warning issued, or grounds for fine imposition..." style="width: 100%; resize: vertical;"></textarea>
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 5px;">💡 Spaces, line breaks, and paragraphs are preserved. Use <b>**bold text**</b> for emphasis.</div>
+                <div class="form-group" style="margin-bottom: 4px;">
+                    <label class="form-label" style="font-weight: 700;">Official Decision Remarks</label>
+                    <textarea id="hr-decide-sc-remarks" class="input-control" rows="2" placeholder="State findings, warning issued, or grounds for fine..." style="width: 100%; resize: vertical;"></textarea>
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline" onclick="closeModal('hr-decide-showcause-modal')">Cancel</button>
                 <button type="submit" id="hr-decide-sc-submit-btn" class="btn btn-primary" style="background: #10b981; border-color: #10b981;">
-                    ⚖️ Confirm Decision
+                    ✅ Confirm Decision
                 </button>
             </div>
         </form>
@@ -2294,12 +2364,12 @@ $activeHrTab = $currentPage ?? 'hr';
 
 <!-- Modal D: View Full Show Cause Inquiry Record -->
 <div id="hr-view-showcause-modal" class="modal-overlay">
-    <div class="modal-card modal-card-lg" style="max-width: 680px;">
+    <div class="modal-card modal-card-lg" style="max-width: 640px;">
         <div class="modal-header">
-            <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">📜 Show Cause Notice & Inquiry Record</h3>
-            <button type="button" class="btn-modal-close" onclick="closeModal('hr-view-showcause-modal')">&times;</button>
+            <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">📜 Show Cause Inquiry Record</h3>
+            <button type="button" class="modal-close" onclick="closeModal('hr-view-showcause-modal')">&times;</button>
         </div>
-        <div class="modal-body" id="hr-view-showcause-content" style="padding: 20px 22px;">
+        <div class="modal-body" id="hr-view-showcause-content" style="padding: 18px 20px; max-height: 75vh; overflow-y: auto;">
             <!-- Rendered Dynamically -->
         </div>
         <div class="modal-footer">

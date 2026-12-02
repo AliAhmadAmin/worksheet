@@ -72,14 +72,41 @@ function resolveEffectiveShiftAndLate($pdo, $empId, $date, $checkInTimeStr, $cus
         ];
     }
 
-    // 2. Scheduled shift timing: check custom, then monthly duty roster, then employee default
-    $scheduledTiming = $customShiftTiming;
+    // 2. Scheduled shift timing: check temporary date-range override first, then custom, then monthly duty roster, then employee default
+    $hasExplicitOverride = false;
+    $scheduledTiming = null;
+    try {
+        $stmtOv = $pdo->prepare("
+            SELECT shift_timing FROM duty_roster_overrides
+            WHERE employee_id = ? AND ? BETWEEN start_date AND end_date
+            ORDER BY id DESC LIMIT 1
+        ");
+        $stmtOv->execute([$empId, $date]);
+        $ovTiming = $stmtOv->fetchColumn();
+        if (!empty($ovTiming)) {
+            $scheduledTiming = trim($ovTiming);
+            $hasExplicitOverride = true;
+        }
+    } catch (Exception $e) {}
+
+    if (empty($scheduledTiming)) {
+        $scheduledTiming = $customShiftTiming;
+    }
     if (empty($scheduledTiming)) {
         $month = date('Y-m', strtotime($date));
         $stmtR = $pdo->prepare("SELECT shift_timing FROM duty_rosters WHERE employee_id = ? AND roster_month = ?");
         $stmtR->execute([$empId, $month]);
         $rosterTiming = $stmtR->fetchColumn();
         $scheduledTiming = !empty($rosterTiming) ? $rosterTiming : ($emp['shift_timing'] ?? '10:00 AM TO 6:00 PM');
+    }
+
+    if (stripos($scheduledTiming, 'flexible') !== false) {
+        return [
+            'is_late' => 0,
+            'late_minutes' => 0,
+            'effective_shift_timing' => $scheduledTiming,
+            'shift_policy' => 'flexible'
+        ];
     }
 
     $standardShifts = [
@@ -110,8 +137,9 @@ function resolveEffectiveShiftAndLate($pdo, $empId, $date, $checkInTimeStr, $cus
 
     // If policy is rotational or if check-in time is far (> 3.5 hours) from scheduled start,
     // auto-detect if employee was called in for an alternative standard shift
+    // (Skip auto-detection when an explicit date-range temporary shift override is active!)
     $scheduledDiff = abs($checkInTs - $scheduledStartTs);
-    if ($policy === 'rotational' || $scheduledDiff > 12600) { // 3.5 hours
+    if (!$hasExplicitOverride && ($policy === 'rotational' || $scheduledDiff > 12600)) { // 3.5 hours
         $bestDist = PHP_INT_MAX;
         $bestShift = null;
         foreach ($standardShifts as $s) {
@@ -1082,6 +1110,29 @@ switch ($action) {
                 $rostersByEmpAndMonth = [];
             }
 
+            // Fetch temporary date-range shift overrides overlapping this period
+            $overridesByEmp = [];
+            try {
+                $ovSql = "
+                    SELECT employee_id, start_date, end_date, shift_timing, reason
+                    FROM duty_roster_overrides
+                    WHERE start_date <= ? AND end_date >= ?
+                ";
+                $ovParams = [$endDate, $startDate];
+                if ($empIdFilter) {
+                    $ovSql .= " AND employee_id = ?";
+                    $ovParams[] = $empIdFilter;
+                }
+                $ovSql .= " ORDER BY id ASC";
+                $ovStmt = $pdo->prepare($ovSql);
+                $ovStmt->execute($ovParams);
+                while ($ov = $ovStmt->fetch(PDO::FETCH_ASSOC)) {
+                    $overridesByEmp[(int)$ov['employee_id']][] = $ov;
+                }
+            } catch (Exception $e) {
+                $overridesByEmp = [];
+            }
+
             // Fetch daily sheets for this date range with lean columns (avoid heavy subquery)
             $sheetSql = "
                 SELECT ds.id, ds.employee_id, ds.sheet_date, ds.check_in_time, ds.check_out_time, 
@@ -1305,6 +1356,26 @@ switch ($action) {
                         $isEmpWeeklyOff = true;
                     }
 
+                    // Apply date-specific temporary shift override if scheduled for this date
+                    $hasShiftOverride = false;
+                    $empOverrides = $overridesByEmp[$empId] ?? [];
+                    if (!empty($empOverrides)) {
+                        foreach ($empOverrides as $ovRow) {
+                            if ($dt >= $ovRow['start_date'] && $dt <= $ovRow['end_date']) {
+                                $ovShift = trim($ovRow['shift_timing']);
+                                if ($ovShift !== '') {
+                                    $scheduledShiftTiming = $ovShift;
+                                    $hasShiftOverride = true;
+                                    if (strcasecmp($ovShift, 'OFF') === 0) {
+                                        $isEmpWeeklyOff = true;
+                                    } else {
+                                        $isEmpWeeklyOff = false;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // Check if on approved leave (full-day, partial short/half, or rotated swapped/alt off)
                     $isOnLeave = false;
                     $leaveType = '';
@@ -1378,6 +1449,8 @@ switch ($action) {
                         'sheet' => $sheet,
                         'is_weekly_off' => $isEmpWeeklyOff,
                         'scheduled_weekly_off' => $scheduledWeeklyOff,
+                        'scheduled_shift_timing' => $scheduledShiftTiming,
+                        'has_shift_override' => $hasShiftOverride,
                         'is_on_leave' => $isOnLeave,
                         'is_full_leave' => $isFullLeave,
                         'leave_type' => $leaveType,
@@ -1481,9 +1554,11 @@ switch ($action) {
                     $lateExcusedReasonDay = $sheet['late_excused_reason'] ?? '';
                     $effShiftDay = $sheet['effective_shift_timing'] ?? null;
 
-                    // Dynamically evaluate late status if check-in exists and either uncalculated or sheet has null/outdated effective shift
-                    if ($sheet && $hasCheckIn && (empty($effShiftDay) || ($isLateDay === 0 && empty($lateExcusedDay)))) {
-                        $evalLate = resolveEffectiveShiftAndLate($pdo, $empId, $dt, $sheet['check_in_time'], $scheduledShiftTiming);
+                    // Dynamically evaluate late status if check-in exists and either uncalculated, overridden, or sheet has null/outdated effective shift
+                    $dayScheduledShift = $meta['scheduled_shift_timing'] ?? $scheduledShiftTiming;
+                    $dayHasOverride = !empty($meta['has_shift_override']);
+                    if ($sheet && $hasCheckIn && (empty($effShiftDay) || ($dayHasOverride && $effShiftDay !== $dayScheduledShift && empty($lateExcusedDay)) || ($isLateDay === 0 && empty($lateExcusedDay)))) {
+                        $evalLate = resolveEffectiveShiftAndLate($pdo, $empId, $dt, $sheet['check_in_time'], $dayScheduledShift);
                         if ($evalLate) {
                             $isLateDay = (int)$evalLate['is_late'];
                             $lateMinutesDay = (int)$evalLate['late_minutes'];
