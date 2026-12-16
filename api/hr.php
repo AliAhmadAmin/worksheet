@@ -2581,10 +2581,22 @@ switch ($action) {
                 p.joining_date,
                 p.basic_salary as profile_salary,
                 COALESCE(pay.basic_salary, p.basic_salary, 0.00) as basic_salary,
-                COALESCE(pay.fuel_allowance, clm.fuel_claims, p.fixed_allowance, 0.00) as fuel_allowance,
-                COALESCE(pay.incentive, clm.incentive_claims, 0.00) as incentive,
-                COALESCE(pay.food_bills, clm.food_claims, 0.00) as food_bills,
-                COALESCE(pay.bonus, clm.bonus_claims, 0.00) as bonus,
+                CASE
+                    WHEN pay.payment_status = 'paid' THEN COALESCE(pay.fuel_allowance, 0.00)
+                    ELSE GREATEST(COALESCE(pay.fuel_allowance, p.fixed_allowance, 0.00), COALESCE(clm.fuel_claims, 0.00))
+                END as fuel_allowance,
+                CASE
+                    WHEN pay.payment_status = 'paid' THEN COALESCE(pay.incentive, 0.00)
+                    ELSE GREATEST(COALESCE(pay.incentive, 0.00), COALESCE(clm.incentive_claims, 0.00))
+                END as incentive,
+                CASE
+                    WHEN pay.payment_status = 'paid' THEN COALESCE(pay.food_bills, 0.00)
+                    ELSE GREATEST(COALESCE(pay.food_bills, 0.00), COALESCE(clm.food_claims, 0.00))
+                END as food_bills,
+                CASE
+                    WHEN pay.payment_status = 'paid' THEN COALESCE(pay.bonus, 0.00)
+                    ELSE GREATEST(COALESCE(pay.bonus, 0.00), COALESCE(clm.bonus_claims, 0.00))
+                END as bonus,
                 pay.bonus_reason,
                 CASE
                     WHEN pay.payment_status = 'paid' THEN COALESCE(pay.advance_salary, 0.00)
@@ -2620,7 +2632,7 @@ switch ($action) {
             LEFT JOIN (
                 SELECT 
                     employee_id,
-                    SUM(CASE WHEN claim_type IN ('fuel', 'travel', 'mobile') THEN amount ELSE 0 END) as fuel_claims,
+                    SUM(CASE WHEN claim_type IN ('fuel', 'travel', 'mobile', 'other') THEN amount ELSE 0 END) as fuel_claims,
                     SUM(CASE WHEN claim_type = 'incentive' THEN amount ELSE 0 END) as incentive_claims,
                     SUM(CASE WHEN claim_type = 'food_bills' THEN amount ELSE 0 END) as food_claims,
                     SUM(CASE WHEN claim_type = 'bonus' THEN amount ELSE 0 END) as bonus_claims
@@ -2760,7 +2772,7 @@ switch ($action) {
         $incrementRemarks = trim($data['increment_remarks'] ?? '');
         $paymentStatus = in_array($data['payment_status'] ?? '', ['draft', 'approved', 'paid']) ? $data['payment_status'] : 'draft';
         $paymentMethod = trim($data['payment_method'] ?? 'Bank Transfer');
-        $paymentDate = !empty($data['payment_date']) ? $data['payment_date'] : null;
+        $paymentDate = !empty($data['payment_date']) ? $data['payment_date'] : ($paymentStatus === 'paid' ? date('Y-m-d') : null);
 
         if ($empId <= 0) {
             echo json_encode(['success' => false, 'message' => 'Invalid employee ID.']);
@@ -2928,17 +2940,178 @@ switch ($action) {
         }
         break;
 
+    case 'bulk_update_payroll_status':
+        if (!$canManageHr) {
+            echo json_encode(['success' => false, 'message' => 'Access denied: HR/Admin permission required.']);
+            exit;
+        }
+
+        $salaryMonth = trim($data['salary_month'] ?? date('Y-m'));
+        $paymentStatus = trim($data['payment_status'] ?? '');
+        $items = $data['items'] ?? [];
+
+        if (!in_array($paymentStatus, ['draft', 'approved', 'paid'], true)) {
+            echo json_encode(['success' => false, 'message' => 'Invalid payment status.']);
+            exit;
+        }
+        if (!is_array($items) || count($items) === 0) {
+            echo json_encode(['success' => false, 'message' => 'No staff records selected.']);
+            exit;
+        }
+
+        try {
+            $pdo->beginTransaction();
+
+            $stmtCheck = $pdo->prepare("SELECT id, net_salary, payment_date FROM hr_payroll WHERE employee_id = ? AND salary_month = ?");
+            $stmtUpdate = $pdo->prepare("
+                UPDATE hr_payroll
+                SET payment_status = ?,
+                    paid_amount = ?,
+                    payable_amount = ?,
+                    payment_date = ?,
+                    updated_at = NOW()
+                WHERE id = ?
+            ");
+            $stmtInsert = $pdo->prepare("
+                INSERT INTO hr_payroll (
+                    employee_id, salary_month, basic_salary, working_days, present_days,
+                    approved_leaves, unpaid_leaves, unpaid_leave_deduction, total_duty_hours,
+                    fuel_allowance, incentive, food_bills, bonus, bonus_reason,
+                    advance_salary, loan_deduction, fines, fine_reason, wht_amount,
+                    deductions, deduction_reason, net_salary, paid_amount, payable_amount,
+                    form_no, increment_remarks, payment_status, payment_method, payment_date,
+                    generated_by, created_at, updated_at
+                ) VALUES (
+                    ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?,
+                    ?, NOW(), NOW()
+                )
+            ");
+            $stmtClmPaid = $pdo->prepare("
+                UPDATE hr_claims
+                SET status = 'paid', action_at = COALESCE(action_at, NOW())
+                WHERE employee_id = ? AND salary_month = ? AND status = 'approved'
+            ");
+
+            $updatedCount = 0;
+            $todayDate = date('Y-m-d');
+
+            foreach ($items as $it) {
+                $empId = (int)($it['employee_id'] ?? 0);
+                if ($empId <= 0) continue;
+
+                $basicSalary = (float)($it['basic_salary'] ?? 0.0);
+                $fuelAllowance = (float)($it['fuel_allowance'] ?? 0.0);
+                $incentive = (float)($it['incentive'] ?? 0.0);
+                $foodBills = (float)($it['food_bills'] ?? 0.0);
+                $bonus = (float)($it['bonus'] ?? 0.0);
+                $advanceSalary = (float)($it['advance_salary'] ?? 0.0);
+                $loanDeduction = (float)($it['loan_deduction'] ?? 0.0);
+                $fines = (float)($it['fines'] ?? 0.0);
+                $whtAmount = (float)($it['wht_amount'] ?? 0.0);
+                $deductions = (float)($it['deductions'] ?? 0.0);
+                $unpaidLeaveDed = (float)($it['unpaid_leave_deduction'] ?? 0.0);
+
+                $netSalary = max(0, $basicSalary + ($fuelAllowance + $incentive + $bonus) - ($advanceSalary + $loanDeduction + $foodBills + $fines + $whtAmount + $deductions + $unpaidLeaveDed));
+                $paidAmount = ($paymentStatus === 'paid') ? $netSalary : 0.00;
+                $payableAmount = ($paymentStatus === 'paid') ? 0.00 : $netSalary;
+
+                $stmtCheck->execute([$empId, $salaryMonth]);
+                $existing = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+
+                if ($existing) {
+                    $effNet = (float)$existing['net_salary'] > 0 ? (float)$existing['net_salary'] : $netSalary;
+                    $updPaid = ($paymentStatus === 'paid') ? $effNet : 0.00;
+                    $updPayable = ($paymentStatus === 'paid') ? 0.00 : $effNet;
+                    $payDate = ($paymentStatus === 'paid') ? ($existing['payment_date'] ?: $todayDate) : null;
+                    $stmtUpdate->execute([$paymentStatus, $updPaid, $updPayable, $payDate, $existing['id']]);
+                } else {
+                    $payDate = ($paymentStatus === 'paid') ? $todayDate : null;
+                    $payMethod = (stripos((string)($it['bank_name'] ?? ''), 'cash') !== false || stripos((string)($it['bank_account_no'] ?? ''), 'cash') !== false) ? 'Cash' : 'Bank Transfer';
+                    $stmtInsert->execute([
+                        $empId,
+                        $salaryMonth,
+                        $basicSalary,
+                        (int)($it['working_days'] ?? 30),
+                        (int)($it['present_days'] ?? 0),
+                        (int)($it['approved_leaves'] ?? 0),
+                        (int)($it['unpaid_leaves'] ?? 0),
+                        $unpaidLeaveDed,
+                        (float)($it['total_duty_hours'] ?? 0.0),
+                        $fuelAllowance,
+                        $incentive,
+                        $foodBills,
+                        $bonus,
+                        trim($it['bonus_reason'] ?? ''),
+                        $advanceSalary,
+                        $loanDeduction,
+                        $fines,
+                        trim($it['fine_reason'] ?? ''),
+                        $whtAmount,
+                        $deductions,
+                        trim($it['deduction_reason'] ?? ''),
+                        $netSalary,
+                        $paidAmount,
+                        $payableAmount,
+                        trim($it['form_no'] ?? ''),
+                        trim($it['increment_remarks'] ?? ''),
+                        $paymentStatus,
+                        $payMethod,
+                        $payDate,
+                        $currentUserId
+                    ]);
+                }
+
+                if ($paymentStatus === 'paid') {
+                    $stmtClmPaid->execute([$empId, $salaryMonth]);
+                }
+                $updatedCount++;
+            }
+
+            $pdo->commit();
+
+            if ($paymentStatus === 'paid') {
+                autoSyncLoansWithPayrollCycle($pdo);
+            }
+
+            $label = $paymentStatus === 'paid' ? 'Paid' : ($paymentStatus === 'approved' ? 'Approved' : 'Draft');
+            echo json_encode([
+                'success' => true,
+                'updated_count' => $updatedCount,
+                'message' => "Updated {$updatedCount} payroll record(s) to {$label}."
+            ]);
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            echo json_encode(['success' => false, 'message' => 'Database error updating payroll status: ' . $e->getMessage()]);
+        }
+        break;
+
     // ================= 7. FUEL, TRAVEL, FOOD & INCENTIVE CLAIMS =================
     case 'get_claims':
-        // Self-healing Auto-Sync: If any approved claim belongs to a salary month that was marked paid in payroll, mark claim as paid
+        // Self-healing Auto-Sync:
+        // 1. Mark approved claims as paid when their salary month is marked paid in payroll
+        // 2. Also auto-settle past disbursed salary months (aligned to 7th–10th salary disbursement calendar)
         try {
             $pdo->exec("
                 UPDATE hr_claims c
                 JOIN hr_payroll p ON c.employee_id = p.employee_id AND c.salary_month = p.salary_month
-                SET c.status = 'paid', c.action_at = NOW(),
-                    c.admin_notes = CONCAT(COALESCE(c.admin_notes, ''), IF(c.admin_notes IS NULL OR c.admin_notes = '', '', ' | '), '[Disbursed with salary: ', p.salary_month, ']')
+                SET c.status = 'paid', c.action_at = COALESCE(c.action_at, NOW())
                 WHERE c.status = 'approved' AND p.payment_status = 'paid'
             ");
+            $dayOfMonth = (int)date('j');
+            $settledCutoffMonth = ($dayOfMonth >= 11)
+                ? date('Y-m', strtotime('first day of -1 month'))
+                : date('Y-m', strtotime('first day of -2 month'));
+            $stmtCycle = $pdo->prepare("
+                UPDATE hr_claims
+                SET status = 'paid', action_at = COALESCE(action_at, NOW())
+                WHERE status = 'approved' AND salary_month <= ?
+            ");
+            $stmtCycle->execute([$settledCutoffMonth]);
         } catch (\Exception $e) {
             // Non-blocking sync
         }
@@ -3028,7 +3201,7 @@ switch ($action) {
                 $pendingCount++;
             }
             if ($clm['status'] === 'approved' || $clm['status'] === 'paid') {
-                if (in_array($clm['claim_type'], ['fuel', 'travel', 'mobile'])) {
+                if (in_array($clm['claim_type'], ['fuel', 'travel', 'mobile', 'other'])) {
                     $totalFuel += $amt;
                 } elseif ($clm['claim_type'] === 'food_bills') {
                     $totalFood += $amt;
@@ -3133,19 +3306,53 @@ switch ($action) {
         $status = $data['status'] ?? 'approved';
         $adminNotes = trim($data['admin_notes'] ?? '');
 
-        if (!in_array($status, ['pending', 'approved', 'rejected', 'paid'])) {
+        if (!in_array($status, ['pending', 'approved', 'rejected', 'paid', 'waived'])) {
             echo json_encode(['success' => false, 'message' => 'Invalid claim status.']);
             exit;
         }
 
-        $stmt = $pdo->prepare("
-            UPDATE hr_claims 
-            SET status = ?, admin_notes = ?, action_by = ?, action_at = NOW()
-            WHERE id = ?
-        ");
-        $stmt->execute([$status, $adminNotes, $currentUserId, $claimId]);
+        $stmtCheckClaim = $pdo->prepare("SELECT * FROM hr_claims WHERE id = ?");
+        $stmtCheckClaim->execute([$claimId]);
+        $claimRec = $stmtCheckClaim->fetch(PDO::FETCH_ASSOC);
+        if (!$claimRec) {
+            echo json_encode(['success' => false, 'message' => 'Claim record not found.']);
+            exit;
+        }
 
-        echo json_encode(['success' => true, 'message' => "Claim status updated to {$status}."]);
+        if ($status === 'waived') {
+            $waiveNote = $adminNotes !== '' ? $adminNotes : 'Waived off by HR / Management';
+            $stmt = $pdo->prepare("
+                UPDATE hr_claims 
+                SET status = 'waived', admin_notes = ?, action_by = ?, action_at = NOW()
+                WHERE id = ?
+            ");
+            $stmt->execute([$waiveNote, $currentUserId, $claimId]);
+        } else {
+            $stmt = $pdo->prepare("
+                UPDATE hr_claims 
+                SET status = ?, admin_notes = COALESCE(NULLIF(?, ''), admin_notes), action_by = ?, action_at = NOW()
+                WHERE id = ?
+            ");
+            $stmt->execute([$status, $adminNotes, $currentUserId, $claimId]);
+        }
+
+        // Sync any unpaid draft payroll row for this employee & salary month immediately
+        try {
+            $stmtSyncPay = $pdo->prepare("
+                UPDATE hr_payroll pay
+                SET
+                    pay.fuel_allowance = COALESCE((SELECT SUM(amount) FROM hr_claims WHERE employee_id = pay.employee_id AND salary_month = pay.salary_month AND status IN ('approved', 'paid') AND claim_type IN ('fuel', 'travel', 'mobile', 'other')), 0.00),
+                    pay.incentive = COALESCE((SELECT SUM(amount) FROM hr_claims WHERE employee_id = pay.employee_id AND salary_month = pay.salary_month AND status IN ('approved', 'paid') AND claim_type = 'incentive'), 0.00),
+                    pay.food_bills = COALESCE((SELECT SUM(amount) FROM hr_claims WHERE employee_id = pay.employee_id AND salary_month = pay.salary_month AND status IN ('approved', 'paid') AND claim_type = 'food_bills'), 0.00),
+                    pay.bonus = COALESCE((SELECT SUM(amount) FROM hr_claims WHERE employee_id = pay.employee_id AND salary_month = pay.salary_month AND status IN ('approved', 'paid') AND claim_type = 'bonus'), 0.00)
+                WHERE pay.employee_id = ?
+                  AND pay.salary_month = ?
+                  AND COALESCE(pay.payment_status, 'draft') != 'paid'
+            ");
+            $stmtSyncPay->execute([$claimRec['employee_id'], $claimRec['salary_month']]);
+        } catch (Exception $e) {}
+
+        echo json_encode(['success' => true, 'message' => "Claim marked as {$status}."]);
         break;
 
     case 'delete_claim':
@@ -3155,6 +3362,18 @@ switch ($action) {
         }
 
         $claimId = (int)($data['claim_id'] ?? 0);
+        $stmtCheckDel = $pdo->prepare("SELECT status FROM hr_claims WHERE id = ?");
+        $stmtCheckDel->execute([$claimId]);
+        $claimRow = $stmtCheckDel->fetch(PDO::FETCH_ASSOC);
+        if (!$claimRow) {
+            echo json_encode(['success' => false, 'message' => 'Record not found.']);
+            exit;
+        }
+        if (in_array($claimRow['status'], ['approved', 'paid', 'waived'], true)) {
+            echo json_encode(['success' => false, 'message' => 'Approved, settled, or waived payroll claims cannot be deleted for audit integrity.']);
+            exit;
+        }
+
         $stmt = $pdo->prepare("DELETE FROM hr_claims WHERE id = ?");
         $stmt->execute([$claimId]);
 

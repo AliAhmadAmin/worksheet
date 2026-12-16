@@ -11,7 +11,7 @@
                     </div>
 
                     <div class="controls-group" style="display: flex; align-items: center; gap: 10px;">
-                        <button type="button" class="btn btn-outline admin-only" onclick="openHodWhatsAppModal()" title="Configure your personal OrbitSend WhatsApp credentials & AI Vision" style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12.5px; padding: 7px 13px; border-radius: 6px;">
+                        <button type="button" class="btn btn-outline admin-only" onclick="openHodWhatsAppModal()" title="Configure your personal WapiLogic WhatsApp credentials & AI Vision" style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12.5px; padding: 7px 13px; border-radius: 6px;">
                             <span>💬</span> <span>WhatsApp & AI</span>
                         </button>
 

@@ -1,6 +1,6 @@
 <?php
 /**
- * WhatsApp Attendance Service for OrbitSend & AI Integration
+ * WhatsApp Attendance Service for WapiLogic & AI Integration
  * Handles incoming WhatsApp messages from group/direct chats,
  * parses attendance actions (Check-in, Check-out, Early leave, etc.) with AI & NLP,
  * matches employees by phone number/employee code/name, and records attendance in daily_sheets.
@@ -57,10 +57,11 @@ class WhatsAppAttendanceService {
         $settings = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
 
         // Resolve config: database values take precedence or fallback to .env
-        $apiUrl = $settings['api_url'] ?? (getenv('ORBITSEND_API_URL') ?: 'https://app.orbitsend.com/api/send/whatsapp');
-        $apiSecret = $settings['api_secret'] ?? (getenv('ORBITSEND_SECRET') ?: '');
-        $webhookToken = $settings['webhook_token'] ?? (getenv('ORBITSEND_WEBHOOK_SECRET') ?: '');
-        $uniqueId = $settings['unique_id'] ?? (getenv('ORBITSEND_ACCOUNT') ?: '');
+        $rawApiUrl = $settings['api_url'] ?? (getenv('WAPILOGIC_API_URL') ?: (getenv('ORBITSEND_API_URL') ?: 'https://wapilogic.com/api/send/whatsapp'));
+        $apiUrl = str_ireplace(['app.orbitsend.com', 'orbitsend.com'], 'wapilogic.com', $rawApiUrl);
+        $apiSecret = $settings['api_secret'] ?? (getenv('WAPILOGIC_SECRET') ?: (getenv('ORBITSEND_SECRET') ?: ''));
+        $webhookToken = $settings['webhook_token'] ?? (getenv('WAPILOGIC_WEBHOOK_SECRET') ?: (getenv('ORBITSEND_WEBHOOK_SECRET') ?: ''));
+        $uniqueId = $settings['unique_id'] ?? (getenv('WAPILOGIC_ACCOUNT') ?: (getenv('ORBITSEND_ACCOUNT') ?: ''));
         $aiProvider = $settings['ai_provider'] ?? (getenv('AI_PROVIDER') ?: 'auto');
         $aiApiKey = $settings['ai_api_key'] ?? (getenv('AI_API_KEY') ?: '');
 
@@ -83,7 +84,7 @@ class WhatsAppAttendanceService {
 
     /**
      * Process Incoming Message Payload
-     * Supports OrbitSend webhook format and standard WhatsApp gateway payloads.
+     * Supports WapiLogic webhook format and standard WhatsApp gateway payloads.
      */
     public function processIncomingMessage($payload) {
         $settings = $this->getSettings();
@@ -94,7 +95,7 @@ class WhatsAppAttendanceService {
             ];
         }
 
-        // Extract message fields from various OrbitSend/WhatsApp payload structures
+        // Extract message fields from various WapiLogic/WhatsApp payload structures
         $messageData = $this->extractPayloadData($payload);
         if (!$messageData || (empty($messageData['text']) && empty($messageData['media_type']))) {
             return [
@@ -332,7 +333,7 @@ class WhatsAppAttendanceService {
     }
 
     /**
-     * Extract Data from various OrbitSend/Baileys Webhook Formats
+     * Extract Data from various WapiLogic/Baileys Webhook Formats
      */
     private function extractPayloadData($payload) {
         if (is_string($payload)) {
@@ -349,7 +350,7 @@ class WhatsAppAttendanceService {
 
         $key = $data['key'] ?? ($payload['key'] ?? []);
 
-        // 1. Detect Group JID / ID across all known OrbitSend / Baileys attributes
+        // 1. Detect Group JID / ID across all known WapiLogic / Baileys attributes
         $groupJid = '';
         $potentialGroupFields = [
             $data['group_id'] ?? null,
@@ -1327,12 +1328,12 @@ Output strictly valid JSON only:
     }
 
     /**
-     * Send WhatsApp Message via OrbitSend API
+     * Send WhatsApp Message via WapiLogic API
      */
     public function sendWhatsAppMessage($settings, $recipient, $messageText) {
         $secret = $settings['api_secret'] ?? '';
         $account = $settings['unique_id'] ?? ($settings['account'] ?? '');
-        $apiUrl = $settings['api_url'] ?? 'https://app.orbitsend.com/api/send/whatsapp';
+        $apiUrl = str_ireplace(['app.orbitsend.com', 'orbitsend.com'], 'wapilogic.com', $settings['api_url'] ?? 'https://wapilogic.com/api/send/whatsapp');
 
         if (!$secret || !$account || !$recipient) {
             return false;
@@ -1359,7 +1360,7 @@ Output strictly valid JSON only:
     }
 
     /**
-     * Fetch WhatsApp Groups from OrbitSend API
+     * Fetch WhatsApp Groups from WapiLogic API
      */
     public function fetchWhatsAppGroups() {
         $settings = $this->getSettings();
@@ -1370,7 +1371,7 @@ Output strictly valid JSON only:
             return ['success' => false, 'message' => 'API Secret and WhatsApp Unique ID are required.'];
         }
 
-        $url = "https://app.orbitsend.com/api/get/wa.groups?secret=" . urlencode($secret) . "&unique=" . urlencode($unique);
+        $url = "https://wapilogic.com/api/get/wa.groups?secret=" . urlencode($secret) . "&unique=" . urlencode($unique);
 
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -1380,7 +1381,7 @@ Output strictly valid JSON only:
         curl_close($ch);
 
         if (!$response) {
-            return ['success' => false, 'message' => 'Failed to connect to OrbitSend API.'];
+            return ['success' => false, 'message' => 'Failed to connect to WapiLogic API.'];
         }
 
         $data = json_decode($response, true);
@@ -1392,17 +1393,17 @@ Output strictly valid JSON only:
     }
 
     /**
-     * Fetch WhatsApp Accounts from OrbitSend API
+     * Fetch WhatsApp Accounts from WapiLogic API
      */
     public function fetchWhatsAppAccounts() {
         $settings = $this->getSettings();
         $secret = $settings['api_secret'] ?? '';
 
         if (!$secret) {
-            return ['success' => false, 'message' => 'OrbitSend API Secret is required.'];
+            return ['success' => false, 'message' => 'WapiLogic API Secret is required.'];
         }
 
-        $url = "https://app.orbitsend.com/api/get/wa.accounts?secret=" . urlencode($secret);
+        $url = "https://wapilogic.com/api/get/wa.accounts?secret=" . urlencode($secret);
 
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -1412,7 +1413,7 @@ Output strictly valid JSON only:
         curl_close($ch);
 
         if (!$response) {
-            return ['success' => false, 'message' => 'Failed to connect to OrbitSend API.'];
+            return ['success' => false, 'message' => 'Failed to connect to WapiLogic API.'];
         }
 
         $data = json_decode($response, true);

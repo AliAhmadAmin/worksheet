@@ -1,0 +1,20 @@
+# ==============================================================================
+# Uploads Directory Hardening
+# Allows serving static images, PDFs, and documents while blocking script execution
+# ==============================================================================
+
+Options -Indexes
+
+<FilesMatch "\.(php|php[0-9]|phtml|phar|cgi|pl|py|sh|exe|bat|cmd|asp|aspx|jsp|htaccess)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+</IfModule>

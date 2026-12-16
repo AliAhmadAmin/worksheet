@@ -65,7 +65,8 @@ switch ($action) {
             exit;
         }
 
-        $apiUrl = trim($data['api_url'] ?? 'https://app.orbitsend.com/api/send/whatsapp');
+        $apiUrl = trim($data['api_url'] ?? 'https://wapilogic.com/api/send/whatsapp');
+        if (empty($apiUrl)) $apiUrl = 'https://wapilogic.com/api/send/whatsapp';
         $apiSecret = trim($data['api_secret'] ?? '');
         $uniqueId = trim($data['unique_id'] ?? ($data['account'] ?? ''));
         $webhookToken = trim($data['webhook_token'] ?? '');
@@ -103,7 +104,7 @@ switch ($action) {
         ");
         $stmt->execute([$apiUrl, $apiSecret, $uniqueId, $webhookToken, $groupJid, $aiProvider, $aiApiKey, $isEnabled, $autoReply, $defaultStart, $defaultEnd]);
 
-        echo json_encode(['success' => true, 'message' => 'OrbitSend WhatsApp & AI settings updated successfully.']);
+        echo json_encode(['success' => true, 'message' => 'WapiLogic WhatsApp & AI settings updated successfully.']);
         break;
 
     case 'get_logs':

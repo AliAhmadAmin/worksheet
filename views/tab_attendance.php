@@ -52,7 +52,7 @@ try {
                         </button>
                         <?php if ($isGlobalAdminAtt): ?>
                         <button type="button" id="btn-att-view-whatsapp" class="btn btn-outline" style="padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: var(--radius-md); border: none;" onclick="switchAttendanceView('whatsapp')">
-                            💬 WhatsApp Group Attendance & OrbitSend
+                            💬 WhatsApp Group Attendance & WapiLogic
                         </button>
                         <button type="button" id="btn-att-view-zkteco" class="btn btn-outline" style="padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: var(--radius-md); border: none;" onclick="switchAttendanceView('zkteco')">
                             📟 ZKTeco Biometric Devices
@@ -245,7 +245,7 @@ try {
                 </div>
 
 
-                <!-- ================= VIEW 3: WHATSAPP GROUP ATTENDANCE & ORBITSEND ================= -->
+                <!-- ================= VIEW 3: WHATSAPP GROUP ATTENDANCE & WAPILOGIC ================= -->
                 <div id="att-view-whatsapp-section" style="display: none;">
                     
                     <!-- Compact Top Action Bar -->
@@ -256,7 +256,7 @@ try {
                                 WhatsApp Group Attendance Stream
                             </h4>
                             <p style="margin: 2px 0 0; font-size: 11.5px; color: var(--text-muted);">
-                                Live Check-ins, Check-outs & Early Leaves via OrbitSend webhook gateway.
+                                Live Check-ins, Check-outs & Early Leaves via WapiLogic webhook gateway.
                             </p>
                         </div>
 
@@ -265,7 +265,7 @@ try {
                                 🧪 Test Simulator
                             </button>
                             <button type="button" class="btn btn-outline" style="border-color: #10b981; color: #10b981; font-weight: 700; font-size: 11.5px; padding: 5px 10px;" onclick="openModal('wa-settings-modal')">
-                                ⚙️ OrbitSend Setup
+                                ⚙️ WapiLogic Setup
                             </button>
                             <button type="button" class="btn btn-primary" style="font-weight: 700; font-size: 11.5px; padding: 5px 12px;" onclick="WhatsAppAtt.loadLogs()">
                                 🔄 Refresh
@@ -519,13 +519,12 @@ try {
             </div>
         </section>
 
-        <!-- ================= MODAL: ORBITSEND SETTINGS ================= -->
-        <!-- ================= MODAL: ORBITSEND SETTINGS ================= -->
+        <!-- ================= MODAL: WAPILOGIC SETTINGS ================= -->
         <div id="wa-settings-modal" class="modal-overlay">
             <div class="modal-card" style="max-width: 620px;">
                 <div class="modal-header">
                     <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">
-                        <span>⚙️</span> OrbitSend WhatsApp Gateway & AI Configuration
+                        <span>⚙️</span> WapiLogic WhatsApp Gateway & AI Configuration
                     </h3>
                     <button type="button" class="modal-close" onclick="closeModal('wa-settings-modal')">&times;</button>
                 </div>
@@ -535,7 +534,7 @@ try {
                         <!-- Webhook URL Box -->
                         <div style="background: rgba(16, 185, 129, 0.08); padding: 12px 14px; border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.25);">
                             <label style="font-size: 11px; font-weight: 800; color: #059669; text-transform: uppercase; display: block; margin-bottom: 4px;">
-                                🔗 OrbitSend Webhook URL (Copy & paste into OrbitSend Webhooks)
+                                🔗 WapiLogic Webhook URL (Copy & paste into WapiLogic Webhooks)
                             </label>
                             <div style="display: flex; gap: 6px;">
                                 <input type="text" id="wa-webhook-url" class="input-control" readonly style="flex: 1; font-family: monospace; font-size: 11.5px; background: #fff; font-weight: 600;" autocomplete="off">
@@ -543,20 +542,20 @@ try {
                             </div>
                         </div>
 
-                        <!-- OrbitSend API Configuration Section -->
+                        <!-- WapiLogic API Configuration Section -->
                         <div style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;">
                             <div style="font-size: 12px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 6px;">
-                                📡 OrbitSend API Connection
+                                📡 WapiLogic API Connection
                             </div>
 
                             <div class="form-group" style="margin-bottom: 0;">
-                                <label class="form-label" style="font-size: 11px;">OrbitSend API URL</label>
-                                <input type="text" id="wa-api-url" class="input-control" placeholder="https://app.orbitsend.com/api/send/whatsapp" style="width: 100%; font-family: monospace; font-size: 12px;" autocomplete="off">
+                                <label class="form-label" style="font-size: 11px;">WapiLogic API URL</label>
+                                <input type="text" id="wa-api-url" class="input-control" placeholder="https://wapilogic.com/api/send/whatsapp" style="width: 100%; font-family: monospace; font-size: 12px;" autocomplete="off">
                             </div>
 
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                                 <div class="form-group" style="margin-bottom: 0;">
-                                    <label class="form-label" style="font-size: 11px;">OrbitSend Secret Key</label>
+                                    <label class="form-label" style="font-size: 11px;">WapiLogic Secret Key</label>
                                     <input type="password" id="wa-api-secret" class="input-control" placeholder="Enter API Secret" style="width: 100%; font-family: monospace; font-size: 12px;" autocomplete="off">
                                 </div>
                                 <div class="form-group" style="margin-bottom: 0;">
@@ -567,13 +566,13 @@ try {
 
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                                 <div class="form-group" style="margin-bottom: 0;">
-                                    <label class="form-label" style="font-size: 11px;">OrbitSend Account / Unique ID</label>
+                                    <label class="form-label" style="font-size: 11px;">WapiLogic Account / Unique ID</label>
                                     <input type="text" id="wa-unique-id" class="input-control" placeholder="e.g. WHATSAPP_ACCOUNT_UNIQUE_ID" style="width: 100%; font-family: monospace; font-size: 12px;" autocomplete="off">
                                 </div>
                                 <div class="form-group" style="margin-bottom: 0;">
                                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
                                         <label class="form-label" style="font-size: 11px; margin-bottom: 0;">Target WhatsApp Group JID</label>
-                                        <button type="button" class="btn btn-outline" style="font-size: 10px; padding: 1px 6px; line-height: 1.2;" onclick="WhatsAppAtt.fetchGroupsFromOrbitSend()" title="Auto-load groups from OrbitSend">🔄 Fetch Groups</button>
+                                        <button type="button" class="btn btn-outline" style="font-size: 10px; padding: 1px 6px; line-height: 1.2;" onclick="WhatsAppAtt.fetchGroupsFromWapiLogic()" title="Auto-load groups from WapiLogic">🔄 Fetch Groups</button>
                                     </div>
                                     <input type="text" id="wa-group-jid" class="input-control" placeholder="e.g. 12036304... or leave empty for all" style="width: 100%; font-family: monospace; font-size: 12px;" autocomplete="off">
                                 </div>

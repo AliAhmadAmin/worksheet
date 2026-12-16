@@ -1,5 +1,5 @@
 /**
- * WhatsApp Attendance & OrbitSend Gateway Integration Module
+ * WhatsApp Attendance & WapiLogic Gateway Integration Module
  */
 
 const WhatsAppAtt = {
@@ -27,12 +27,12 @@ const WhatsAppAtt = {
                 }
                 const urlInput = document.getElementById('wa-api-url');
                 if (urlInput) {
-                    urlInput.value = this.settings.api_url || 'https://app.orbitsend.com/api/send/whatsapp';
+                    urlInput.value = this.settings.api_url || 'https://wapilogic.com/api/send/whatsapp';
                 }
                 const secretInput = document.getElementById('wa-api-secret');
                 if (secretInput) {
                     secretInput.value = '';
-                    secretInput.placeholder = data.masked_secret || 'Enter OrbitSend Secret';
+                    secretInput.placeholder = data.masked_secret || 'Enter WapiLogic Secret';
                 }
                 const webhookSecretInput = document.getElementById('wa-webhook-secret');
                 if (webhookSecretInput) {
@@ -388,7 +388,7 @@ const WhatsAppAtt = {
 
     async saveSettings(e) {
         if (e) e.preventDefault();
-        const apiUrl = document.getElementById('wa-api-url')?.value || 'https://app.orbitsend.com/api/send/whatsapp';
+        const apiUrl = document.getElementById('wa-api-url')?.value || 'https://wapilogic.com/api/send/whatsapp';
         const apiSecret = document.getElementById('wa-api-secret')?.value || '';
         const webhookToken = document.getElementById('wa-webhook-secret')?.value || '';
         const uniqueId = document.getElementById('wa-unique-id')?.value || '';
@@ -417,7 +417,7 @@ const WhatsAppAtt = {
             });
             const data = await res.json();
             if (data.success) {
-                showToast('OrbitSend WhatsApp & AI settings updated successfully.', 'success');
+                showToast('WapiLogic WhatsApp & AI settings updated successfully.', 'success');
                 closeModal('wa-settings-modal');
                 await this.loadSettings();
             } else {
@@ -528,9 +528,9 @@ const WhatsAppAtt = {
         }
     },
 
-    async fetchGroupsFromOrbitSend() {
+    async fetchGroupsFromWapiLogic() {
         try {
-            showToast('Fetching WhatsApp groups from OrbitSend...', 'info');
+            showToast('Fetching WhatsApp groups from WapiLogic...', 'info');
             const res = await fetch('api/whatsapp_attendance.php?action=fetch_groups');
             const data = await res.json();
             if (data.success && data.data && data.data.length > 0) {
@@ -541,10 +541,10 @@ const WhatsAppAtt = {
                 }
                 showToast(`Found ${data.data.length} group(s)! Selected: ${firstGroup}`, 'success');
             } else {
-                showToast(data.message || (data.raw ? data.raw.message : 'No WhatsApp groups found in OrbitSend account.'), 'warning');
+                showToast(data.message || (data.raw ? data.raw.message : 'No WhatsApp groups found in WapiLogic account.'), 'warning');
             }
         } catch (err) {
-            showToast('Failed to fetch groups from OrbitSend', 'error');
+            showToast('Failed to fetch groups from WapiLogic', 'error');
         }
     },
 

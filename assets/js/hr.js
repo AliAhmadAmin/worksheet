@@ -1167,20 +1167,26 @@ async function populateHrEmployeeDropdowns() {
         claimsFilter.value = currentVal;
     }
 
-    // Modal employee select for Claims
-    const modalClaimEmpSelect = document.getElementById('hr-claim-form-emp-id');
-    if (modalClaimEmpSelect) {
-        const currentVal = modalClaimEmpSelect.value;
-        modalClaimEmpSelect.innerHTML = '';
-        employees.forEach(emp => {
-            const opt = document.createElement('option');
-            opt.value = emp.id;
-            opt.textContent = `${emp.name} (${emp.designation || 'Staff'})`;
-            if (currentVal ? emp.id == currentVal : (AppState.currentUser && emp.id == AppState.currentUser.id)) {
-                opt.selected = true;
-            }
-            modalClaimEmpSelect.appendChild(opt);
-        });
+    // Modal employee picker for Claims (searchable combobox)
+    const modalClaimEmpInput = document.getElementById('hr-claim-form-emp-id');
+    if (modalClaimEmpInput) {
+        if (modalClaimEmpInput.tagName === 'SELECT') {
+            const currentVal = modalClaimEmpInput.value;
+            modalClaimEmpInput.innerHTML = '';
+            employees.forEach(emp => {
+                const opt = document.createElement('option');
+                opt.value = emp.id;
+                opt.textContent = `${emp.name} (${emp.designation || 'Staff'})`;
+                if (currentVal ? emp.id == currentVal : (AppState.currentUser && emp.id == AppState.currentUser.id)) {
+                    opt.selected = true;
+                }
+                modalClaimEmpInput.appendChild(opt);
+            });
+        } else {
+            const defaultEmpId = modalClaimEmpInput.value || (AppState.currentUser ? AppState.currentUser.id : (employees[0]?.id || ''));
+            if (defaultEmpId) selectHrClaimEmployee(defaultEmpId, false);
+            renderHrClaimEmpDropdownList('');
+        }
     }
 
     // Filter dropdown in Punch Corrections table
@@ -2866,91 +2872,111 @@ function renderHrClaimsTable(claims, resetPage = false) {
     const isAdmin = AppState.currentUser && (AppState.currentUser.role === 'admin' || AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'hr' || (AppState.currentUser.can_manage_hr && AppState.currentUser.role !== 'hod'));
 
     const typeBadges = {
-        fuel: { label: '⛽ Fuel / Mileage', bg: 'rgba(14, 165, 233, 0.12)', color: '#0284c7' },
-        travel: { label: '✈️ Travel / Trip', bg: 'rgba(59, 130, 246, 0.12)', color: '#2563eb' },
-        mobile: { label: '📱 Mobile / Net', bg: 'rgba(107, 114, 128, 0.12)', color: '#4b5563' },
-        food_bills: { label: '🍲 Food & Meals', bg: 'rgba(16, 185, 129, 0.12)', color: '#059669' },
-        incentive: { label: '🏆 Incentive', bg: 'rgba(139, 92, 246, 0.12)', color: '#7c3aed' },
-        bonus: { label: '🎁 Special Bonus', bg: 'rgba(236, 72, 153, 0.12)', color: '#db2777' },
-        other: { label: '📝 Other', bg: 'rgba(107, 114, 128, 0.12)', color: '#6b7280' }
+        fuel: { label: '⛽ Fuel / Mileage', bg: 'rgba(14, 165, 233, 0.1)', color: '#0284c7', border: 'rgba(14, 165, 233, 0.25)', isDeduction: false },
+        travel: { label: '✈️ Travel / Trip', bg: 'rgba(59, 130, 246, 0.1)', color: '#2563eb', border: 'rgba(59, 130, 246, 0.25)', isDeduction: false },
+        mobile: { label: '📱 Mobile / Net', bg: 'rgba(100, 116, 139, 0.1)', color: '#475569', border: 'rgba(100, 116, 139, 0.25)', isDeduction: false },
+        food_bills: { label: '🍽️ Food Bill (CTS)', bg: 'rgba(239, 68, 68, 0.1)', color: '#dc2626', border: 'rgba(239, 68, 68, 0.28)', isDeduction: true },
+        incentive: { label: '🏆 Incentive', bg: 'rgba(139, 92, 246, 0.1)', color: '#7c3aed', border: 'rgba(139, 92, 246, 0.25)', isDeduction: false },
+        bonus: { label: '🎁 Special Bonus', bg: 'rgba(236, 72, 153, 0.1)', color: '#db2777', border: 'rgba(236, 72, 153, 0.25)', isDeduction: false },
+        other: { label: '📝 Other Allowance', bg: 'rgba(100, 116, 139, 0.1)', color: '#475569', border: 'rgba(100, 116, 139, 0.25)', isDeduction: false }
     };
 
     const statusBadges = {
-        pending: { label: '⏳ Pending', bg: 'rgba(245, 158, 11, 0.12)', color: '#d97706' },
-        approved: { label: '✅ Approved', bg: 'rgba(16, 185, 129, 0.12)', color: '#059669' },
-        paid: { label: '💵 Paid', bg: 'rgba(59, 130, 246, 0.12)', color: '#2563eb' },
-        rejected: { label: '❌ Rejected', bg: 'rgba(239, 68, 68, 0.12)', color: '#ef4444' }
+        pending: { label: '⏳ Pending', bg: 'rgba(245, 158, 11, 0.12)', color: '#b45309', border: 'rgba(245, 158, 11, 0.3)' },
+        approved: { label: '✅ Approved', bg: 'rgba(16, 185, 129, 0.12)', color: '#047857', border: 'rgba(16, 185, 129, 0.3)' },
+        paid: { label: '✅ Approved', bg: 'rgba(16, 185, 129, 0.12)', color: '#047857', border: 'rgba(16, 185, 129, 0.3)' },
+        waived: { label: '🎁 Waived Off', bg: 'rgba(139, 92, 246, 0.1)', color: '#7c3aed', border: 'rgba(139, 92, 246, 0.28)' },
+        rejected: { label: '❌ Rejected', bg: 'rgba(239, 68, 68, 0.1)', color: '#dc2626', border: 'rgba(239, 68, 68, 0.28)' }
     };
 
     let html = '';
     pagedClaims.forEach(c => {
         const typeBadge = typeBadges[c.claim_type] || typeBadges.other;
         const statBadge = statusBadges[c.status] || statusBadges.pending;
+        const isDeduction = Boolean(typeBadge.isDeduction);
+        const isWaived = c.status === 'waived';
+        const isSettled = c.status === 'paid';
 
         const avatarInitial = c.employee_name ? c.employee_name.charAt(0).toUpperCase() : '👤';
         const avatarHtml = c.avatar
-            ? `<img src="${escapeHtml(c.avatar)}" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover;" alt="${escapeHtml(c.employee_name)}" onerror="this.outerHTML='<div class=\\'user-avatar\\' style=\\'width:28px;height:28px;font-size:12px;\\'>${escapeHtml(avatarInitial)}</div>';">`
-            : `<div class="user-avatar" style="width: 28px; height: 28px; font-size: 12px;">${escapeHtml(avatarInitial)}</div>`;
+            ? `<img src="${escapeHtml(c.avatar)}" style="width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" alt="${escapeHtml(c.employee_name)}" onerror="this.outerHTML='<div class=\\'user-avatar\\' style=\\'width:30px;height:30px;font-size:12px;flex-shrink:0;\\'>${escapeHtml(avatarInitial)}</div>';">`
+            : `<div class="user-avatar" style="width: 30px; height: 30px; font-size: 12px; flex-shrink: 0;">${escapeHtml(avatarInitial)}</div>`;
 
         let actionHtml = '';
         if (isAdmin || (AppState.currentUser && AppState.currentUser.role === 'hod')) {
             if (c.status === 'pending') {
                 actionHtml = `
-                    <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; color: #059669; border-color: rgba(16, 185, 129, 0.4);" onclick="handleUpdateClaimStatus(${c.id}, 'approved')" title="Approve & Apply to Payroll">✅ Approve</button>
-                    <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; color: #dc2626; border-color: rgba(220, 38, 38, 0.4);" onclick="handleUpdateClaimStatus(${c.id}, 'rejected')" title="Reject Claim">❌</button>
+                    <button type="button" class="btn btn-success" style="padding: 4px 9px; font-size: 11px; border-radius: 4px; font-weight: 700; white-space: nowrap;" onclick="handleUpdateClaimStatus(${c.id}, 'approved')" title="Approve & Sync to Payroll">✓ Approve</button>
+                    <button type="button" class="btn btn-danger" style="padding: 4px 8px; font-size: 11px; border-radius: 4px; font-weight: 700; white-space: nowrap;" onclick="handleUpdateClaimStatus(${c.id}, 'rejected')" title="Reject Claim">✕</button>
                 `;
             } else if (c.status === 'approved') {
                 actionHtml = `
-                    <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; color: #2563eb;" onclick="handleUpdateClaimStatus(${c.id}, 'paid')" title="Mark as Paid">💵 Mark Paid</button>
-                    <button type="button" class="btn btn-outline" style="padding: 3px 7px; font-size: 11px; color: #ef4444;" onclick="handleDeleteClaim(${c.id})" title="Delete Claim">🗑️</button>
+                    <button type="button" class="btn btn-outline" style="padding: 3px 9px; font-size: 11px; font-weight: 700; color: #7c3aed; border-color: rgba(139, 92, 246, 0.38); background: rgba(139, 92, 246, 0.06); white-space: nowrap;" onclick="handleUpdateClaimStatus(${c.id}, 'waived')" title="Waive off & remove from unpaid payroll">
+                        Waive Off
+                    </button>
                 `;
+            } else if (c.status === 'paid' || c.status === 'waived') {
+                actionHtml = `<span style="color: var(--text-muted); font-size: 11px; font-weight: 600; white-space: nowrap;" title="Protected payroll audit record">🔒 Locked</span>`;
             } else {
                 actionHtml = `
-                    <button type="button" class="btn btn-outline" style="padding: 3px 7px; font-size: 11px; color: #ef4444;" onclick="handleDeleteClaim(${c.id})" title="Delete Claim">🗑️</button>
+                    <button type="button" class="btn-icon-del" style="padding: 3px 6px;" onclick="handleDeleteClaim(${c.id})" title="Delete rejected claim">🗑️</button>
                 `;
             }
         } else {
-            actionHtml = `<span style="font-size: 11px; color: var(--text-muted);">${statBadge.label}</span>`;
+            actionHtml = `<span style="font-size: 11px; color: var(--text-muted);">${isSettled ? '✓ Settled' : statBadge.label}</span>`;
         }
 
+        const sign = isDeduction ? '−' : '+';
+        const amtColor = isWaived ? '#6b7280' : (isDeduction ? '#dc2626' : '#059669');
+        const impactTag = isWaived
+            ? `<div style="font-size: 10.5px; color: #7c3aed; font-weight: 600;">Excluded</div>`
+            : (isDeduction
+                ? `<div style="font-size: 10.5px; color: #dc2626; font-weight: 600;">CTS Deduct</div>`
+                : `<div style="font-size: 10.5px; color: #059669; font-weight: 600;">Salary Add</div>`);
+
         html += `
-            <tr>
+            <tr style="${isWaived ? 'opacity: 0.72; background: rgba(107, 114, 128, 0.03);' : ''}">
                 <td>
                     <div style="display: flex; align-items: center; gap: 8px;">
                         ${avatarHtml}
                         <div>
                             <div style="font-weight: 700; font-size: 13px; color: var(--text-main); display: flex; align-items: center; gap: 5px;">
                                 ${escapeHtml(c.employee_name)}
-                                <span style="font-size: 10px; background: rgba(59, 130, 246, 0.1); color: var(--primary); padding: 1px 4px; border-radius: 4px; font-family: monospace;">${escapeHtml(c.emp_code || '')}</span>
+                                ${c.emp_code ? `<span style="font-size: 10px; background: rgba(16, 185, 129, 0.1); color: var(--primary); padding: 1px 5px; border-radius: 4px; font-weight: 700;">${escapeHtml(c.emp_code)}</span>` : ''}
                             </div>
                             <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(c.designation || 'Staff')} • ${escapeHtml(c.department_name || 'General')}</div>
                         </div>
                     </div>
                 </td>
                 <td>
-                    <span style="display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11.5px; font-weight: 700; background: ${typeBadge.bg}; color: ${typeBadge.color};">
+                    <span style="display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; white-space: nowrap; background: ${typeBadge.bg}; color: ${typeBadge.color}; border: 1px solid ${typeBadge.border};">
                         ${typeBadge.label}
                     </span>
                     ${c.receipt_no ? `<div style="font-size: 10.5px; color: var(--text-muted); margin-top: 3px;">📄 ${escapeHtml(c.receipt_no)}</div>` : ''}
                 </td>
-                <td style="font-weight: 800; font-size: 13.5px; color: #059669;">
-                    PKR ${Math.round(parseFloat(c.amount || 0)).toLocaleString('en-US')}
+                <td style="white-space: nowrap; font-variant-numeric: tabular-nums;">
+                    <div style="font-weight: 800; font-size: 13.5px; color: ${amtColor}; ${isWaived ? 'text-decoration: line-through;' : ''}">
+                        ${sign} PKR ${Math.round(parseFloat(c.amount || 0)).toLocaleString('en-US')}
+                    </div>
+                    ${impactTag}
                 </td>
-                <td>
-                    <div style="font-size: 12px; font-weight: 600; color: var(--text-main);">${escapeHtml(c.claim_date)}</div>
-                    <div style="font-size: 11px; color: var(--primary); font-weight: 600;">Salary: ${escapeHtml(c.salary_month)}</div>
+                <td style="white-space: nowrap;">
+                    <div style="font-size: 12px; font-weight: 700; color: var(--text-main);">${escapeHtml(c.salary_month)} Payroll</div>
+                    <div style="font-size: 10.5px; color: ${isSettled ? '#059669' : 'var(--text-muted)'}; font-weight: ${isSettled ? '700' : '500'}; margin-top: 1px;">
+                        ${isSettled ? '✓ Settled' : escapeHtml(c.claim_date)}
+                    </div>
                 </td>
                 <td>
                     <div style="font-size: 12px; color: var(--text-main); line-height: 1.4;">${escapeHtml(c.reason)}</div>
-                    ${c.action_by_name ? `<div style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">Action: ${escapeHtml(c.action_by_name)}</div>` : ''}
+                    ${c.admin_notes && c.status !== 'paid' ? `<div style="font-size: 10.5px; color: #6366f1; margin-top: 2px;"><b>Note:</b> ${escapeHtml(c.admin_notes)}</div>` : ''}
                 </td>
-                <td style="text-align: center;">
-                    <span style="display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; background: ${statBadge.bg}; color: ${statBadge.color};">
+                <td style="text-align: center; white-space: nowrap;">
+                    <span style="display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; background: ${statBadge.bg}; color: ${statBadge.color}; border: 1px solid ${statBadge.border};">
                         ${statBadge.label}
                     </span>
                 </td>
-                <td style="text-align: center;">
-                    <div style="display: flex; gap: 4px; justify-content: center; flex-wrap: wrap;">
+                <td style="text-align: center; white-space: nowrap;">
+                    <div style="display: inline-flex; gap: 4px; justify-content: center; align-items: center; flex-wrap: nowrap;">
                         ${actionHtml}
                     </div>
                 </td>
@@ -2972,6 +2998,49 @@ window.changeClaimsPageSize = function(size) {
     renderHrClaimsTable(HrState.claimsFiltered || HrState.claims, false);
 };
 
+// Searchable Employee Picker for Add Allowance / CTS Food Bill Modal
+function renderHrClaimEmpDropdownList(q = '') { _renderDisciplinaryEmpList('hr-claim', 'hr-claim-form-emp-id', selectHrClaimEmployee, q); }
+function selectHrClaimEmployee(empId, closeMenu = true) { _selectDisciplinaryEmp('hr-claim', 'hr-claim-form-emp-id', empId, closeMenu); }
+function toggleHrClaimEmpDropdown() { _toggleDisciplinaryEmpDropdown('hr-claim', renderHrClaimEmpDropdownList); }
+function filterHrClaimEmpDropdown(val) { renderHrClaimEmpDropdownList(val); }
+
+window.toggleHrClaimEmpDropdown = toggleHrClaimEmpDropdown;
+window.filterHrClaimEmpDropdown = filterHrClaimEmpDropdown;
+window.selectHrClaimEmployee = selectHrClaimEmployee;
+
+if (!window._hrClaimEmpOutsideClickBound) {
+    window._hrClaimEmpOutsideClickBound = true;
+    document.addEventListener('click', function(e) {
+        const wrapper = document.getElementById('hr-claim-emp-search-wrapper');
+        const menu = document.getElementById('hr-claim-emp-dropdown-menu');
+        if (wrapper && menu && menu.style.display === 'block' && !wrapper.contains(e.target)) {
+            menu.style.display = 'none';
+        }
+    });
+}
+
+function updateClaimPayrollImpactHint() {
+    const typeVal = document.getElementById('hr-claim-form-type')?.value || 'fuel';
+    const hintEl = document.getElementById('hr-claim-payroll-impact-hint');
+    const amountEl = document.getElementById('hr-claim-form-amount');
+    if (!hintEl) return;
+
+    if (typeVal === 'food_bills') {
+        hintEl.style.background = 'rgba(239, 68, 68, 0.07)';
+        hintEl.style.borderColor = 'rgba(239, 68, 68, 0.25)';
+        hintEl.style.color = '#b91c1c';
+        hintEl.innerHTML = '➖ <b>CTS (Charge to Salary):</b> Once approved, this food bill automatically <b>deducts</b> from the selected month\'s salary.';
+        if (amountEl) amountEl.style.color = '#dc2626';
+    } else {
+        hintEl.style.background = 'rgba(16, 185, 129, 0.07)';
+        hintEl.style.borderColor = 'rgba(16, 185, 129, 0.22)';
+        hintEl.style.color = '#047857';
+        hintEl.innerHTML = '➕ <b>Payroll Addition:</b> Once approved, this amount automatically <b>adds</b> to the selected month\'s salary.';
+        if (amountEl) amountEl.style.color = '#059669';
+    }
+}
+window.updateClaimPayrollImpactHint = updateClaimPayrollImpactHint;
+
 async function openAddClaimModal() {
     await populateHrEmployeeDropdowns();
     const today = new Date().toISOString().slice(0, 10);
@@ -2981,18 +3050,19 @@ async function openAddClaimModal() {
     const isManager = currentUser.role === 'super_admin' || currentUser.role === 'admin' || currentUser.role === 'hr' || currentUser.role === 'hod' || !!(currentUser.can_manage_hr);
 
     const empWrapper = document.getElementById('hr-claim-form-emp-wrapper');
-    const empSelect = document.getElementById('hr-claim-form-emp-id');
+    const empMenu = document.getElementById('hr-claim-emp-dropdown-menu');
     const autoApproveWrapper = document.getElementById('hr-claim-form-auto-approve-wrapper');
     const autoApproveInput = document.getElementById('hr-claim-form-auto-approve');
     const modalTitle = document.getElementById('hr-claim-modal-title');
     const submitBtn = document.getElementById('hr-claim-modal-submit-btn');
     const typeSelect = document.getElementById('hr-claim-form-type');
 
+    if (empMenu) empMenu.style.display = 'none';
     if (empWrapper) {
         empWrapper.style.display = isManager ? 'block' : 'none';
     }
-    if (empSelect && !isManager && currentUser.id) {
-        empSelect.value = currentUser.id;
+    if (currentUser.id) {
+        selectHrClaimEmployee(currentUser.id, false);
     }
     if (autoApproveWrapper) {
         autoApproveWrapper.style.display = isManager ? 'block' : 'none';
@@ -3001,13 +3071,12 @@ async function openAddClaimModal() {
         autoApproveInput.checked = isManager;
     }
     if (modalTitle) {
-        modalTitle.textContent = isManager ? "⛽ Add Allowance / Expense Claim" : "⛽ Submit Expense Reimbursement Claim";
+        modalTitle.textContent = isManager ? "⛽ Add Allowance / CTS Food Bill" : "⛽ Submit Expense Claim";
     }
     if (submitBtn) {
-        submitBtn.textContent = isManager ? "💾 Save & Record Allowance" : "📤 Submit Expense Claim";
+        submitBtn.textContent = isManager ? "💾 Save & Sync" : "📤 Submit Claim";
     }
 
-    // Toggle management-only categories (Incentive, Bonus) for regular employees
     if (typeSelect) {
         const incentiveOpt = typeSelect.querySelector('option[value="incentive"]');
         const bonusOpt = typeSelect.querySelector('option[value="bonus"]');
@@ -3030,6 +3099,7 @@ async function openAddClaimModal() {
     if (receiptInput) receiptInput.value = '';
     if (reasonInput) reasonInput.value = '';
 
+    updateClaimPayrollImpactHint();
     openModal('hr-add-claim-modal');
 }
 
@@ -3098,6 +3168,15 @@ async function handleUpdateClaimStatus(claimId, status) {
             message: "Please state the reason for rejecting this claim (optional):",
             placeholder: "e.g. Exceeded policy cap, missing receipt...",
             confirmText: "Reject Claim"
+        });
+        if (input === null) return;
+        adminNotes = input;
+    } else if (status === 'waived') {
+        const input = await showPromptDialog({
+            title: "Waive Off Entry",
+            message: "Waiving off will remove this entry from unpaid Payroll immediately. Add an optional note:",
+            placeholder: "e.g. Waived by Management / Entered in error",
+            confirmText: "Confirm Waive Off"
         });
         if (input === null) return;
         adminNotes = input;
@@ -4769,14 +4848,15 @@ async function loadHrPayroll() {
 
         if (data.success) {
             HrState.payroll = data.payroll || [];
+            if (HrState.payrollSelectedIds) HrState.payrollSelectedIds.clear();
             populatePayrollDeptFilter();
             applyPayrollFilters();
         } else {
-            tbody.innerHTML = `<tr><td colspan="14" style="text-align: center; color: #ef4444; padding: 25px;">${escapeHtml(data.message || 'Error loading payroll')}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; color: #ef4444; padding: 25px;">${escapeHtml(data.message || 'Error loading payroll')}</td></tr>`;
             updatePayrollSummaryStats([]);
         }
     } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="14" style="text-align: center; color: #ef4444; padding: 25px;">Network error loading payroll records.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; color: #ef4444; padding: 25px;">Network error loading payroll records.</td></tr>`;
         updatePayrollSummaryStats([]);
     }
 }
@@ -4897,6 +4977,10 @@ function renderHrPayrollTable(payroll, resetPage = false) {
     const tbody = document.getElementById('hr-payroll-table-body');
     if (!tbody) return;
 
+    if (!HrState.payrollSelectedIds) {
+        HrState.payrollSelectedIds = new Set();
+    }
+
     HrState.payrollFiltered = payroll || [];
     if (resetPage) {
         HrState.payrollPage = 1;
@@ -4911,7 +4995,8 @@ function renderHrPayrollTable(payroll, resetPage = false) {
             onPageChange: 'changePayrollPage',
             onPageSizeChange: 'changePayrollPageSize'
         });
-        tbody.innerHTML = `<tr><td colspan="14" style="text-align: center; padding: 30px; color: var(--text-muted);">No staff records found for selected month.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; padding: 36px; color: var(--text-muted);">No staff records found for selected month.</td></tr>`;
+        updatePayrollBulkBarUI();
         return;
     }
 
@@ -4922,6 +5007,7 @@ function renderHrPayrollTable(payroll, resetPage = false) {
 
     const startIdx = (HrState.payrollPage - 1) * pageSize;
     const pagedPayroll = payroll.slice(startIdx, startIdx + pageSize);
+    HrState.payrollCurrentPageItems = pagedPayroll;
 
     renderGenericHrPagination({
         containerId: 'hr-payroll-pagination',
@@ -4935,102 +5021,135 @@ function renderHrPayrollTable(payroll, resetPage = false) {
     const isAdmin = AppState.currentUser && (AppState.currentUser.role === 'admin' || AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'hr' || (AppState.currentUser.can_manage_hr && AppState.currentUser.role !== 'hod'));
 
     const statusBadges = {
-        draft: { label: 'Draft', bg: 'rgba(107, 114, 128, 0.12)', color: '#6b7280' },
-        approved: { label: 'Approved', bg: 'rgba(59, 130, 246, 0.12)', color: '#2563eb' },
-        paid: { label: 'Paid ✅', bg: 'rgba(16, 185, 129, 0.15)', color: '#059669' }
+        draft: { label: '⏳ Draft', bg: 'rgba(100, 116, 139, 0.1)', color: '#475569', border: 'rgba(100, 116, 139, 0.28)' },
+        approved: { label: '🔵 Approved', bg: 'rgba(37, 99, 235, 0.1)', color: '#1d4ed8', border: 'rgba(37, 99, 235, 0.28)' },
+        paid: { label: '✅ Paid', bg: 'rgba(16, 185, 129, 0.12)', color: '#047857', border: 'rgba(16, 185, 129, 0.32)' }
     };
 
     let html = '';
     pagedPayroll.forEach(p => {
-        const stBadge = statusBadges[p.payment_status] || statusBadges.draft;
+        const curStatus = p.payment_status || 'draft';
+        const stBadge = statusBadges[curStatus] || statusBadges.draft;
+        const isChecked = HrState.payrollSelectedIds.has(String(p.employee_id));
         const avatarInitial = p.employee_name ? p.employee_name.charAt(0).toUpperCase() : '👤';
         const avatarHtml = p.avatar
-            ? `<img src="${escapeHtml(p.avatar)}" style="width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" alt="${escapeHtml(p.employee_name)}" onerror="this.outerHTML='<div class=\\'user-avatar\\' style=\\'width:30px;height:30px;font-size:12px;\\'>${escapeHtml(avatarInitial)}</div>';">`
+            ? `<img src="${escapeHtml(p.avatar)}" style="width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" alt="${escapeHtml(p.employee_name)}" onerror="this.outerHTML='<div class=\\'user-avatar\\' style=\\'width:30px;height:30px;font-size:12px;flex-shrink:0;\\'>${escapeHtml(avatarInitial)}</div>';">`
             : `<div class="user-avatar" style="width: 30px; height: 30px; font-size: 12px; flex-shrink: 0;">${escapeHtml(avatarInitial)}</div>`;
 
         const empCode = p.emp_code || `DP-${String(p.employee_id).padStart(3, '0')}`;
 
+        // Leaves cell
         const paidLeaves = parseFloat(p.approved_leaves || 0);
         const unpaidLeaves = parseFloat(p.unpaid_leaves || 0);
         const unpaidDeduction = parseFloat(p.unpaid_leave_deduction || 0);
 
-        let leavesHtml = '<span style="color: var(--text-muted); font-size: 11.5px;">0 Leaves</span>';
+        let leavesHtml = '<span style="color: var(--text-muted); font-size: 11.5px;">0</span>';
         if (paidLeaves > 0 || unpaidLeaves > 0) {
             let unpaidLabel = '';
             if (unpaidLeaves > 0) {
-                if (unpaidDeduction > 0) {
-                    unpaidLabel = `<div style="font-weight: 700; color: #dc2626; font-size: 11px;" title="Unpaid Leave Deducted: PKR ${Math.round(unpaidDeduction).toLocaleString('en-US')}">⚠️ ${unpaidLeaves} Unpaid (-${Math.round(unpaidDeduction).toLocaleString('en-US')})</div>`;
-                } else {
-                    unpaidLabel = `<div style="font-weight: 700; color: #059669; font-size: 11px;" title="Unpaid Leave Waived / Excused by HR (0 PKR deduction)">⚠️ ${unpaidLeaves} Unpaid (Excused)</div>`;
-                }
+                unpaidLabel = unpaidDeduction > 0
+                    ? `<div style="font-weight: 700; color: #dc2626; font-size: 10.5px; white-space: nowrap;">${unpaidLeaves} Unpaid</div>`
+                    : `<div style="font-weight: 700; color: #059669; font-size: 10.5px; white-space: nowrap;" title="Unpaid Leave Excused (0 PKR)">${unpaidLeaves} Excused</div>`;
             }
             leavesHtml = `
-                ${paidLeaves > 0 ? `<div style="font-weight: 700; color: #059669; font-size: 11.5px;">🌴 ${paidLeaves} Paid</div>` : ''}
+                ${paidLeaves > 0 ? `<div style="font-weight: 700; color: #059669; font-size: 11px; white-space: nowrap;">${paidLeaves} Paid</div>` : ''}
                 ${unpaidLabel}
             `;
         }
 
+        // Additions (+) cell: Fuel/Travel + Incentive + Bonus
+        const fuelAmt = parseFloat(p.fuel_allowance || 0);
+        const incAmt = parseFloat(p.incentive || 0);
+        const bonusAmt = parseFloat(p.bonus || 0);
+        const totalAdditions = fuelAmt + incAmt + bonusAmt;
+
+        let additionsHtml = '<span style="color: var(--text-muted); font-size: 12px;">—</span>';
+        if (totalAdditions > 0) {
+            const addParts = [];
+            if (fuelAmt > 0) addParts.push(`Fuel: ${Math.round(fuelAmt).toLocaleString('en-US')}`);
+            if (incAmt > 0) addParts.push(`Inc: ${Math.round(incAmt).toLocaleString('en-US')}`);
+            if (bonusAmt > 0) addParts.push(`Bonus: ${Math.round(bonusAmt).toLocaleString('en-US')}`);
+            additionsHtml = `
+                <div style="font-size: 12.5px; font-weight: 700; color: #059669; white-space: nowrap; font-variant-numeric: tabular-nums;">+ PKR ${Math.round(totalAdditions).toLocaleString('en-US')}</div>
+                <div style="font-size: 10px; color: var(--text-muted); margin-top: 1px;">${addParts.join(' • ')}</div>
+            `;
+        }
+
+        // Deductions (−) cell: Advance + Loan + CTS Food + Fines + WHT + Unpaid Leave + Other
+        const advAmt = parseFloat(p.advance_salary || 0);
+        const loanAmt = parseFloat(p.loan_deduction || 0);
+        const foodAmt = parseFloat(p.food_bills || 0);
+        const fineAmt = parseFloat(p.fines || 0);
+        const whtAmt = parseFloat(p.wht_amount || 0);
+        const otherDedAmt = parseFloat(p.deductions || 0);
+        const totalDeductions = advAmt + loanAmt + foodAmt + fineAmt + whtAmt + unpaidDeduction + otherDedAmt;
+
+        let deductionsHtml = '<span style="color: var(--text-muted); font-size: 12px;">—</span>';
+        if (totalDeductions > 0) {
+            const dedParts = [];
+            if (advAmt > 0) dedParts.push(`Adv: ${Math.round(advAmt).toLocaleString('en-US')}`);
+            if (loanAmt > 0) dedParts.push(`Loan: ${Math.round(loanAmt).toLocaleString('en-US')}`);
+            if (foodAmt > 0) dedParts.push(`CTS: ${Math.round(foodAmt).toLocaleString('en-US')}`);
+            if (fineAmt > 0) dedParts.push(`Fine: ${Math.round(fineAmt).toLocaleString('en-US')}`);
+            if (whtAmt > 0) dedParts.push(`WHT: ${Math.round(whtAmt).toLocaleString('en-US')}`);
+            if (unpaidDeduction > 0) dedParts.push(`Unpaid: ${Math.round(unpaidDeduction).toLocaleString('en-US')}`);
+            if (otherDedAmt > 0) dedParts.push(`Other: ${Math.round(otherDedAmt).toLocaleString('en-US')}`);
+            deductionsHtml = `
+                <div style="font-size: 12.5px; font-weight: 700; color: #dc2626; white-space: nowrap; font-variant-numeric: tabular-nums;">− PKR ${Math.round(totalDeductions).toLocaleString('en-US')}</div>
+                <div style="font-size: 10px; color: var(--text-muted); margin-top: 1px; line-height: 1.35;">${dedParts.join(' • ')}</div>
+            `;
+        }
+
+        const cnicTip = [
+            p.father_husband_name ? `S/O / D/O: ${p.father_husband_name}` : '',
+            p.cnic_no ? `CNIC: ${p.cnic_no}` : ''
+        ].filter(Boolean).join(' • ');
+
+        const statusCellHtml = isAdmin
+            ? `<select class="payroll-inline-status-select" onclick="event.stopPropagation()" onchange="event.stopPropagation(); inlineUpdatePayrollStatus(${p.employee_id}, this.value, this)" style="padding: 4px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; cursor: pointer; background: ${stBadge.bg}; color: ${stBadge.color}; border: 1px solid ${stBadge.border}; outline: none;">
+                    <option value="draft" ${curStatus === 'draft' ? 'selected' : ''}>⏳ Draft</option>
+                    <option value="approved" ${curStatus === 'approved' ? 'selected' : ''}>🔵 Approved</option>
+                    <option value="paid" ${curStatus === 'paid' ? 'selected' : ''}>✅ Paid</option>
+               </select>`
+            : `<span style="display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; background: ${stBadge.bg}; color: ${stBadge.color}; border: 1px solid ${stBadge.border};">${stBadge.label}</span>`;
+
         html += `
-            <tr ${isAdmin ? `onclick="openEditPayrollModalById(${p.employee_id})"` : ''} style="${isAdmin ? 'cursor: pointer;' : ''}" title="${isAdmin ? 'Click row to adjust payroll & deductions' : ''}">
-                <td>
+            <tr ${isAdmin ? `onclick="openEditPayrollModalById(${p.employee_id})"` : ''} style="${isAdmin ? 'cursor: pointer;' : ''}${isChecked ? ' background: rgba(16, 185, 129, 0.06);' : ''}" title="${isAdmin ? 'Click row to adjust payroll & deductions' : ''}">
+                <td style="text-align: center;" onclick="event.stopPropagation()">
+                    ${isAdmin ? `<input type="checkbox" class="payroll-row-checkbox" data-emp-id="${p.employee_id}" ${isChecked ? 'checked' : ''} onchange="togglePayrollRowSelection(${p.employee_id}, this.checked)" style="cursor: pointer; width: 15px; height: 15px; accent-color: var(--primary);">` : ''}
+                </td>
+                <td title="${escapeHtml(cnicTip)}">
                     <div style="display: flex; align-items: center; gap: 8px;">
                         ${avatarHtml}
-                        <div>
-                            <div style="font-weight: 700; font-size: 13px; color: var(--text-main);">${escapeHtml(p.employee_name)}</div>
-                            <div style="font-size: 10.5px; color: var(--text-muted); font-family: monospace; font-weight: 600;">${escapeHtml(empCode)}</div>
+                        <div style="min-width: 0;">
+                            <div style="font-weight: 700; font-size: 13px; color: var(--text-main); display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
+                                <span>${escapeHtml(p.employee_name)}</span>
+                                <span style="font-size: 10px; background: rgba(16, 185, 129, 0.1); color: var(--primary); padding: 1px 5px; border-radius: 4px; font-weight: 700;">${escapeHtml(empCode)}</span>
+                            </div>
+                            <div style="font-size: 11px; color: var(--text-muted); margin-top: 1px;">${escapeHtml(p.designation || 'Staff')} • ${escapeHtml(p.department_name || 'General')}</div>
                         </div>
                     </div>
                 </td>
-                <td>
-                    <div style="font-size: 12.5px; font-weight: 600; color: var(--text-main);">${escapeHtml(p.designation || 'Staff')}</div>
-                    <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(p.department_name || 'General')}</div>
-                </td>
-                <td>
-                    <div style="font-size: 12px; font-weight: 600; color: var(--text-main);">${escapeHtml(p.father_husband_name || '--')}</div>
-                    <div style="font-size: 10.5px; color: var(--text-muted); font-family: monospace;">${escapeHtml(p.cnic_no || 'No CNIC')}</div>
-                </td>
-                <td style="text-align: center;">
-                    ${leavesHtml}
-                </td>
-                <td style="font-size: 12.5px; font-weight: 700; color: var(--text-main);">
+                <td style="font-size: 12.5px; font-weight: 700; color: var(--text-main); white-space: nowrap; font-variant-numeric: tabular-nums;">
                     PKR ${Math.round(parseFloat(p.basic_salary || 0)).toLocaleString('en-US')}
                 </td>
-                <td style="font-size: 12px; font-weight: 600; color: #0284c7;">
-                    ${parseFloat(p.fuel_allowance || 0) > 0 ? `+${Math.round(parseFloat(p.fuel_allowance)).toLocaleString('en-US')}` : '--'}
+                <td>${additionsHtml}</td>
+                <td>${deductionsHtml}</td>
+                <td style="text-align: center;">${leavesHtml}</td>
+                <td style="white-space: nowrap; font-variant-numeric: tabular-nums;">
+                    <div style="font-size: 13.5px; font-weight: 800; color: #059669;">PKR ${Math.round(parseFloat(p.net_salary || 0)).toLocaleString('en-US')}</div>
+                    ${parseFloat(p.paid_amount || 0) > 0 && curStatus !== 'paid' ? `<div style="font-size: 10px; color: #2563eb; font-weight: 600;">Paid: PKR ${Math.round(parseFloat(p.paid_amount)).toLocaleString('en-US')}</div>` : ''}
                 </td>
-                <td style="font-size: 12px; font-weight: 600; color: #059669;">
-                    ${(parseFloat(p.incentive || 0) + parseFloat(p.bonus || 0)) > 0 ? `+${Math.round(parseFloat(p.incentive || 0) + parseFloat(p.bonus || 0)).toLocaleString('en-US')}` : '--'}
-                    ${parseFloat(p.bonus || 0) > 0 ? `<div style="font-size: 10px; color: #10b981;">Bonus: +${Math.round(parseFloat(p.bonus)).toLocaleString('en-US')}</div>` : ''}
+                <td style="white-space: nowrap;" title="${escapeHtml(p.bank_account_no || 'Cash')}">
+                    <div style="font-size: 12px; font-weight: 700; color: var(--text-main);">🏦 ${escapeHtml(p.bank_name || 'Cash')}</div>
+                    ${p.form_no ? `<div style="font-size: 10px; color: var(--primary); font-weight: 600;">Form #${escapeHtml(p.form_no)}</div>` : (p.bank_account_no && p.bank_account_no.toLowerCase() !== 'cash' ? `<div style="font-size: 10px; color: var(--text-muted); font-family: monospace;">••••${escapeHtml(String(p.bank_account_no).slice(-4))}</div>` : '')}
                 </td>
-                <td style="font-size: 12px; font-weight: 600; color: #dc2626;">
-                    ${(parseFloat(p.advance_salary || 0) + parseFloat(p.loan_deduction || 0) + parseFloat(p.food_bills || 0) + parseFloat(p.deductions || 0)) > 0 ? `-${Math.round(parseFloat(p.advance_salary || 0) + parseFloat(p.loan_deduction || 0) + parseFloat(p.food_bills || 0) + parseFloat(p.deductions || 0)).toLocaleString('en-US')}` : '--'}
-                    ${parseFloat(p.advance_salary || 0) > 0 ? `<div style="font-size: 10px; color: #b91c1c;">Adv: -${Math.round(parseFloat(p.advance_salary)).toLocaleString('en-US')}</div>` : ''}
-                    ${parseFloat(p.loan_deduction || 0) > 0 ? `<div style="font-size: 10px; color: #7c3aed;">Loan: -${Math.round(parseFloat(p.loan_deduction)).toLocaleString('en-US')}</div>` : ''}
-                    ${parseFloat(p.food_bills || 0) > 0 ? `<div style="font-size: 10px; color: #dc2626;">🍲 Food: -${Math.round(parseFloat(p.food_bills)).toLocaleString('en-US')}</div>` : ''}
-                    ${parseFloat(p.deductions || 0) > 0 ? `<div style="font-size: 10px; color: #dc2626;">Other: -${Math.round(parseFloat(p.deductions)).toLocaleString('en-US')}</div>` : ''}
+                <td style="text-align: center; white-space: nowrap;" onclick="event.stopPropagation()">
+                    ${statusCellHtml}
                 </td>
-                <td style="font-size: 12px; color: #dc2626; font-weight: 600;" title="${p.fine_reason ? escapeHtml(p.fine_reason) : ''}">
-                    ${parseFloat(p.fines || 0) > 0 ? `-${Math.round(parseFloat(p.fines)).toLocaleString('en-US')}` : '--'}
-                </td>
-                <td style="font-size: 12px; color: #d97706; font-weight: 600;">
-                    ${parseFloat(p.wht_amount || 0) > 0 ? `-${Math.round(parseFloat(p.wht_amount)).toLocaleString('en-US')}` : '--'}
-                </td>
-                <td style="font-size: 13.5px; font-weight: 800; color: #059669;">
-                    PKR ${Math.round(parseFloat(p.net_salary || 0)).toLocaleString('en-US')}
-                    ${parseFloat(p.paid_amount || 0) > 0 ? `<div style="font-size: 10.5px; color: #2563eb; font-weight: 600;">Paid: PKR ${Math.round(parseFloat(p.paid_amount)).toLocaleString('en-US')}</div>` : ''}
-                </td>
-                <td>
-                    <div style="font-size: 11.5px; font-weight: 700; color: var(--text-main);">🏦 ${escapeHtml(p.bank_name || 'UBL')}</div>
-                    <div style="font-size: 10.5px; color: var(--text-muted); font-family: monospace;">${escapeHtml(p.bank_account_no || 'Cash')}</div>
-                    ${p.form_no ? `<div style="font-size: 10.5px; color: var(--primary); font-weight: 600;">📄 Form #${escapeHtml(p.form_no)}</div>` : ''}
-                </td>
-                <td style="text-align: center;">
-                    <span style="display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; background: ${stBadge.bg}; color: ${stBadge.color};">
-                        ${stBadge.label}
-                    </span>
-                </td>
-                <td style="text-align: right;">
-                    <div style="display: flex; gap: 4px; justify-content: flex-end;">
+                <td style="text-align: right; white-space: nowrap;">
+                    <div style="display: inline-flex; gap: 4px; justify-content: flex-end;">
+                        ${isAdmin ? `<button type="button" class="btn btn-outline" style="padding: 3px 7px; font-size: 11px;" onclick="event.stopPropagation(); openEditPayrollModalById(${p.employee_id})" title="Adjust payroll item">✏️</button>` : ''}
                         <button type="button" class="btn btn-outline" style="padding: 3px 7px; font-size: 11px;" onclick='event.stopPropagation(); printSalarySlip(HrState.payroll.find(x => x.employee_id == ${p.employee_id}))' title="Print Detailed Pay Slip">🖨️</button>
                     </div>
                 </td>
@@ -5039,7 +5158,169 @@ function renderHrPayrollTable(payroll, resetPage = false) {
     });
 
     tbody.innerHTML = html;
+    updatePayrollBulkBarUI();
 }
+
+function updatePayrollBulkBarUI() {
+    if (!HrState.payrollSelectedIds) HrState.payrollSelectedIds = new Set();
+    const count = HrState.payrollSelectedIds.size;
+    const bulkBar = document.getElementById('hr-payroll-bulk-bar');
+    const countEl = document.getElementById('hr-payroll-bulk-count');
+    const selectAllPageCb = document.getElementById('hr-payroll-select-all');
+    const selectAllFilteredBtn = document.getElementById('hr-payroll-select-all-filtered-btn');
+
+    if (bulkBar) bulkBar.style.display = count > 0 ? 'flex' : 'none';
+    if (countEl) countEl.textContent = `${count} employee${count === 1 ? '' : 's'} selected`;
+
+    const pageItems = HrState.payrollCurrentPageItems || [];
+    const filteredTotal = (HrState.payrollFiltered || []).length;
+
+    if (selectAllPageCb) {
+        if (pageItems.length === 0) {
+            selectAllPageCb.checked = false;
+            selectAllPageCb.indeterminate = false;
+        } else {
+            const pageSelectedCount = pageItems.filter(it => HrState.payrollSelectedIds.has(String(it.employee_id))).length;
+            selectAllPageCb.checked = (pageSelectedCount === pageItems.length);
+            selectAllPageCb.indeterminate = (pageSelectedCount > 0 && pageSelectedCount < pageItems.length);
+        }
+    }
+
+    if (selectAllFilteredBtn) {
+        if (count > 0 && filteredTotal > count) {
+            selectAllFilteredBtn.style.display = 'inline-flex';
+            selectAllFilteredBtn.textContent = `Select all ${filteredTotal} matching`;
+        } else {
+            selectAllFilteredBtn.style.display = 'none';
+        }
+    }
+}
+
+function togglePayrollRowSelection(empId, checked) {
+    if (!HrState.payrollSelectedIds) HrState.payrollSelectedIds = new Set();
+    if (checked) {
+        HrState.payrollSelectedIds.add(String(empId));
+    } else {
+        HrState.payrollSelectedIds.delete(String(empId));
+    }
+    const cb = document.querySelector(`.payroll-row-checkbox[data-emp-id="${empId}"]`);
+    if (cb && cb.closest('tr')) {
+        cb.closest('tr').style.background = checked ? 'rgba(16, 185, 129, 0.06)' : '';
+    }
+    updatePayrollBulkBarUI();
+}
+window.togglePayrollRowSelection = togglePayrollRowSelection;
+
+function togglePayrollSelectAllPage(checked) {
+    if (!HrState.payrollSelectedIds) HrState.payrollSelectedIds = new Set();
+    const pageItems = HrState.payrollCurrentPageItems || [];
+    pageItems.forEach(p => {
+        if (checked) HrState.payrollSelectedIds.add(String(p.employee_id));
+        else HrState.payrollSelectedIds.delete(String(p.employee_id));
+    });
+    renderHrPayrollTable(HrState.payrollFiltered || HrState.payroll, false);
+}
+window.togglePayrollSelectAllPage = togglePayrollSelectAllPage;
+
+function selectAllFilteredPayrollRows() {
+    if (!HrState.payrollSelectedIds) HrState.payrollSelectedIds = new Set();
+    (HrState.payrollFiltered || []).forEach(p => {
+        HrState.payrollSelectedIds.add(String(p.employee_id));
+    });
+    renderHrPayrollTable(HrState.payrollFiltered || HrState.payroll, false);
+}
+window.selectAllFilteredPayrollRows = selectAllFilteredPayrollRows;
+
+function clearPayrollSelection() {
+    if (HrState.payrollSelectedIds) HrState.payrollSelectedIds.clear();
+    renderHrPayrollTable(HrState.payrollFiltered || HrState.payroll, false);
+}
+window.clearPayrollSelection = clearPayrollSelection;
+
+async function inlineUpdatePayrollStatus(empId, newStatus, selectEl) {
+    const item = (HrState.payroll || []).find(p => String(p.employee_id) === String(empId));
+    if (!item) return;
+
+    const prevStatus = item.payment_status || 'draft';
+    const month = document.getElementById('hr-payroll-month')?.value || item.salary_month || new Date().toISOString().slice(0, 7);
+
+    if (selectEl) selectEl.disabled = true;
+
+    try {
+        const res = await fetch('api/hr.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'bulk_update_payroll_status',
+                salary_month: month,
+                payment_status: newStatus,
+                items: [item]
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            const todayIso = new Date().toISOString().slice(0, 10);
+            item.payment_status = newStatus;
+            item.paid_amount = (newStatus === 'paid') ? item.net_salary : '0.00';
+            item.payable_amount = (newStatus === 'paid') ? '0.00' : item.net_salary;
+            item.payment_date = (newStatus === 'paid') ? (item.payment_date || todayIso) : '';
+            showToast(`${item.employee_name} marked as ${newStatus.toUpperCase()}.`, 'success');
+            renderHrPayrollTable(HrState.payrollFiltered || HrState.payroll, false);
+        } else {
+            if (selectEl) selectEl.value = prevStatus;
+            showToast(data.message || 'Failed to update status.', 'error');
+        }
+    } catch (err) {
+        if (selectEl) selectEl.value = prevStatus;
+        showToast('Network error updating payroll status.', 'error');
+    } finally {
+        if (selectEl) selectEl.disabled = false;
+    }
+}
+window.inlineUpdatePayrollStatus = inlineUpdatePayrollStatus;
+
+async function bulkUpdatePayrollStatus(newStatus) {
+    if (!HrState.payrollSelectedIds || HrState.payrollSelectedIds.size === 0) {
+        showToast('Please select at least one employee.', 'error');
+        return;
+    }
+
+    const selectedItems = (HrState.payroll || []).filter(p => HrState.payrollSelectedIds.has(String(p.employee_id)));
+    if (selectedItems.length === 0) return;
+
+    const label = newStatus === 'paid' ? 'Paid ✅' : (newStatus === 'approved' ? 'Approved 🔵' : 'Draft ⏳');
+    const confirmMsg = newStatus === 'paid'
+        ? `Mark ${selectedItems.length} selected employee(s) as Paid for ${selectedItems[0].salary_month || ''}? This will also settle their approved advances, loans & claims for this month.`
+        : `Update ${selectedItems.length} selected employee(s) to ${label}?`;
+
+    if (!confirm(confirmMsg)) return;
+
+    const month = document.getElementById('hr-payroll-month')?.value || selectedItems[0].salary_month || new Date().toISOString().slice(0, 7);
+
+    try {
+        const res = await fetch('api/hr.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'bulk_update_payroll_status',
+                salary_month: month,
+                payment_status: newStatus,
+                items: selectedItems
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message || `Updated ${selectedItems.length} payroll record(s).`, 'success');
+            HrState.payrollSelectedIds.clear();
+            await loadHrPayroll();
+        } else {
+            showToast(data.message || 'Bulk update failed.', 'error');
+        }
+    } catch (err) {
+        showToast('Network error during bulk payroll update.', 'error');
+    }
+}
+window.bulkUpdatePayrollStatus = bulkUpdatePayrollStatus;
 
 window.changePayrollPage = function(page) {
     HrState.payrollPage = page;
@@ -5069,16 +5350,25 @@ function openEditPayrollModal(item) {
     document.getElementById('edit-pr-duty-hours').value = item.total_duty_hours || 0;
 
     const empCode = item.emp_code || `DP-${String(item.employee_id).padStart(3, '0')}`;
-    document.getElementById('edit-pr-emp-display').textContent = `${item.employee_name} (${empCode})`;
-    document.getElementById('edit-pr-meta-display').textContent = `${item.designation || 'Staff'} • ${item.department_name || 'General'} | Bank: ${item.bank_name || 'UBL'} (${item.bank_account_no || 'Cash'}) | CNIC: ${item.cnic_no || 'N/A'}`;
-    document.getElementById('edit-pr-month-display').textContent = `Month: ${item.salary_month}`;
-    document.getElementById('edit-pr-days-display').textContent = `${item.working_days || 30} Days (${item.present_days || 0} Present, ${item.approved_leaves || 0} Paid Leaves, ${item.unpaid_leaves || 0} Unpaid Leaves, ${item.total_duty_hours || 0}h Duty)`;
+    const empDispEl = document.getElementById('edit-pr-emp-display');
+    const metaDispEl = document.getElementById('edit-pr-meta-display');
+    const monthDispEl = document.getElementById('edit-pr-month-display');
+    const daysDispEl = document.getElementById('edit-pr-days-display');
+    if (empDispEl) empDispEl.textContent = `${item.employee_name} (${empCode})`;
+    if (metaDispEl) metaDispEl.textContent = `${item.designation || 'Staff'} • ${item.department_name || 'General'} | Bank: ${item.bank_name || 'UBL'} (${item.bank_account_no || 'Cash'}) | CNIC: ${item.cnic_no || 'N/A'}`;
+    if (monthDispEl) monthDispEl.textContent = `Month: ${item.salary_month}`;
+    if (daysDispEl) daysDispEl.textContent = `${item.working_days || 30} Days (${item.present_days || 0} Present, ${item.approved_leaves || 0} Paid Leaves, ${item.unpaid_leaves || 0} Unpaid Leaves, ${item.total_duty_hours || 0}h Duty)`;
 
-    document.getElementById('edit-pr-basic-salary').value = item.basic_salary || 0;
-    document.getElementById('edit-pr-fuel').value = item.fuel_allowance || 0;
-    document.getElementById('edit-pr-incentive').value = item.incentive || 0;
-    document.getElementById('edit-pr-food-bills').value = item.food_bills || 0;
-    document.getElementById('edit-pr-bonus').value = item.bonus || 0;
+    const fmtPayNum = (val) => {
+        const n = parseFloat(val || 0);
+        return n > 0 ? String(Number(n.toFixed(2))) : '';
+    };
+
+    document.getElementById('edit-pr-basic-salary').value = fmtPayNum(item.basic_salary);
+    document.getElementById('edit-pr-fuel').value = fmtPayNum(item.fuel_allowance);
+    document.getElementById('edit-pr-incentive').value = fmtPayNum(item.incentive);
+    document.getElementById('edit-pr-food-bills').value = fmtPayNum(item.food_bills);
+    document.getElementById('edit-pr-bonus').value = fmtPayNum(item.bonus);
     document.getElementById('edit-pr-bonus-reason').value = item.bonus_reason || '';
 
     // Calculate / populate unpaid leave deduction
@@ -5097,7 +5387,7 @@ function openEditPayrollModal(item) {
     }
     const unpaidInput = document.getElementById('edit-pr-unpaid-deduction');
     if (unpaidInput) {
-        unpaidInput.value = unpaidDedVal.toFixed(2);
+        unpaidInput.value = fmtPayNum(unpaidDedVal);
         unpaidInput.dataset.autoAmount = autoUnpaidDed.toFixed(2);
     }
 
@@ -5111,24 +5401,58 @@ function openEditPayrollModal(item) {
         labelEl.textContent = unpaidLeaves > 0 ? `Unpaid Leaves (${unpaidLeaves})` : 'Unpaid Leaves (0)';
     }
 
-    document.getElementById('edit-pr-advance').value = item.advance_salary || 0;
-    document.getElementById('edit-pr-loan').value = item.loan_deduction || 0;
-    document.getElementById('edit-pr-wht').value = item.wht_amount || 0;
-    document.getElementById('edit-pr-fines').value = item.fines || 0;
+    document.getElementById('edit-pr-advance').value = fmtPayNum(item.advance_salary);
+    document.getElementById('edit-pr-loan').value = fmtPayNum(item.loan_deduction);
+    document.getElementById('edit-pr-wht').value = fmtPayNum(item.wht_amount);
+    document.getElementById('edit-pr-fines').value = fmtPayNum(item.fines);
     document.getElementById('edit-pr-fine-reason').value = item.fine_reason || '';
-    document.getElementById('edit-pr-deductions').value = item.deductions || 0;
+    document.getElementById('edit-pr-deductions').value = fmtPayNum(item.deductions);
     document.getElementById('edit-pr-deduction-reason').value = item.deduction_reason || '';
 
-    document.getElementById('edit-pr-form-no').value = item.form_no || '';
-    document.getElementById('edit-pr-paid-amount').value = item.paid_amount || 0;
+    const formNoEl = document.getElementById('edit-pr-form-no');
+    if (formNoEl) formNoEl.value = item.form_no || '';
+    document.getElementById('edit-pr-paid-amount').value = fmtPayNum(item.paid_amount);
     document.getElementById('edit-pr-payment-method').value = item.payment_method || 'Bank Transfer';
     document.getElementById('edit-pr-payment-status').value = item.payment_status || 'draft';
-    document.getElementById('edit-pr-payment-date').value = item.payment_date || '';
+    const todayIso = new Date().toISOString().slice(0, 10);
+    document.getElementById('edit-pr-payment-date').value = item.payment_date || (item.payment_status === 'paid' ? todayIso : '');
     document.getElementById('edit-pr-remarks').value = item.increment_remarks || '';
 
     calculatePayrollModalTotals();
     openModal('edit-payroll-modal');
 }
+
+function onPayrollModalStatusChange() {
+    const status = document.getElementById('edit-pr-payment-status')?.value || 'draft';
+    const dateInput = document.getElementById('edit-pr-payment-date');
+    const paidInput = document.getElementById('edit-pr-paid-amount');
+
+    if (status === 'paid') {
+        const todayIso = new Date().toISOString().slice(0, 10);
+        if (dateInput && !dateInput.value) {
+            dateInput.value = todayIso;
+        }
+        if (paidInput && !(parseFloat(paidInput.value) > 0)) {
+            const basic = parseFloat(document.getElementById('edit-pr-basic-salary')?.value) || 0;
+            const fuel = parseFloat(document.getElementById('edit-pr-fuel')?.value) || 0;
+            const inc = parseFloat(document.getElementById('edit-pr-incentive')?.value) || 0;
+            const bonus = parseFloat(document.getElementById('edit-pr-bonus')?.value) || 0;
+            const unpaid = parseFloat(document.getElementById('edit-pr-unpaid-deduction')?.value) || 0;
+            const adv = parseFloat(document.getElementById('edit-pr-advance')?.value) || 0;
+            const loan = parseFloat(document.getElementById('edit-pr-loan')?.value) || 0;
+            const food = parseFloat(document.getElementById('edit-pr-food-bills')?.value) || 0;
+            const wht = parseFloat(document.getElementById('edit-pr-wht')?.value) || 0;
+            const fines = parseFloat(document.getElementById('edit-pr-fines')?.value) || 0;
+            const other = parseFloat(document.getElementById('edit-pr-deductions')?.value) || 0;
+            const net = Math.max(0, basic + fuel + inc + bonus - (unpaid + adv + loan + food + wht + fines + other));
+            if (net > 0) paidInput.value = String(Number(net.toFixed(2)));
+        }
+    } else if (status === 'draft') {
+        if (dateInput) dateInput.value = '';
+    }
+    calculatePayrollModalTotals();
+}
+window.onPayrollModalStatusChange = onPayrollModalStatusChange;
 
 function toggleWaiveUnpaidDeduction() {
     const waiveCheckbox = document.getElementById('edit-pr-waive-unpaid');
@@ -5136,10 +5460,10 @@ function toggleWaiveUnpaidDeduction() {
     if (!input || !waiveCheckbox) return;
 
     if (waiveCheckbox.checked) {
-        input.value = '0.00';
+        input.value = '';
     } else {
         const autoAmt = parseFloat(input.dataset.autoAmount || 0);
-        input.value = autoAmt.toFixed(2);
+        input.value = autoAmt > 0 ? String(Number(autoAmt.toFixed(2))) : '';
     }
     calculatePayrollModalTotals();
 }

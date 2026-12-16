@@ -59,7 +59,7 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                     <!-- WhatsApp Notification Toggle -->
                     <div style="display: flex; align-items: center; justify-content: space-between; background: var(--bg-card-elevated); padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
                         <label for="assign-task-send-wa" style="font-size: 12.5px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 8px; cursor: pointer; margin: 0;">
-                            <span>💬</span> <span>Notify Employee via WhatsApp (OrbitSend)</span>
+                            <span>💬</span> <span>Notify Employee via WhatsApp (WapiLogic)</span>
                         </label>
                         <input type="checkbox" id="assign-task-send-wa" checked style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--primary);">
                     </div>
@@ -78,26 +78,26 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
             <div class="modal-header">
                 <div>
                     <h3 style="display: flex; align-items: center; gap: 8px;">💬 HOD WhatsApp & AI Gateway</h3>
-                    <p style="font-size: 12px; color: var(--text-muted); margin: 2px 0 0 0;">Connect your personal OrbitSend WhatsApp account & AI Vision to automate employee task dispatch.</p>
+                    <p style="font-size: 12px; color: var(--text-muted); margin: 2px 0 0 0;">Connect your personal WapiLogic WhatsApp account & AI Vision to automate employee task dispatch.</p>
                 </div>
                 <button type="button" class="btn-modal-close" onclick="closeModal('hod-whatsapp-modal')">✕</button>
             </div>
             <form id="hod-whatsapp-form" autocomplete="off" onsubmit="handleHodWhatsAppSettingsSubmit(event)">
                 <div class="modal-body" style="gap: 16px;">
-                    <!-- Section 1: OrbitSend WhatsApp Credentials -->
+                    <!-- Section 1: WapiLogic WhatsApp Credentials -->
                     <div class="modal-section">
-                        <div class="modal-section-title">📡 OrbitSend WhatsApp Gateway</div>
+                        <div class="modal-section-title">📡 WapiLogic WhatsApp Gateway</div>
                         <p style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 10px;">
-                            Each HOD can attach their own OrbitSend credentials so tasks are dispatched directly from your own WhatsApp.
+                            Each HOD can attach their own WapiLogic credentials so tasks are dispatched directly from your own WhatsApp.
                         </p>
                         <div class="form-group">
-                            <label class="form-label">OrbitSend API URL</label>
-                            <input type="text" id="hod-wa-api-url" class="input-control" value="https://app.orbitsend.com/api/send/whatsapp" style="font-family: monospace; font-size: 12px;" autocomplete="off">
+                            <label class="form-label">WapiLogic API URL</label>
+                            <input type="text" id="hod-wa-api-url" class="input-control" value="https://wapilogic.com/api/send/whatsapp" style="font-family: monospace; font-size: 12px;" autocomplete="off">
                         </div>
                         <div class="form-grid-2">
                             <div class="form-group">
-                                <label class="form-label">OrbitSend Secret Key *</label>
-                                <input type="password" id="hod-wa-api-secret" class="input-control" placeholder="Enter OrbitSend Secret Key" style="font-family: monospace;" autocomplete="off">
+                                <label class="form-label">WapiLogic Secret Key *</label>
+                                <input type="password" id="hod-wa-api-secret" class="input-control" placeholder="Enter WapiLogic Secret Key" style="font-family: monospace;" autocomplete="off">
                             </div>
                             <div class="form-group">
                                 <label class="form-label">Account / Unique ID *</label>
@@ -138,7 +138,7 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                     <div class="modal-section">
                         <div class="modal-section-title">🧪 Connection Test & Incoming Webhook</div>
                         <div class="form-group">
-                            <label class="form-label">OrbitSend Webhook URL (Optional: Paste into OrbitSend Webhooks)</label>
+                            <label class="form-label">WapiLogic Webhook URL (Optional: Paste into WapiLogic Webhooks)</label>
                             <div style="display: flex; gap: 8px;">
                                 <input type="text" id="hod-wa-webhook-url" class="input-control" readonly style="font-family: monospace; font-size: 11.5px; background: var(--bg-card-elevated);">
                                 <button type="button" class="btn btn-outline" onclick="copyHodWebhookUrl()" style="white-space: nowrap; font-size: 11.5px;">📋 Copy</button>
@@ -955,13 +955,13 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
 
     <!-- MODAL: EDIT MONTHLY PAYROLL ITEM -->
     <div id="edit-payroll-modal" class="modal-overlay">
-        <div class="modal-card modal-card-lg">
-            <div class="modal-header">
+        <div class="modal-card modal-card-lg" style="max-width: 740px;">
+            <div class="modal-header" style="padding: 14px 20px;">
                 <div>
-                    <h3 style="display: flex; align-items: center; gap: 8px;">💵 Adjust Monthly Payroll & Deductions</h3>
-                    <p id="edit-payroll-subtitle" style="font-size: 12px; color: var(--text-muted); margin: 2px 0 0 0;">Update salary additions, advances, loan deductions, fines, taxes, and payment status.</p>
+                    <h3 style="display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 800;">💵 Adjust Monthly Payroll &amp; Deductions</h3>
+                    <p id="edit-payroll-subtitle" style="font-size: 12px; color: var(--text-muted); margin: 2px 0 0 0;">Update earnings, CTS food bills, advance/loans, fines, taxes, and payout status.</p>
                 </div>
-                <button type="button" class="btn-modal-close" onclick="closeModal('edit-payroll-modal')">✕</button>
+                <button type="button" class="modal-close" onclick="closeModal('edit-payroll-modal')">&times;</button>
             </div>
             <form id="edit-payroll-form" onsubmit="handleSavePayrollItem(event)">
                 <input type="hidden" id="edit-pr-employee-id">
@@ -972,142 +972,132 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                 <input type="hidden" id="edit-pr-unpaid-leaves">
                 <input type="hidden" id="edit-pr-duty-hours">
 
-                <div class="modal-body" style="gap: 16px;">
-                    <!-- Employee Summary Header -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-card-elevated); padding: 12px 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
-                        <div>
-                            <div id="edit-pr-emp-display" style="font-size: 14px; font-weight: 700; color: var(--text-main);">Ali Raza (DP-101)</div>
-                            <div id="edit-pr-meta-display" style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">News Room | Bank: UBL (0123456789) | CNIC: 35202-1234567-1</div>
-                        </div>
-                        <div style="text-align: right;">
-                            <div id="edit-pr-month-display" class="badge" style="background: var(--primary-light); color: var(--primary); font-size: 12px; font-weight: 700;">Month: 2026-10</div>
-                            <div id="edit-pr-days-display" style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">30 Days (26 Present, 2 Leaves)</div>
-                        </div>
+                <div class="modal-body" style="padding: 14px 20px; max-height: 66vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;">
+                    <!-- Employee Summary Bar -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--bg-card-elevated); padding: 9px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                        <div id="edit-pr-emp-display" style="font-size: 14px; font-weight: 800; color: var(--text-main);">Employee</div>
+                        <div id="edit-pr-month-display" style="display: inline-block; padding: 2px 9px; border-radius: 10px; background: rgba(16, 185, 129, 0.12); color: #047857; border: 1px solid rgba(16, 185, 129, 0.25); font-size: 11px; font-weight: 800; white-space: nowrap;">Month: 2026-12</div>
                     </div>
 
-                    <!-- Row 1: Base Salary & Form # -->
-                    <div class="modal-section">
-                        <div class="modal-section-title">💼 Earnings & Additions</div>
-                        <div class="form-grid-3">
-                            <div class="form-group">
-                                <label class="form-label">Gross / Base Salary (PKR) *</label>
-                                <input type="number" id="edit-pr-basic-salary" class="input-control" step="any" min="0" required oninput="calculatePayrollModalTotals()" style="font-weight: 700;">
+                    <!-- Section 1: Earnings & Additions (Emerald Accent) -->
+                    <div style="background: var(--bg-card); border: 1px solid rgba(16, 185, 129, 0.24); border-left: 3px solid #059669; border-radius: var(--radius-md); padding: 12px 14px;">
+                        <div style="font-size: 11px; font-weight: 800; color: #047857; text-transform: uppercase; letter-spacing: 0.45px; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+                            <span>💼</span>
+                            <span>Earnings &amp; Additions (+)</span>
+                        </div>
+                        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px;">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">Gross Salary (PKR)</label>
+                                <input type="number" id="edit-pr-basic-salary" class="input-control" step="any" min="0" placeholder="0" oninput="calculatePayrollModalTotals()" style="width: 100%; font-weight: 800; color: var(--text-main);">
                             </div>
-                            <div class="form-group">
-                                <label class="form-label">Fuel / Travel / Mobile (PKR)</label>
-                                <input type="number" id="edit-pr-fuel" class="input-control" step="any" min="0" oninput="calculatePayrollModalTotals()">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">Fuel / Travel / Mobile</label>
+                                <input type="number" id="edit-pr-fuel" class="input-control" step="any" min="0" placeholder="0" oninput="calculatePayrollModalTotals()" style="width: 100%; color: #059669; font-weight: 600;">
                             </div>
-                            <div class="form-group">
-                                <label class="form-label">Incentive / Performance (PKR)</label>
-                                <input type="number" id="edit-pr-incentive" class="input-control" step="any" min="0" oninput="calculatePayrollModalTotals()">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">Incentive (PKR)</label>
+                                <input type="number" id="edit-pr-incentive" class="input-control" step="any" min="0" placeholder="0" oninput="calculatePayrollModalTotals()" style="width: 100%; color: #059669; font-weight: 600;">
                             </div>
                         </div>
-                        <div class="form-grid-2">
-                            <div class="form-group">
-                                <label class="form-label">Other Bonus (PKR)</label>
-                                <input type="number" id="edit-pr-bonus" class="input-control" step="any" min="0" oninput="calculatePayrollModalTotals()">
+                        <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 10px;">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">Bonus (PKR)</label>
+                                <input type="number" id="edit-pr-bonus" class="input-control" step="any" min="0" placeholder="0" oninput="calculatePayrollModalTotals()" style="width: 100%; color: #059669; font-weight: 600;">
                             </div>
-                            <div class="form-group">
-                                <label class="form-label">Bonus / Incentive Remarks</label>
-                                <input type="text" id="edit-pr-bonus-reason" class="input-control" placeholder="e.g. Eid Bonus, Performance target achieved">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">Bonus / Incentive Note</label>
+                                <input type="text" id="edit-pr-bonus-reason" class="input-control" placeholder="e.g. Eid Bonus, Target achieved" style="width: 100%;">
                             </div>
                         </div>
                     </div>
 
-                    <!-- Row 2: Deductions -->
-                    <div class="modal-section">
-                        <div class="modal-section-title">📉 Deductions & Taxes</div>
-                        
-                        <div class="form-grid-3">
-                            <div class="form-group">
-                                <label class="form-label" id="edit-pr-unpaid-label">Unpaid Leaves (PKR)</label>
-                                <input type="number" id="edit-pr-unpaid-deduction" class="input-control" step="any" min="0" oninput="handleUnpaidDeductionManualInput()" style="color: #dc2626; font-weight: 700;">
-                                <div style="margin-top: 6px;">
-                                    <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; font-weight: 600; color: #059669; user-select: none;">
-                                        <input type="checkbox" id="edit-pr-waive-unpaid" onchange="toggleWaiveUnpaidDeduction()" style="width: 15px; height: 15px; accent-color: #10b981; cursor: pointer;">
-                                        <span>Waive off deduction</span>
-                                    </label>
-                                </div>
+                    <!-- Section 2: Deductions & Taxes (Crimson Accent) -->
+                    <div style="background: var(--bg-card); border: 1px solid rgba(239, 68, 68, 0.24); border-left: 3px solid #dc2626; border-radius: var(--radius-md); padding: 12px 14px;">
+                        <div style="font-size: 11px; font-weight: 800; color: #b91c1c; text-transform: uppercase; letter-spacing: 0.45px; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+                            <span>📉</span>
+                            <span>Deductions &amp; Taxes (−)</span>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px;">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" id="edit-pr-unpaid-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">Unpaid Leaves (PKR)</label>
+                                <input type="number" id="edit-pr-unpaid-deduction" class="input-control" step="any" min="0" placeholder="0" oninput="handleUnpaidDeductionManualInput()" style="width: 100%; color: #dc2626; font-weight: 700;">
+                                <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-size: 11px; font-weight: 600; color: #059669; user-select: none; margin-top: 4px;">
+                                    <input type="checkbox" id="edit-pr-waive-unpaid" onchange="toggleWaiveUnpaidDeduction()" style="width: 14px; height: 14px; accent-color: #10b981; cursor: pointer;">
+                                    <span>Waive deduction</span>
+                                </label>
                             </div>
-                            <div class="form-group">
-                                <label class="form-label">Advance Salary (PKR)</label>
-                                <input type="number" id="edit-pr-advance" class="input-control" step="any" min="0" oninput="calculatePayrollModalTotals()">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">Advance Salary (PKR)</label>
+                                <input type="number" id="edit-pr-advance" class="input-control" step="any" min="0" placeholder="0" oninput="calculatePayrollModalTotals()" style="width: 100%; color: #dc2626; font-weight: 600;">
                             </div>
-                            <div class="form-group">
-                                <label class="form-label">Loan Deduction (PKR)</label>
-                                <input type="number" id="edit-pr-loan" class="input-control" step="any" min="0" oninput="calculatePayrollModalTotals()">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">Loan Deduction (PKR)</label>
+                                <input type="number" id="edit-pr-loan" class="input-control" step="any" min="0" placeholder="0" oninput="calculatePayrollModalTotals()" style="width: 100%; color: #dc2626; font-weight: 600;">
                             </div>
                         </div>
 
-                        <div class="form-grid-3">
-                            <div class="form-group">
-                                <label class="form-label">🍲 Canteen Food Bills (PKR)</label>
-                                <input type="number" id="edit-pr-food-bills" class="input-control" step="any" min="0" oninput="calculatePayrollModalTotals()" style="color: #dc2626; font-weight: 700;">
+                        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px;">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">🍽️ Food Bills — CTS</label>
+                                <input type="number" id="edit-pr-food-bills" class="input-control" step="any" min="0" placeholder="0" oninput="calculatePayrollModalTotals()" style="width: 100%; color: #dc2626; font-weight: 700;">
                             </div>
-                            <div class="form-group">
-                                <label class="form-label">WHT / Income Tax (PKR)</label>
-                                <input type="number" id="edit-pr-wht" class="input-control" step="any" min="0" oninput="calculatePayrollModalTotals()">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">WHT / Tax (PKR)</label>
+                                <input type="number" id="edit-pr-wht" class="input-control" step="any" min="0" placeholder="0" oninput="calculatePayrollModalTotals()" style="width: 100%; color: #d97706; font-weight: 600;">
                             </div>
-                            <div class="form-group">
-                                <label class="form-label">Fines / Penalties (PKR)</label>
-                                <input type="number" id="edit-pr-fines" class="input-control" step="any" min="0" oninput="calculatePayrollModalTotals()">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">Fines / Penalties</label>
+                                <input type="number" id="edit-pr-fines" class="input-control" step="any" min="0" placeholder="0" oninput="calculatePayrollModalTotals()" style="width: 100%; color: #dc2626; font-weight: 600;">
                             </div>
                         </div>
 
-                        <div class="form-grid-3">
-                            <div class="form-group">
-                                <label class="form-label">Other Deductions (PKR)</label>
-                                <input type="number" id="edit-pr-deductions" class="input-control" step="any" min="0" oninput="calculatePayrollModalTotals()">
+                        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">Other Deductions</label>
+                                <input type="number" id="edit-pr-deductions" class="input-control" step="any" min="0" placeholder="0" oninput="calculatePayrollModalTotals()" style="width: 100%;">
                             </div>
-                            <div class="form-group">
-                                <label class="form-label">Fine Reason</label>
-                                <input type="text" id="edit-pr-fine-reason" class="input-control" placeholder="e.g. Late Arrival Penalty">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">Fine Reason</label>
+                                <input type="text" id="edit-pr-fine-reason" class="input-control" placeholder="e.g. Late arrival" style="width: 100%;">
                             </div>
-                            <div class="form-group">
-                                <label class="form-label">Deduction Reason</label>
-                                <input type="text" id="edit-pr-deduction-reason" class="input-control" placeholder="e.g. Special adjustment">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Live Summary Calculation Banner -->
-                    <div style="background: linear-gradient(135deg, rgba(59, 130, 246, 0.08) 0%, rgba(16, 185, 129, 0.08) 100%); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px 18px;">
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; text-align: center;">
-                            <div>
-                                <div style="font-size: 11px; color: var(--text-muted); font-weight: 600;">TOTAL ADDITIONS</div>
-                                <div id="modal-calc-additions" style="font-size: 15px; font-weight: 700; color: #059669;">PKR 0</div>
-                            </div>
-                            <div>
-                                <div style="font-size: 11px; color: var(--text-muted); font-weight: 600;">TOTAL DEDUCTIONS</div>
-                                <div id="modal-calc-deductions" style="font-size: 15px; font-weight: 700; color: #dc2626;">PKR 0</div>
-                            </div>
-                            <div>
-                                <div style="font-size: 11px; color: var(--text-muted); font-weight: 600;">NET SALARY</div>
-                                <div id="modal-calc-net" style="font-size: 17px; font-weight: 800; color: var(--primary);">PKR 0</div>
-                            </div>
-                            <div>
-                                <div style="font-size: 11px; color: var(--text-muted); font-weight: 600;">SALARY PAYABLE</div>
-                                <div id="modal-calc-payable" style="font-size: 17px; font-weight: 800; color: #d97706;">PKR 0</div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">Deduction Reason</label>
+                                <input type="text" id="edit-pr-deduction-reason" class="input-control" placeholder="e.g. Special adjustment" style="width: 100%;">
                             </div>
                         </div>
                     </div>
 
-                    <!-- Row 3: Disbursal, Form # & Increment Remarks -->
-                    <div class="modal-section">
-                        <div class="modal-section-title">🏛️ Disbursal, Form # & Audit Remarks</div>
-                        <div class="form-grid-3">
-                            <div class="form-group">
-                                <label class="form-label">Form # / Voucher Ref</label>
-                                <input type="text" id="edit-pr-form-no" class="input-control" placeholder="e.g. VCH-2026-104">
+                    <!-- Section 3: Disbursal & Audit Notes (Blue Accent) -->
+                    <div style="background: var(--bg-card); border: 1px solid rgba(37, 99, 235, 0.22); border-left: 3px solid #2563eb; border-radius: var(--radius-md); padding: 12px 14px;">
+                        <div style="font-size: 11px; font-weight: 800; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.45px; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+                            <span>🏛️</span>
+                            <span>Disbursal &amp; Audit Details</span>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">Payment Status</label>
+                                <select id="edit-pr-payment-status" class="input-control" style="width: 100%; font-weight: 700;" onchange="onPayrollModalStatusChange()">
+                                    <option value="draft">⏳ Draft (Pending)</option>
+                                    <option value="approved">🔵 Approved</option>
+                                    <option value="paid">✅ Disbursed / Paid</option>
+                                </select>
                             </div>
-                            <div class="form-group">
-                                <label class="form-label">Salary Paid Amount (PKR)</label>
-                                <input type="number" id="edit-pr-paid-amount" class="input-control" step="any" min="0" oninput="calculatePayrollModalTotals()">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">Payment Date</label>
+                                <input type="date" id="edit-pr-payment-date" class="input-control" style="width: 100%;">
                             </div>
-                            <div class="form-group">
-                                <label class="form-label">Payment Method</label>
-                                <select id="edit-pr-payment-method" class="input-control">
-                                    <option value="Bank Transfer">🏦 Bank Transfer / UBL</option>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">Paid Amount (PKR)</label>
+                                <input type="number" id="edit-pr-paid-amount" class="input-control" step="any" min="0" placeholder="0" oninput="calculatePayrollModalTotals()" style="width: 100%; font-weight: 700;">
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 11px; font-weight: 700; white-space: nowrap;">Payment Method</label>
+                                <select id="edit-pr-payment-method" class="input-control" style="width: 100%; font-weight: 600;">
+                                    <option value="Bank Transfer">🏦 Bank Transfer</option>
                                     <option value="Cheque">📜 Cheque</option>
                                     <option value="Cash">💵 Cash</option>
                                     <option value="Other">🏛️ Other</option>
@@ -1115,28 +1105,36 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                             </div>
                         </div>
 
-                        <div class="form-grid-2">
-                            <div class="form-group">
-                                <label class="form-label">Payment Status</label>
-                                <select id="edit-pr-payment-status" class="input-control" style="font-weight: 700;">
-                                    <option value="draft">🟡 Draft (Pending Approval)</option>
-                                    <option value="approved">🔵 Approved</option>
-                                    <option value="paid">🟢 Disbursed / Paid</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">Payment Date</label>
-                                <input type="date" id="edit-pr-payment-date" class="input-control">
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Salary Increment Remarks / Audit Notes</label>
-                            <textarea id="edit-pr-remarks" class="input-control" rows="2" placeholder="e.g. Annual increment of 10% effective this month..."></textarea>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label class="form-label" style="font-size: 11px; font-weight: 700;">Increment / Audit Remarks</label>
+                            <textarea id="edit-pr-remarks" class="input-control" rows="2" placeholder="e.g. Annual increment effective this month..." style="width: 100%; resize: vertical;"></textarea>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer">
+
+                <!-- Pinned Live Summary Strip (Always Visible Above Footer!) -->
+                <div style="background: linear-gradient(90deg, rgba(16, 185, 129, 0.06) 0%, rgba(37, 99, 235, 0.06) 100%); border-top: 1px solid var(--border-color); padding: 10px 20px;">
+                    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; text-align: center;">
+                        <div>
+                            <div style="font-size: 10px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Additions (+)</div>
+                            <div id="modal-calc-additions" style="font-size: 14px; font-weight: 800; color: #059669; font-variant-numeric: tabular-nums;">PKR 0</div>
+                        </div>
+                        <div>
+                            <div style="font-size: 10px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Deductions (−)</div>
+                            <div id="modal-calc-deductions" style="font-size: 14px; font-weight: 800; color: #dc2626; font-variant-numeric: tabular-nums;">PKR 0</div>
+                        </div>
+                        <div>
+                            <div style="font-size: 10px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Net Salary</div>
+                            <div id="modal-calc-net" style="font-size: 15px; font-weight: 800; color: var(--primary); font-variant-numeric: tabular-nums;">PKR 0</div>
+                        </div>
+                        <div>
+                            <div style="font-size: 10px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Payable</div>
+                            <div id="modal-calc-payable" style="font-size: 15px; font-weight: 800; color: #d97706; font-variant-numeric: tabular-nums;">PKR 0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer" style="padding: 12px 20px;">
                     <button type="button" class="btn btn-outline" onclick="closeModal('edit-payroll-modal')">Cancel</button>
                     <button type="submit" class="btn btn-primary" style="padding: 9px 24px; font-weight: 700;">💾 Save Payroll Adjustment</button>
                 </div>

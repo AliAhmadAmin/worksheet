@@ -1,11 +1,47 @@
+# ==============================================================================
+# Discover Pakistan Worksheet & HR System - Production Security & Routing
+# ==============================================================================
+
+# 1. Disable directory browsing & hide server signature
+Options -Indexes
+ServerSignature Off
+
+# 2. Block direct HTTP access to dotfiles, backups, SQL dumps & root maintenance scripts
+<FilesMatch "(^\.|\.(env|bak|config|sql|fla|psd|ini|log|sh|inc|swp|dist|md|yml|yaml|lock)$|^(export_db|seed_db)\.php$|^(composer|package)\.(json|lock)$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# 3. URL Rewriting: Block internal folders & route ZKTeco ADMS endpoints
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteBase /Worksheet/
 
-    # Route ZKTeco ADMS requests without .php extension to the php handler
+    # Block direct browser/HTTP access to internal directories & VCS metadata
+    # (PHP require_once / CLI scripts continue to work normally)
+    RewriteRule ^(\.git|config|cron|database|includes|scratch|views)(/|$) - [F,L,NC]
+
+    # Block any dotfile anywhere in subdirectories (e.g. .env, .git/*)
+    RewriteRule (^|/)\. - [F,L]
+
+    # Route ZKTeco ADMS requests without .php extension to the PHP handler
     RewriteRule ^iclock/cdata$ iclock/cdata.php [L,QSA]
     RewriteRule ^iclock/getrequest$ iclock/getrequest.php [L,QSA]
     RewriteRule ^iclock/devicecmd$ iclock/devicecmd.php [L,QSA]
     RewriteRule ^cdata$ iclock/cdata.php [L,QSA]
     RewriteRule ^getrequest$ iclock/getrequest.php [L,QSA]
+</IfModule>
+
+# 4. Security HTTP Response Headers
+<IfModule mod_headers.c>
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+    Header always unset X-Powered-By
+    Header unset X-Powered-By
 </IfModule>

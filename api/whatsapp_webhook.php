@@ -1,8 +1,8 @@
 <?php
 /**
- * OrbitSend WhatsApp Incoming Webhook Endpoint (ngrok & live compatible)
+ * WapiLogic WhatsApp Incoming Webhook Endpoint (ngrok & live compatible)
  * 
- * Configure this URL in your OrbitSend Dashboard Webhook settings:
+ * Configure this URL in your WapiLogic Dashboard Webhook settings:
  * URL: https://your-ngrok-or-domain.app/Worksheet/api/whatsapp_webhook.php
  */
 
@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         'is_enabled' => (bool)$settings['is_enabled'],
         'auto_reply' => (bool)$settings['auto_reply'],
         'timestamp' => date('Y-m-d H:i:s'),
-        'instructions' => 'Set this URL as Webhook in OrbitSend dashboard. Send POST requests with WhatsApp message payloads.'
+        'instructions' => 'Set this URL as Webhook in WapiLogic dashboard. Send POST requests with WhatsApp message payloads.'
     ], JSON_PRETTY_PRINT);
     exit;
 }

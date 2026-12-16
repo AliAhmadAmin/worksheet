@@ -1,7 +1,7 @@
 <?php
 /**
  * HOD WhatsApp & AI Task Assigner API
- * Manages per-HOD OrbitSend credentials, AI multimodal image reading,
+ * Manages per-HOD WapiLogic credentials, AI multimodal image reading,
  * and automated task dispatching.
  */
 if (session_status() === PHP_SESSION_NONE) {
@@ -104,16 +104,16 @@ switch ($action) {
         }
 
         $settings = $service->getSettings($targetHodId);
-        $apiUrl = $settings['api_url'] ?: 'https://app.orbitsend.com/api/send/whatsapp';
+        $apiUrl = $settings['api_url'] ?: 'https://wapilogic.com/api/send/whatsapp';
         $secret = !empty($data['api_secret']) && strpos($data['api_secret'], '•') === false ? $data['api_secret'] : $settings['api_secret'];
         $unique = !empty($data['unique_id']) ? $data['unique_id'] : $settings['unique_id'];
 
         if (empty($secret) || empty($unique)) {
-            echo json_encode(['success' => false, 'message' => 'OrbitSend Secret Key and Unique ID are required to test connection.']);
+            echo json_encode(['success' => false, 'message' => 'WapiLogic Secret Key and Unique ID are required to test connection.']);
             exit;
         }
 
-        $testMsg = "✅ *OrbitSend Connection Test Successful!*\n\n👑 *HOD:* {$currentUser['name']}\n🏢 *System:* Discover Pakistan TV Worksheet\n⏰ *Time:* " . date('d-M-Y h:i A') . "\n\nYour WhatsApp gateway is active and ready to dispatch task assignments!";
+        $testMsg = "✅ *WapiLogic Connection Test Successful!*\n\n👑 *HOD:* {$currentUser['name']}\n🏢 *System:* Discover Pakistan TV Worksheet\n⏰ *Time:* " . date('d-M-Y h:i A') . "\n\nYour WhatsApp gateway is active and ready to dispatch task assignments!";
 
         $postData = [
             'secret' => $secret,
@@ -138,13 +138,13 @@ switch ($action) {
         if ($res && ($httpCode === 200 || $httpCode === 201)) {
             echo json_encode([
                 'success' => true,
-                'message' => "Test message sent successfully to {$cleanPhone} via OrbitSend!",
+                'message' => "Test message sent successfully to {$cleanPhone} via WapiLogic!",
                 'response' => $json
             ]);
         } else {
             echo json_encode([
                 'success' => false,
-                'message' => "OrbitSend test failed: " . ($json['message'] ?? ($err ?: "HTTP {$httpCode}")),
+                'message' => "WapiLogic test failed: " . ($json['message'] ?? ($err ?: "HTTP {$httpCode}")),
                 'response' => $json
             ]);
         }
