@@ -441,6 +441,7 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                     <option value="employee" selected>👤 Staff Member</option>
                                     <option value="super_admin">👑 Super Admin</option>
                                     <option value="hr">👥 HR Manager</option>
+                                    <option value="it_admin">🛠️ IT &amp; Systems Admin</option>
                                     <option value="hod">🏢 Head of Department (HOD)</option>
                                     <option value="deputy_hod">📋 Deputy HOD / Asst. Manager</option>
                                     <option value="shift_supervisor">🛡️ Shift / Floor Supervisor</option>
@@ -475,7 +476,7 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                     </div>
 
                     <!-- Section 3: Department, Team & Shift -->
-                    <div class="modal-section">
+                    <div class="modal-section" id="add-emp-dept-section">
                         <div class="modal-section-title">🏢 Department & Shift Schedule</div>
                         <div class="form-grid-2">
                             <div class="form-group">
@@ -645,8 +646,8 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
         <div class="modal-card modal-card-lg" style="max-width: 740px;">
             <div class="modal-header">
                 <div>
-                    <h3 style="display: flex; align-items: center; gap: 8px;">✏️ Edit Employee Details</h3>
-                    <p style="font-size: 12px; color: var(--text-muted); margin: 2px 0 0 0;">Update staff master profile, bank info, role, department, salary, and leave quotas.</p>
+                    <h3 id="edit-emp-modal-title" style="display: flex; align-items: center; gap: 8px;">✏️ Edit Employee Details</h3>
+                    <p id="edit-emp-modal-subtitle" style="font-size: 12px; color: var(--text-muted); margin: 2px 0 0 0;">Update staff master profile, bank info, role, department, salary, and leave quotas.</p>
                 </div>
                 <button type="button" class="btn-modal-close" onclick="closeModal('edit-employee-modal')">✕</button>
             </div>
@@ -654,12 +655,12 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                 <input type="hidden" id="edit-emp-id">
                 <div class="modal-body" style="gap: 16px;">
                     <!-- Section 1: Identity & Legal Master Data -->
-                    <div class="modal-section">
-                        <div class="modal-section-title">📋 Identity & Legal Information</div>
+                    <div class="modal-section" id="edit-emp-identity-section">
+                        <div class="modal-section-title" id="edit-emp-identity-title">📋 Identity & Legal Information</div>
                         
                         <div style="display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap;">
                             <!-- Passport-Size Photo Box -->
-                            <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0;">
+                            <div id="edit-emp-photo-col" style="display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0;">
                                 <div style="position: relative;">
                                     <div id="edit-emp-avatar-preview" onclick="document.getElementById('edit-emp-avatar-file').click()" style="width: 112px; height: 140px; border-radius: 8px; border: 2px dashed #94a3b8; background: var(--bg-card-elevated); display: flex; flex-direction: column; align-items: center; justify-content: center; background-size: cover; background-position: center center; cursor: pointer; transition: all 0.2s ease; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);" title="Click to upload passport size photo">
                                         <div style="font-size: 32px; color: var(--text-muted); line-height: 1;">📷</div>
@@ -682,7 +683,7 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                         <label class="form-label">Full Name *</label>
                                         <input type="text" id="edit-emp-name" class="input-control" required>
                                     </div>
-                                    <div class="form-group">
+                                    <div class="form-group" id="edit-emp-father-group">
                                         <label class="form-label">Father / Husband Name</label>
                                         <input type="text" id="edit-emp-father-name" class="input-control" placeholder="e.g. Muhammad Raza">
                                     </div>
@@ -700,12 +701,12 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                     </div>
                                 </div>
 
-                                <div class="form-grid-2">
-                                    <div class="form-group">
+                                <div class="form-grid-2" id="edit-emp-legal-row">
+                                    <div class="form-group" id="edit-emp-cnic-group">
                                         <label class="form-label">CNIC No.</label>
                                         <input type="text" id="edit-emp-cnic" class="input-control" placeholder="e.g. 35202-1234567-1">
                                     </div>
-                                    <div class="form-group">
+                                    <div class="form-group" id="edit-emp-status-group">
                                         <label class="form-label">Account Status</label>
                                         <select id="edit-emp-status" class="input-control" style="font-weight: 600;">
                                             <option value="1">🟢 Active (Normal Working Staff)</option>
@@ -738,6 +739,7 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                     <option value="employee">👤 Staff Member</option>
                                     <option value="super_admin">👑 Super Admin</option>
                                     <option value="hr">👥 HR Manager</option>
+                                    <option value="it_admin">🛠️ IT &amp; Systems Admin</option>
                                     <option value="hod">🏢 Head of Department (HOD)</option>
                                     <option value="deputy_hod">📋 Deputy HOD / Asst. Manager</option>
                                     <option value="shift_supervisor">🛡️ Shift / Floor Supervisor</option>
@@ -772,7 +774,7 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                     </div>
 
                     <!-- Section 3: Department, Team & Shift -->
-                    <div class="modal-section">
+                    <div class="modal-section" id="edit-emp-dept-section">
                         <div class="modal-section-title">🏢 Department & Shift Schedule</div>
                         <div class="form-grid-2">
                             <div class="form-group">
@@ -1274,6 +1276,7 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                         <select id="perm-role-select" class="input-control" onchange="applyRolePreset(this.value)" style="font-weight: 600; font-size: 13px;">
                             <option value="super_admin">👑 Super Admin (Full Company-Wide Control)</option>
                             <option value="hr">👥 HR Manager (Manage HR, Staff Directory & Attendance)</option>
+                            <option value="it_admin">🛠️ IT &amp; Systems Admin (ZKTeco, WapiLogic, Live Attendance &amp; Staff Accounts)</option>
                             <option value="hod">🏢 Head of Department / HOD (Manage Tasks, Sheets & Reports)</option>
                             <option value="deputy_hod">📋 Deputy HOD / Asst. Manager (Assign Tasks, Unlock Sheets & Reports)</option>
                             <option value="shift_supervisor">🛡️ Shift Supervisor (Live Roster Ops, Assign Tasks & Unlock Sheets)</option>

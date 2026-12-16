@@ -31,11 +31,12 @@ $stmtUserCheck->execute([$currentUserId]);
 $currentUserObj = $stmtUserCheck->fetch() ?: [];
 
 $currentUserRole = strtolower($currentUserObj['role'] ?? ($_SESSION['role'] ?? 'employee'));
+$isItAdminApi = ($currentUserRole === 'it_admin');
 $currDeptNameLower = strtolower($currentUserObj['department_name'] ?? '');
-$isHrDeptApi = (stripos($currDeptNameLower, 'hr') !== false || stripos($currDeptNameLower, 'human resource') !== false);
-$isAdmin = ($currentUserRole === 'admin' || $currentUserRole === 'super_admin' || $currentUserRole === 'hr' || $isHrDeptApi);
-$isHod = !$isAdmin && ($currentUserRole === 'hod' || $currentUserRole === 'deputy_hod' || stripos($currentUserObj['designation'] ?? '', 'HOD') !== false);
-$canManageHr = ($isAdmin || (!empty($currentUserObj['can_manage_hr']) && !$isHod));
+$isHrDeptApi = !$isItAdminApi && (stripos($currDeptNameLower, 'hr') !== false || stripos($currDeptNameLower, 'human resource') !== false);
+$isAdmin = !$isItAdminApi && ($currentUserRole === 'admin' || $currentUserRole === 'super_admin' || $currentUserRole === 'hr' || $isHrDeptApi);
+$isHod = !$isAdmin && !$isItAdminApi && ($currentUserRole === 'hod' || $currentUserRole === 'deputy_hod' || stripos($currentUserObj['designation'] ?? '', 'HOD') !== false);
+$canManageHr = !$isItAdminApi && ($isAdmin || (!empty($currentUserObj['can_manage_hr']) && !$isHod));
 $userDeptId = (int)($currentUserObj['department_id'] ?? 0);
 
 /**
@@ -1469,7 +1470,24 @@ switch ($action) {
         break;
 
     case 'get_profiles':
-        $empWhere = (!$canManageHr && $userDeptId > 0) ? "WHERE e.is_active = 1 AND e.department_id = {$userDeptId}" : "WHERE e.is_active = 1";
+        if (!$canManageHr) {
+            $stmt = $pdo->prepare("
+                SELECT e.id, e.name, e.email, e.role, e.designation, e.avatar, e.is_active,
+                       d.name as department_name, t.name as team_name,
+                       p.phone, p.cnic, p.joining_date, p.employment_type, p.basic_salary, p.hourly_rate,
+                       p.emergency_contact, p.emergency_phone, p.address,
+                       p.annual_leave_quota, p.casual_leave_quota, p.sick_leave_quota, p.notes
+                FROM employees e
+                LEFT JOIN departments d ON e.department_id = d.id
+                LEFT JOIN teams t ON e.team_id = t.id
+                LEFT JOIN hr_employee_profiles p ON e.id = p.employee_id
+                WHERE e.id = ?
+            ");
+            $stmt->execute([$currentUserId]);
+            $profiles = $stmt->fetchAll();
+            echo json_encode(['success' => true, 'profiles' => $profiles]);
+            break;
+        }
         $sql = "
             SELECT e.id, e.name, e.email, e.role, e.designation, e.avatar, e.is_active,
                    d.name as department_name, t.name as team_name,
@@ -1480,7 +1498,7 @@ switch ($action) {
             LEFT JOIN departments d ON e.department_id = d.id
             LEFT JOIN teams t ON e.team_id = t.id
             LEFT JOIN hr_employee_profiles p ON e.id = p.employee_id
-            {$empWhere}
+            WHERE e.is_active = 1
             ORDER BY e.name ASC
         ";
         $stmt = $pdo->query($sql);

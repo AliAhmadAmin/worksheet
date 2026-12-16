@@ -23,11 +23,13 @@ $stmtUserCheck = $pdo->prepare("SELECT * FROM employees WHERE id = ?");
 $stmtUserCheck->execute([$currentUserId]);
 $currentUserObj = $stmtUserCheck->fetch() ?: [];
 
-$currentUserRole = $currentUserObj['role'] ?? ($_SESSION['role'] ?? 'employee');
+$currentUserRole = strtolower($currentUserObj['role'] ?? ($_SESSION['role'] ?? 'employee'));
 $isSuperAdmin = ($currentUserRole === 'super_admin' || $currentUserRole === 'admin');
+$isItAdmin = ($currentUserRole === 'it_admin');
 $isHod = ($currentUserRole === 'hod');
-$isHr = ($currentUserRole === 'hr' || (isset($currentUserObj['department_name']) && strtolower($currentUserObj['department_name']) === 'hr') || (!empty($currentUserObj['can_manage_hr']) && !in_array($currentUserRole, ['hod', 'employee'])));
+$isHr = ($currentUserRole === 'hr' || (isset($currentUserObj['department_name']) && strtolower($currentUserObj['department_name']) === 'hr') || (!empty($currentUserObj['can_manage_hr']) && !in_array($currentUserRole, ['hod', 'employee', 'it_admin'])));
 $hasGlobalAttendance = ($isSuperAdmin || $isHr);
+$canViewAllAttendance = ($hasGlobalAttendance || $isItAdmin);
 $userDeptId = (int)($currentUserObj['department_id'] ?? 0);
 $managedDeptIds = $userDeptId > 0 ? [$userDeptId] : [];
 if ($isHod) {
@@ -185,7 +187,7 @@ switch ($action) {
         $empId = (int)($_GET['employee_id'] ?? $currentUserId);
         $date = $_GET['date'] ?? date('Y-m-d');
 
-        if ($empId !== (int)$currentUserId && !$hasGlobalAttendance) {
+        if ($empId !== (int)$currentUserId && !$canViewAllAttendance) {
             $stmtDeptCheck = $pdo->prepare("SELECT department_id FROM employees WHERE id = ?");
             $stmtDeptCheck->execute([$empId]);
             $targetDept = (int)$stmtDeptCheck->fetchColumn();
@@ -674,7 +676,7 @@ switch ($action) {
         $whereClauses = ["e.is_active = 1"];
         $params = [$date];
 
-        if (!$hasGlobalAttendance && !empty($managedDeptIds)) {
+        if (!$canViewAllAttendance && !empty($managedDeptIds)) {
             $inDepts = implode(',', array_fill(0, count($managedDeptIds), '?'));
             $whereClauses[] = "e.department_id IN ($inDepts)";
             foreach ($managedDeptIds as $md) {
@@ -1031,7 +1033,7 @@ switch ($action) {
             $whereClauses = ["e.is_active = 1"];
             $params = [];
 
-            if (!$hasGlobalAttendance && !empty($managedDeptIds)) {
+            if (!$canViewAllAttendance && !empty($managedDeptIds)) {
                 $inDepts = implode(',', array_fill(0, count($managedDeptIds), '?'));
                 $whereClauses[] = "e.department_id IN ($inDepts)";
                 foreach ($managedDeptIds as $md) {

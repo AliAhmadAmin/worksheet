@@ -23,11 +23,12 @@ $stmtUserCheck = $pdo->prepare("SELECT * FROM employees WHERE id = ?");
 $stmtUserCheck->execute([$currentUserId]);
 $currentUserObj = $stmtUserCheck->fetch() ?: [];
 
-$currentUserRole = $currentUserObj['role'] ?? ($_SESSION['role'] ?? 'employee');
+$currentUserRole = strtolower($currentUserObj['role'] ?? ($_SESSION['role'] ?? 'employee'));
 $isSuperAdmin = ($currentUserRole === 'super_admin' || $currentUserRole === 'admin');
+$isItAdmin = ($currentUserRole === 'it_admin');
 $isHod = ($currentUserRole === 'hod');
-$isHr = ($currentUserRole === 'hr' || (isset($currentUserObj['department_name']) && strtolower($currentUserObj['department_name']) === 'hr') || (!empty($currentUserObj['can_manage_hr']) && $currentUserRole !== 'hod'));
-$canManageEmp = $isSuperAdmin || $isHr || !empty($currentUserObj['can_manage_employees']);
+$isHr = ($currentUserRole === 'hr' || (isset($currentUserObj['department_name']) && strtolower($currentUserObj['department_name']) === 'hr') || (!empty($currentUserObj['can_manage_hr']) && !in_array($currentUserRole, ['hod', 'it_admin'])));
+$canManageEmp = $isSuperAdmin || $isHr || (!empty($currentUserObj['can_manage_employees']) && !$isItAdmin);
 
 $userDeptId = (int)($currentUserObj['department_id'] ?? 0);
 $managedDeptIds = $userDeptId > 0 ? [$userDeptId] : [];
@@ -81,7 +82,7 @@ switch ($action) {
                 $whereClauses[] = "e.id = ?";
                 $params[] = $currentUserId;
             }
-        } else if (!$isSuperAdmin && !$isHr) {
+        } else if (!$isSuperAdmin && !$isHr && !$isItAdmin) {
             // Regular employees are restricted to their own department
             $userDeptId = (int)($currentUserObj['department_id'] ?? 0);
             if ($userDeptId > 0) {
@@ -121,30 +122,40 @@ switch ($action) {
                     WHEN 'super_admin' THEN 1 
                     WHEN 'admin' THEN 1 
                     WHEN 'hr' THEN 2 
-                    WHEN 'hod' THEN 3 
-                    WHEN 'deputy_hod' THEN 4 
-                    WHEN 'shift_supervisor' THEN 5 
-                    WHEN 'team_lead' THEN 6 
-                    WHEN 'coordinator' THEN 7 
-                    WHEN 'quality_auditor' THEN 8 
-                    ELSE 9 
+                    WHEN 'it_admin' THEN 3 
+                    WHEN 'hod' THEN 4 
+                    WHEN 'deputy_hod' THEN 5 
+                    WHEN 'shift_supervisor' THEN 6 
+                    WHEN 'team_lead' THEN 7 
+                    WHEN 'coordinator' THEN 8 
+                    WHEN 'quality_auditor' THEN 9 
+                    ELSE 10 
                 END, 
                 t.id ASC, e.name ASC
         ");
         $stmt->execute($params);
         $employees = $stmt->fetchAll();
 
-        // Strip password hashes & protect confidential financial data
-        $canAccessSalary = ($isSuperAdmin || $isHr) && !$isHod;
+        // Strip password hashes & protect confidential financial/HR data
+        $canAccessSalary = ($isSuperAdmin || $isHr) && !$isHod && !$isItAdmin;
         foreach ($employees as &$emp) {
             unset($emp['password_hash']);
             if (!$canAccessSalary) {
-                // Strictly protect salary and bank account numbers from HODs
+                // Strictly protect salary and bank account numbers from HODs & IT Admin
                 unset($emp['basic_salary']);
                 unset($emp['hourly_rate']);
                 unset($emp['fixed_allowance']);
                 unset($emp['bank_name']);
                 unset($emp['bank_account_no']);
+            }
+            if ($isItAdmin) {
+                // Strictly protect confidential personal/HR legal fields from IT Admin
+                unset($emp['cnic_no']);
+                unset($emp['father_husband_name']);
+                unset($emp['joining_date']);
+                unset($emp['annual_leave_quota']);
+                unset($emp['casual_leave_quota']);
+                unset($emp['sick_leave_quota']);
             }
         }
         unset($emp);
@@ -264,8 +275,8 @@ switch ($action) {
             exit;
         }
 
-        // HODs cannot promote anyone to super_admin or hr
-        if (!$isSuperAdmin && in_array($role, ['super_admin', 'admin', 'hr'], true)) {
+        // HODs cannot promote anyone to super_admin, hr, or it_admin
+        if (!$isSuperAdmin && in_array($role, ['super_admin', 'admin', 'hr', 'it_admin'], true)) {
             $role = 'employee';
         }
 
@@ -584,10 +595,91 @@ switch ($action) {
         break;
 
     case 'update_employee':
-        if (!$canManageEmp && !$isHod) {
+        if (!$canManageEmp && !$isHod && !$isItAdmin) {
             http_response_code(403);
             echo json_encode(['success' => false, 'message' => 'Super Admin or HR authorization required.']);
             exit;
+        }
+
+        // Dedicated strictly-scoped branch for IT & Systems Admin:
+        // Can update ONLY technical/account fields (email, password, can_login, emp_code, phone/whatsapp).
+        // Cannot touch Super Admin / HR accounts, role, salary, bank, CNIC, department, status, or HR profile fields.
+        if ($isItAdmin) {
+            $id = (int)($data['id'] ?? 0);
+            if (!$id) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'Employee ID is required.']);
+                exit;
+            }
+
+            $stmtTarget = $pdo->prepare("SELECT id, name, role, deleted_at FROM employees WHERE id = ?");
+            $stmtTarget->execute([$id]);
+            $targetEmp = $stmtTarget->fetch(PDO::FETCH_ASSOC);
+            if (!$targetEmp) {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'message' => 'Employee not found.']);
+                exit;
+            }
+            if (!empty($targetEmp['deleted_at'])) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'IT Support cannot edit archived/deleted staff records.']);
+                exit;
+            }
+
+            $targetRole = strtolower($targetEmp['role'] ?? 'employee');
+            if ($id !== (int)$currentUserId && in_array($targetRole, ['super_admin', 'admin', 'hr'], true)) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Access denied: IT Support cannot modify Super Admin or HR accounts.']);
+                exit;
+            }
+
+            $canLogin = !empty($data['can_login']) ? 1 : 0;
+            $email = !empty(trim($data['email'] ?? '')) ? trim($data['email']) : null;
+            $empCode = trim($data['emp_code'] ?? '');
+            $phone = trim($data['phone'] ?? ($data['whatsapp_number'] ?? ''));
+
+            if ($canLogin && empty($email)) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'Official email address is required when portal login access is enabled.']);
+                exit;
+            }
+
+            if (!empty($email)) {
+                $check = $pdo->prepare("SELECT id FROM employees WHERE LOWER(email) = LOWER(?) AND id != ?");
+                $check->execute([$email, $id]);
+                if ($check->fetch()) {
+                    http_response_code(409);
+                    echo json_encode(['success' => false, 'message' => 'This email is already in use by another employee.']);
+                    exit;
+                }
+            }
+
+            $stmtIt = $pdo->prepare("UPDATE employees SET email = ?, can_login = ?, emp_code = ?, phone = ?, whatsapp_number = ? WHERE id = ?");
+            $stmtIt->execute([$email, $canLogin, $empCode, $phone, $phone, $id]);
+
+            if (!empty($data['password'])) {
+                $newPwdHash = password_hash(trim($data['password']), PASSWORD_DEFAULT);
+                $stmtPwd = $pdo->prepare("UPDATE employees SET password_hash = ? WHERE id = ?");
+                $stmtPwd->execute([$newPwdHash, $id]);
+            }
+
+            // Safely sync ONLY emp_code & phone/whatsapp in hr_employee_profiles without touching salary/bank/CNIC
+            $stmtProfIt = $pdo->prepare("
+                INSERT INTO hr_employee_profiles (employee_id, emp_code, phone, whatsapp_number)
+                VALUES (?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE
+                    emp_code = VALUES(emp_code),
+                    phone = VALUES(phone),
+                    whatsapp_number = VALUES(whatsapp_number)
+            ");
+            $stmtProfIt->execute([$id, $empCode, $phone, $phone]);
+
+            if ((int)($_SESSION['user_id'] ?? 0) === $id) {
+                $_SESSION['email'] = $email;
+            }
+
+            echo json_encode(['success' => true, 'message' => "IT account & device ID settings updated for {$targetEmp['name']}!"]);
+            break;
         }
 
         $id = (int)($data['id'] ?? 0);
@@ -1112,18 +1204,29 @@ switch ($action) {
         }
 
         if (!$isSuperAdmin && !$isHr) {
-            if (!$isHod) {
+            if ($isItAdmin) {
+                // IT Admin can reset passwords across departments EXCEPT Super Admin / Admin / HR accounts
+                $stmtTarget = $pdo->prepare("SELECT role FROM employees WHERE id = ?");
+                $stmtTarget->execute([$id]);
+                $targetRole = strtolower((string)$stmtTarget->fetchColumn());
+                if ($id !== (int)$currentUserId && in_array($targetRole, ['super_admin', 'admin', 'hr'], true)) {
+                    http_response_code(403);
+                    echo json_encode(['success' => false, 'message' => 'Access denied: IT Support cannot reset passwords for Super Admin or HR accounts.']);
+                    exit;
+                }
+            } elseif ($isHod) {
+                // If HOD, verify target employee belongs to HOD's managed departments
+                $stmtTarget = $pdo->prepare("SELECT department_id FROM employees WHERE id = ?");
+                $stmtTarget->execute([$id]);
+                $targetDeptId = (int)$stmtTarget->fetchColumn();
+                if (!$targetDeptId || !in_array($targetDeptId, $managedDeptIds, true)) {
+                    http_response_code(403);
+                    echo json_encode(['success' => false, 'message' => 'Unauthorized: You can only update passwords for employees in your department.']);
+                    exit;
+                }
+            } else {
                 http_response_code(403);
-                echo json_encode(['success' => false, 'message' => 'Super Admin, HR, or HOD authorization required.']);
-                exit;
-            }
-            // If HOD, verify target employee belongs to HOD's managed departments
-            $stmtTarget = $pdo->prepare("SELECT department_id FROM employees WHERE id = ?");
-            $stmtTarget->execute([$id]);
-            $targetDeptId = (int)$stmtTarget->fetchColumn();
-            if (!$targetDeptId || !in_array($targetDeptId, $managedDeptIds, true)) {
-                http_response_code(403);
-                echo json_encode(['success' => false, 'message' => 'Unauthorized: You can only update passwords for employees in your department.']);
+                echo json_encode(['success' => false, 'message' => 'Super Admin, HR, IT Admin, or HOD authorization required.']);
                 exit;
             }
         }

@@ -5,15 +5,16 @@
  */
 require_once __DIR__ . '/includes/auth_check.php';
 
-// Ensure user has HR, Finance or Admin permissions
+// Ensure user has HR, Finance or Admin permissions (IT Admin is strictly blocked from Payroll)
 $userRole = strtolower($authUser['role'] ?? '');
 $deptName = strtolower($authUser['department_name'] ?? '');
 $isGlobalAdmin = in_array($userRole, ['super_admin', 'admin']);
-$isHrMember = in_array($userRole, ['hr']) || in_array($deptName, ['hr', 'human resources', 'accounts', 'finance']);
-$canAccessPayroll = $isGlobalAdmin || $isHrMember || (!empty($authUser['can_manage_hr']) && $userRole !== 'hod') || !empty($authUser['can_manage_payroll']);
+$isItAdmin = ($userRole === 'it_admin');
+$isHrMember = !$isItAdmin && (in_array($userRole, ['hr']) || in_array($deptName, ['hr', 'human resources', 'accounts', 'finance']));
+$canAccessPayroll = !$isItAdmin && ($isGlobalAdmin || $isHrMember || (!empty($authUser['can_manage_hr']) && $userRole !== 'hod') || !empty($authUser['can_manage_payroll']));
 
 if (!$canAccessPayroll) {
-    header('Location: index.php');
+    header('Location: ' . ($isItAdmin ? 'attendance.php' : 'index.php'));
     exit;
 }
 

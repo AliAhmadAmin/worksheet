@@ -12,8 +12,9 @@ $isGlobalAdminIdx = in_array($userRoleIdx, ['super_admin', 'admin']);
 $canSwitchPortals = $isGlobalAdminIdx;
 
 $currentPage = 'worksheet';
+$isItAdminIdx = ($userRoleIdx === 'it_admin');
 $isHrDeptIdx = (stripos($deptLowerIdx, 'hr') !== false || stripos($deptLowerIdx, 'human resource') !== false);
-$isHrUserIdx = ($userRoleIdx === 'hr' || $isHrDeptIdx || (!empty($authUser['can_manage_hr']) && !in_array($userRoleIdx, ['hod', 'deputy_hod'])));
+$isHrUserIdx = !$isItAdminIdx && ($userRoleIdx === 'hr' || $isHrDeptIdx || (!empty($authUser['can_manage_hr']) && !in_array($userRoleIdx, ['hod', 'deputy_hod'])));
 
 // When Super Admin / Admin or HR lands on root index.php without explicit query parameters (and not actively in another portal),
 // redirect directly to the HR & People Portal (hr.php)
@@ -26,9 +27,9 @@ if (empty($_GET)) {
         header('Location: hr.php');
         exit;
     }
-    // When HOD lands on the root index page without explicit tab/date/emp inspection query parameters,
-    // redirect directly to their Team Dashboard (attendance.php)
-    if (in_array($userRoleIdx, ['hod', 'deputy_hod'])) {
+    // When HOD or IT Admin lands on the root index page without explicit tab/date/emp inspection query parameters,
+    // redirect directly to their primary Attendance / Systems Dashboard (attendance.php)
+    if (in_array($userRoleIdx, ['hod', 'deputy_hod', 'it_admin'])) {
         header('Location: attendance.php');
         exit;
     }
@@ -45,6 +46,8 @@ if (!empty($_GET['portal']) && $canSwitchPortals) {
 // Determine active workspace portal based on admin selection or user department
 if ($canSwitchPortals) {
     $currentPortal = !empty($_SESSION['active_portal']) ? $_SESSION['active_portal'] : 'hr';
+} elseif ($isItAdminIdx) {
+    $currentPortal = 'it';
 } elseif ($isHrUserIdx) {
     $currentPortal = 'hr';
 } elseif (stripos($deptLowerIdx, 'news') !== false || stripos($parentDeptLowerIdx, 'news') !== false) {

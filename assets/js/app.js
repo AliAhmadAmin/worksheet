@@ -759,12 +759,13 @@ function applyRoleBasedVisibility(user) {
     if (!user) return;
     const uRole = (user.role || '').toLowerCase();
     const isSuperAdmin = uRole === 'super_admin';
+    const isItAdmin = uRole === 'it_admin';
     const isHod = uRole === 'hod' || uRole === 'deputy_hod' || uRole === 'admin';
-    const isHr = (uRole === 'hr' || (user.department_name && user.department_name.toLowerCase().includes('hr')) || !!parseInt(user.can_manage_hr || 0)) && uRole !== 'hod';
-    const canInspect = isSuperAdmin || isHod || isHr || !!parseInt(user.can_inspect_sheets || 0);
-    const canManage = isSuperAdmin || isHod || isHr || !!parseInt(user.can_manage_employees || 0);
-    const canAttendance = isSuperAdmin || isHod || isHr || !!parseInt(user.can_view_attendance || 0);
-    const canReports = isSuperAdmin || isHod || isHr || !!parseInt(user.can_view_reports || 0);
+    const isHr = !isItAdmin && (uRole === 'hr' || (user.department_name && user.department_name.toLowerCase().includes('hr')) || !!parseInt(user.can_manage_hr || 0)) && uRole !== 'hod';
+    const canInspect = !isItAdmin && (isSuperAdmin || isHod || isHr || !!parseInt(user.can_inspect_sheets || 0));
+    const canManage = isSuperAdmin || isHod || isHr || isItAdmin || !!parseInt(user.can_manage_employees || 0);
+    const canAttendance = isSuperAdmin || isHod || isHr || isItAdmin || !!parseInt(user.can_view_attendance || 0);
+    const canReports = !isItAdmin && (isSuperAdmin || isHod || isHr || !!parseInt(user.can_view_reports || 0));
 
     if (canInspect) {
         document.querySelectorAll('.admin-only').forEach(el => el.style.display = '');
@@ -817,9 +818,10 @@ async function loadUserData(shouldLoadActiveTab = true) {
     applyRoleBasedVisibility(AppState.currentUser);
 
     const isSuperAdmin = AppState.currentUser.role === 'super_admin';
+    const isItAdmin = AppState.currentUser.role === 'it_admin';
     const isHod = AppState.currentUser.role === 'hod' || AppState.currentUser.role === 'admin';
-    const isHr = (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr') || hasPermission('can_manage_hr')) && AppState.currentUser.role !== 'hod';
-    const canInspect = isSuperAdmin || isHod || isHr || hasPermission('can_inspect_sheets');
+    const isHr = !isItAdmin && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr') || hasPermission('can_manage_hr')) && AppState.currentUser.role !== 'hod';
+    const canInspect = !isItAdmin && (isSuperAdmin || isHod || isHr || hasPermission('can_inspect_sheets'));
 
     const urlParams = new URLSearchParams(window.location.search);
     const queryEmpId = urlParams.get('emp_id') || urlParams.get('employee_id');
@@ -1172,6 +1174,7 @@ function renderUserBar() {
         super_admin: 'SUPER ADMIN',
         admin: 'SUPER ADMIN',
         hr: 'HR MANAGER',
+        it_admin: 'IT & SYSTEMS ADMIN',
         hod: 'HOD / MANAGER',
         deputy_hod: 'DEPUTY HOD',
         shift_supervisor: 'SHIFT SUPERVISOR',

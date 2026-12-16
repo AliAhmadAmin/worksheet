@@ -39,8 +39,10 @@ $uDeptCheck = strtolower($authUser['department_name'] ?? '');
 $isGlobalAdminCheck = in_array($uRoleCheck, ['super_admin', 'admin']);
 
 if (!$isGlobalAdminCheck) {
-    // If not global admin, active portal must match user's actual department
-    if ($uRoleCheck === 'hr' || (stripos($uDeptCheck, 'hr') !== false && $uRoleCheck !== 'hod') || ($uRoleCheck === 'hod' && stripos($uDeptCheck, 'hr') !== false)) {
+    // If not global admin, active portal must match user's actual role/department
+    if ($uRoleCheck === 'it_admin') {
+        $_SESSION['active_portal'] = 'it';
+    } elseif ($uRoleCheck === 'hr' || (stripos($uDeptCheck, 'hr') !== false && $uRoleCheck !== 'hod') || ($uRoleCheck === 'hod' && stripos($uDeptCheck, 'hr') !== false)) {
         $_SESSION['active_portal'] = 'hr';
     } elseif (stripos($uDeptCheck, 'news') !== false || stripos(strtolower($authUser['parent_dept_name'] ?? ''), 'news') !== false) {
         $_SESSION['active_portal'] = 'newsroom';

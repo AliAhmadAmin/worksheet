@@ -3,6 +3,9 @@
 $deptList = [];
 $userRoleAtt = strtolower($authUser['role'] ?? 'employee');
 $isGlobalAdminAtt = in_array($userRoleAtt, ['super_admin', 'admin']);
+$isItAdminAtt = ($userRoleAtt === 'it_admin');
+$canSeeTechTabsAtt = $isGlobalAdminAtt || $isItAdminAtt;
+$canSeeAllDeptsAtt = $isGlobalAdminAtt || $isItAdminAtt;
 $userDeptIdAtt = (int)($authUser['department_id'] ?? 0);
 
 try {
@@ -11,7 +14,7 @@ try {
         $stmtDepts = $dbAtt->query("SELECT id, name FROM departments WHERE is_active = 1 ORDER BY name ASC");
         $allDepts = $stmtDepts->fetchAll(PDO::FETCH_ASSOC);
 
-        if (!$isGlobalAdminAtt && $userRoleAtt === 'hod') {
+        if (!$canSeeAllDeptsAtt && $userRoleAtt === 'hod') {
             $managedIds = getHodManagedDepartmentIds($dbAtt, (int)($authUser['id'] ?? 0), $userDeptIdAtt);
             $deptList = array_values(array_filter($allDepts, function($d) use ($managedIds) {
                 return in_array((int)$d['id'], $managedIds);
@@ -50,7 +53,7 @@ try {
                         <button type="button" id="btn-att-view-report" class="btn btn-outline" style="padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: var(--radius-md); border: none;" onclick="switchAttendanceView('report')">
                             📊 Detailed Attendance Report & Timesheet
                         </button>
-                        <?php if ($isGlobalAdminAtt): ?>
+                        <?php if ($canSeeTechTabsAtt): ?>
                         <button type="button" id="btn-att-view-whatsapp" class="btn btn-outline" style="padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: var(--radius-md); border: none;" onclick="switchAttendanceView('whatsapp')">
                             💬 WhatsApp Group Attendance & WapiLogic
                         </button>
@@ -75,9 +78,9 @@ try {
                             <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700;" onclick="jumpLiveDateToday()" title="Jump to Today">⚡ Today</button>
 
                             <!-- Dynamic Department Filter -->
-                            <select id="live-att-dept-filter" class="input-control" onchange="loadLiveAttendance()" style="padding: 4px 8px; font-size: 11.5px; max-width: 180px; border-radius: var(--radius-md);" <?= (!$isGlobalAdminAtt && count($deptList) <= 1) ? 'disabled title="Restricted to your department"' : '' ?>>
-                                <?php if ($isGlobalAdminAtt || count($deptList) > 1): ?>
-                                    <option value="all">🏢 All <?= $isGlobalAdminAtt ? 'Departments' : 'My Units' ?></option>
+                            <select id="live-att-dept-filter" class="input-control" onchange="loadLiveAttendance()" style="padding: 4px 8px; font-size: 11.5px; max-width: 180px; border-radius: var(--radius-md);" <?= (!$canSeeAllDeptsAtt && count($deptList) <= 1) ? 'disabled title="Restricted to your department"' : '' ?>>
+                                <?php if ($canSeeAllDeptsAtt || count($deptList) > 1): ?>
+                                    <option value="all">🏢 All <?= $canSeeAllDeptsAtt ? 'Departments' : 'My Units' ?></option>
                                 <?php endif; ?>
                                 <?php foreach ($deptList as $d): ?>
                                     <option value="<?= htmlspecialchars($d['id']) ?>">🏢 <?= htmlspecialchars($d['name']) ?></option>

@@ -243,7 +243,8 @@ function getHrDashboardRoleFlags() {
     const currentUser = HrState.currentUser || AppState.currentUser || window.__INITIAL_USER__ || {};
     const roleLower = String(currentUser.role || '').toLowerCase();
     const deptLower = String(currentUser.department_name || '').toLowerCase();
-    const isAdmin = (
+    const isItAdmin = (roleLower === 'it_admin');
+    const isAdmin = !isItAdmin && (
         roleLower === 'super_admin' ||
         roleLower === 'admin' ||
         roleLower === 'hr' ||
@@ -251,7 +252,7 @@ function getHrDashboardRoleFlags() {
         deptLower.includes('human resource') ||
         (!!currentUser.can_manage_hr && !['hod', 'deputy_hod'].includes(roleLower))
     );
-    const isHodOnly = !isAdmin && (currentUser.is_hod === true || roleLower === 'hod' || roleLower === 'deputy_hod');
+    const isHodOnly = !isAdmin && !isItAdmin && (currentUser.is_hod === true || roleLower === 'hod' || roleLower === 'deputy_hod');
     return {
         currentUser,
         isAdmin,

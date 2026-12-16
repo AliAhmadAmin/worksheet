@@ -7,6 +7,8 @@ if (empty($currentPortal)) {
 
     if ($isGlobalAdminPortal) {
         $currentPortal = !empty($_SESSION['active_portal']) ? $_SESSION['active_portal'] : 'hr';
+    } elseif ($userRolePortal === 'it_admin') {
+        $currentPortal = 'it';
     } elseif ($userRolePortal === 'hr' || stripos($userDeptPortal, 'hr') !== false || stripos($userDeptPortal, 'human resource') !== false || (!empty($authUser['can_manage_hr']) && !in_array($userRolePortal, ['hod', 'deputy_hod']))) {
         $currentPortal = 'hr';
     } elseif (stripos($userDeptPortal, 'news') !== false || stripos($userParentDeptPortal, 'news') !== false) {
@@ -27,9 +29,10 @@ $navRoleClass = strtolower($authUser['role'] ?? 'employee');
 $userRole = strtolower($authUser['role'] ?? '');
 $navDeptLower = strtolower($authUser['department_name'] ?? '');
 $isGlobalAdminNav = in_array($userRole, ['super_admin', 'admin']);
-$isHrNav = ($userRole === 'hr' || stripos($navDeptLower, 'hr') !== false || stripos($navDeptLower, 'human resource') !== false || (!empty($authUser['can_manage_hr']) && !in_array($userRole, ['hod', 'deputy_hod'])));
+$isItAdminNav = ($userRole === 'it_admin');
+$isHrNav = !$isItAdminNav && ($userRole === 'hr' || stripos($navDeptLower, 'hr') !== false || stripos($navDeptLower, 'human resource') !== false || (!empty($authUser['can_manage_hr']) && !in_array($userRole, ['hod', 'deputy_hod'])));
 $isHodNav = in_array($userRole, ['hod', 'deputy_hod']);
-$brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : ($isHodNav ? 'attendance.php' : 'index.php');
+$brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isItAdminNav) ? 'attendance.php' : 'index.php');
 ?>
 
 <!-- Mobile Top Header Bar -->
@@ -78,7 +81,8 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : ($isHodNav ? 'atten
         $userDept = strtolower($authUser['department_name'] ?? '');
         $userParentDept = strtolower($authUser['parent_dept_name'] ?? '');
         $isGlobalAdmin = in_array($userRole, ['super_admin', 'admin']);
-        $isHrRole = ($userRole === 'hr' || (stripos($userDept, 'hr') !== false && $userRole !== 'hod') || ($userRole === 'hod' && stripos($userDept, 'hr') !== false));
+        $isItAdminRole = ($userRole === 'it_admin');
+        $isHrRole = !$isItAdminRole && ($userRole === 'hr' || (stripos($userDept, 'hr') !== false && $userRole !== 'hod') || ($userRole === 'hod' && stripos($userDept, 'hr') !== false));
         $canSwitchPortals = $isGlobalAdmin;
         $isNewsDept = (stripos($userDept, 'news') !== false || stripos($userParentDept, 'news') !== false);
         $isProgDept = (stripos($userDept, 'prog') !== false || stripos($userParentDept, 'prog') !== false);
@@ -145,10 +149,10 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : ($isHodNav ? 'atten
         <?php else: ?>
         <div class="portal-switcher-wrapper static-portal" style="position: relative;">
             <div class="portal-switcher-btn" style="cursor: default; pointer-events: none;" title="<?= htmlspecialchars($authUser['department_name'] ?? 'Department') ?> Workspace">
-                <span class="portal-icon"><?= $currentPortal === 'hr' ? '💼' : ($currentPortal === 'newsroom' ? '📺' : ($currentPortal === 'programming' ? '📡' : '🎬')) ?></span>
+                <span class="portal-icon"><?= $currentPortal === 'it' ? '🛠️' : ($currentPortal === 'hr' ? '💼' : ($currentPortal === 'newsroom' ? '📺' : ($currentPortal === 'programming' ? '📡' : '🎬'))) ?></span>
                 <div class="portal-text-block">
-                    <span class="portal-eyebrow">DEPARTMENT</span>
-                    <span class="portal-name"><?= htmlspecialchars($authUser['department_name'] ?? ($currentPortal === 'hr' ? 'HR & People' : ($currentPortal === 'newsroom' ? 'News Room' : ($currentPortal === 'programming' ? 'Programming' : 'Digital Media')))) ?></span>
+                    <span class="portal-eyebrow"><?= $currentPortal === 'it' ? 'SYSTEMS' : 'DEPARTMENT' ?></span>
+                    <span class="portal-name"><?= $currentPortal === 'it' ? 'IT &amp; Systems' : htmlspecialchars($authUser['department_name'] ?? ($currentPortal === 'hr' ? 'HR & People' : ($currentPortal === 'newsroom' ? 'News Room' : ($currentPortal === 'programming' ? 'Programming' : 'Digital Media')))) ?></span>
                 </div>
             </div>
         </div>
@@ -473,6 +477,64 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : ($isHodNav ? 'atten
             <a href="employees.php" class="nav-btn admin-only <?= ($activeNavPage === 'employees') ? 'active' : '' ?>" data-tab="tab-employees" data-route="employees">
                 <span class="nav-icon">⚙️</span>
                 <span class="nav-label">Manage Staff</span>
+            </a>
+        </div>
+
+    <?php elseif ($currentPortal === 'it'): ?>
+        <?php $activeNavPage = $currentPage ?? 'attendance'; ?>
+        <!-- IT & Systems Operations Category -->
+        <div class="sidebar-nav-group">
+            <div class="sidebar-nav-title">IT &amp; SYSTEMS</div>
+            <a href="attendance.php" class="nav-btn <?= ($activeNavPage === 'attendance') ? 'active' : '' ?>" data-tab="tab-attendance" data-route="attendance">
+                <span class="nav-icon">📟</span>
+                <span class="nav-label">Biometric &amp; Attendance</span>
+            </a>
+            <a href="employees.php" class="nav-btn <?= ($activeNavPage === 'employees') ? 'active' : '' ?>" data-tab="tab-employees" data-route="employees">
+                <span class="nav-icon">🔑</span>
+                <span class="nav-label">Staff Accounts &amp; IDs</span>
+            </a>
+        </div>
+
+        <!-- Personal Workspace Category -->
+        <div class="sidebar-nav-group">
+            <div class="sidebar-nav-title">MY WORKSPACE</div>
+            <a href="index.php?tab=worksheet" class="nav-btn <?= ($activeNavPage === 'worksheet') ? 'active' : '' ?>" data-tab="tab-worksheet" data-route="worksheet">
+                <span class="nav-icon" id="main-nav-tab-icon">📝</span>
+                <span class="nav-label" id="main-nav-tab-label">My WorkSheet</span>
+            </a>
+            <a href="tasks.php" class="nav-btn <?= ($activeNavPage === 'tasks') ? 'active' : '' ?>" data-tab="tab-tasks" data-route="tasks">
+                <span class="nav-icon" id="tasks-nav-tab-icon">🎯</span>
+                <span class="nav-label" id="tasks-nav-tab-label">My Tasks</span>
+                <span id="pending-task-badge" class="nav-badge" style="display: none;">0</span>
+            </a>
+        </div>
+
+        <!-- Personal People & Services Category -->
+        <div class="sidebar-nav-group">
+            <div class="sidebar-nav-title">PEOPLE &amp; SERVICES</div>
+            <a href="leaves.php" class="nav-btn <?= ($activeNavPage === 'leaves') ? 'active' : '' ?>" data-tab="tab-hr-leaves" data-route="leaves">
+                <span class="nav-icon">🏖️</span>
+                <span class="nav-label">Leave Portal</span>
+            </a>
+            <a href="punch_corrections.php" class="nav-btn <?= ($activeNavPage === 'punch_corrections') ? 'active' : '' ?>" data-tab="tab-hr-punch-corrections" data-route="punch_corrections">
+                <span class="nav-icon">⏱️</span>
+                <span class="nav-label">Punch Corrections</span>
+            </a>
+            <a href="loans.php" class="nav-btn <?= ($activeNavPage === 'loans') ? 'active' : '' ?>" data-tab="tab-hr-loans" data-route="loans">
+                <span class="nav-icon">💳</span>
+                <span class="nav-label">Advance Salary</span>
+            </a>
+            <a href="claims.php" class="nav-btn <?= ($activeNavPage === 'claims') ? 'active' : '' ?>" data-tab="tab-hr-claims" data-route="claims">
+                <span class="nav-icon">⛽</span>
+                <span class="nav-label">Fuel, Travel &amp; Food</span>
+            </a>
+            <a href="notices.php" class="nav-btn <?= ($activeNavPage === 'notices') ? 'active' : '' ?>" data-tab="tab-hr-notices" data-route="notices">
+                <span class="nav-icon">📢</span>
+                <span class="nav-label">Notice Board</span>
+            </a>
+            <a href="fines.php" class="nav-btn <?= ($activeNavPage === 'fines') ? 'active' : '' ?>" data-tab="tab-hr-fines" data-route="fines">
+                <span class="nav-icon">⚠️</span>
+                <span class="nav-label">Disciplinary &amp; Fines</span>
             </a>
         </div>
 

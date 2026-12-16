@@ -33,14 +33,32 @@ function renderEmployeeViewControls() {
     if (!controls) return;
 
     const isSuperAdmin = AppState.currentUser && (AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'admin');
-    const isHr = AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr') || AppState.currentUser.can_manage_hr);
+    const isItAdmin = AppState.currentUser && AppState.currentUser.role === 'it_admin';
+    const isHr = !isItAdmin && AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr') || AppState.currentUser.can_manage_hr);
     const isHod = AppState.currentUser && AppState.currentUser.role === 'hod';
-    const canManage = isSuperAdmin || isHr || isHod || (AppState.currentUser && AppState.currentUser.can_manage_employees);
+    const canManage = isSuperAdmin || isHr || isHod || (!isItAdmin && AppState.currentUser && AppState.currentUser.can_manage_employees);
+
+    // For IT Admin, hide the Departments & Teams org hierarchy subtab and Deleted filter option
+    const btnDeptSub = document.getElementById('btn-emp-subtab-departments');
+    if (btnDeptSub) {
+        btnDeptSub.style.display = isItAdmin ? 'none' : '';
+    }
+    const statusFilterEl = document.getElementById('emp-dir-filter-status');
+    if (statusFilterEl && isItAdmin) {
+        const delOpt = statusFilterEl.querySelector('option[value="deleted"]');
+        if (delOpt) delOpt.style.display = 'none';
+    }
 
     controls.innerHTML = '';
 
     if (currentEmployeeSubView === 'directory') {
-        if (canManage || isHr) {
+        if (isItAdmin) {
+            controls.innerHTML += `
+                <span style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--radius-md); background: rgba(6, 182, 212, 0.1); border: 1px solid rgba(6, 182, 212, 0.3); color: #0e7490; font-size: 12px; font-weight: 700;">
+                    🛠️ IT Account &amp; Biometric ID Support
+                </span>
+            `;
+        } else if (canManage || isHr) {
             controls.innerHTML += `
                 <button type="button" class="btn btn-primary" onclick="openAddEmployeeModal()">
                     ➕ Add New Employee
@@ -296,7 +314,8 @@ function renderDirectoryTable(employees) {
     }
 
     const isSuperAdmin = AppState.currentUser && (AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'admin');
-    const isHr = AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr'));
+    const isItAdmin = AppState.currentUser && AppState.currentUser.role === 'it_admin';
+    const isHr = !isItAdmin && AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr'));
     const isHod = AppState.currentUser && AppState.currentUser.role === 'hod';
     const userDeptId = AppState.currentUser ? parseInt(AppState.currentUser.department_id || 0, 10) : 0;
 
@@ -319,6 +338,7 @@ function renderDirectoryTable(employees) {
             super_admin: { label: '👑 Super Admin', bg: 'rgba(56, 189, 248, 0.15)', color: '#0284c7' },
             admin: { label: '👑 Super Admin', bg: 'rgba(56, 189, 248, 0.15)', color: '#0284c7' },
             hr: { label: '👥 HR Manager', bg: 'rgba(236, 72, 153, 0.15)', color: '#db2777' },
+            it_admin: { label: '🛠️ IT Admin', bg: 'rgba(6, 182, 212, 0.15)', color: '#0891b2' },
             hod: { label: '🏢 HOD / Manager', bg: 'rgba(245, 158, 11, 0.15)', color: '#d97706' },
             deputy_hod: { label: '📋 Deputy HOD', bg: 'rgba(217, 119, 6, 0.15)', color: '#b45309' },
             shift_supervisor: { label: '🛡️ Supervisor', bg: 'rgba(14, 165, 233, 0.15)', color: '#0284c7' },
@@ -361,12 +381,14 @@ function renderDirectoryTable(employees) {
         const managedDeptIds = (AppState.departments || []).map(d => parseInt(d.id, 10));
         const empDeptId = parseInt(emp.department_id || 0, 10);
         const isManagedByHod = isHod && (empDeptId === userDeptId || managedDeptIds.includes(empDeptId));
+        const isProtectedFromIt = isItAdmin && !isSelf && ['super_admin', 'admin', 'hr'].includes((emp.role || '').toLowerCase());
+        const canItSupportThisEmp = isItAdmin && !isDeleted && !isProtectedFromIt;
         const canAssignThisEmp = isSuperAdmin || isHr || isManagedByHod;
-        const canEditThisEmp = isSuperAdmin || isHr || isManagedByHod;
+        const canEditThisEmp = isSuperAdmin || isHr || isManagedByHod || canItSupportThisEmp;
 
         if (canEditThisEmp) {
             tr.style.cursor = 'pointer';
-            tr.title = 'Click row to edit employee profile';
+            tr.title = isItAdmin ? 'Click row to manage login credentials, Biometric ID & WhatsApp number' : 'Click row to edit employee profile';
             tr.onclick = (e) => {
                 if (e.target.closest('button') || e.target.closest('a') || e.target.closest('input') || e.target.closest('select')) return;
                 openEditEmployeeModal(emp.id);
@@ -426,7 +448,7 @@ function renderDirectoryTable(employees) {
             <td>
                 <div style="display: flex; align-items: center; gap: 5px; justify-content: flex-end; flex-wrap: nowrap;">
                     ${isDeleted ? `
-                        ${canEditThisEmp ? `
+                        ${(canEditThisEmp && !isItAdmin) ? `
                             <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-color: rgba(16, 185, 129, 0.4); color: #059669; white-space: nowrap;" onclick="event.stopPropagation(); restoreEmployee(${emp.id})" title="Restore Employee back to Active Staff">
                                 ♻️ Restore
                             </button>
@@ -437,12 +459,20 @@ function renderDirectoryTable(employees) {
                             </button>
                         ` : ''}
                     ` : `
+                        ${isProtectedFromIt ? `
+                            <span style="font-size: 10.5px; color: var(--text-muted); background: var(--bg-input); border: 1px solid var(--border-color); padding: 2px 7px; border-radius: 5px; font-weight: 600; white-space: nowrap;" title="Super Admin & HR accounts are protected from IT edits">🔒 Protected</span>
+                        ` : ''}
                         ${((isSuperAdmin || isManagedByHod) && hasLogin && isActive) ? `
                             <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-color: rgba(59, 130, 246, 0.4); color: var(--primary); white-space: nowrap;" onclick="event.stopPropagation(); openPermissionsModal(${emp.id})" title="Role & Access Delegation">
                                 🛡️ Roles
                             </button>
                         ` : ''}
-                        ${(hasLogin && isActive && (isSuperAdmin || isHr || isManagedByHod)) ? `
+                        ${(canItSupportThisEmp) ? `
+                            <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-color: rgba(6, 182, 212, 0.4); color: #0891b2; white-space: nowrap;" onclick="event.stopPropagation(); openEditEmployeeModal(${emp.id})" title="Edit Login, Biometric ID & WhatsApp">
+                                🛠️ Support
+                            </button>
+                        ` : ''}
+                        ${(hasLogin && isActive && (isSuperAdmin || isHr || isManagedByHod || canItSupportThisEmp)) ? `
                             <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; white-space: nowrap;" onclick="event.stopPropagation(); openPasswordModal(${emp.id})" title="Change Password">
                                 🔑 Pwd
                             </button>
@@ -480,7 +510,8 @@ function renderDepartmentsView() {
     }
 
     const isSuperAdmin = AppState.currentUser && (AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'admin');
-    const isHr = AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr'));
+    const isItAdmin = AppState.currentUser && AppState.currentUser.role === 'it_admin';
+    const isHr = !isItAdmin && AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr'));
     const isHod = AppState.currentUser && AppState.currentUser.role === 'hod';
     const userDeptId = AppState.currentUser ? parseInt(AppState.currentUser.department_id || 0, 10) : 0;
 
@@ -610,7 +641,8 @@ function openDepartmentDrilldown(deptId) {
     }
 
     const isSuperAdmin = AppState.currentUser && (AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'admin');
-    const isHr = AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr'));
+    const isItAdmin = AppState.currentUser && AppState.currentUser.role === 'it_admin';
+    const isHr = !isItAdmin && AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr'));
     const isHod = AppState.currentUser && AppState.currentUser.role === 'hod';
     const userDeptId = AppState.currentUser ? parseInt(AppState.currentUser.department_id || 0, 10) : 0;
     const managedDeptIds = (AppState.departments || []).map(d => parseInt(d.id, 10));
@@ -2043,9 +2075,32 @@ function openEditEmployeeModal(empId) {
     const roleBadge = document.getElementById('edit-emp-role-badge');
     const deptSelect = document.getElementById('edit-emp-dept');
     const isHodUser = AppState.currentUser && AppState.currentUser.role === 'hod';
+    const isItAdminUser = AppState.currentUser && AppState.currentUser.role === 'it_admin';
     const isSuperAdmin = AppState.currentUser && (AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'admin');
-    const isHr = AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr') || AppState.currentUser.can_manage_hr);
-    const canManageSalary = (isSuperAdmin || isHr) && !isHodUser;
+    const isHr = !isItAdminUser && AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr') || AppState.currentUser.can_manage_hr);
+    const canManageSalary = (isSuperAdmin || isHr) && !isHodUser && !isItAdminUser;
+
+    // Toggle IT Support scoped modal UI vs Full HR/Admin Edit UI
+    const modalTitleEl = document.getElementById('edit-emp-modal-title');
+    const modalSubEl = document.getElementById('edit-emp-modal-subtitle');
+    const identityTitleEl = document.getElementById('edit-emp-identity-title');
+    const photoColEl = document.getElementById('edit-emp-photo-col');
+    const fatherGroupEl = document.getElementById('edit-emp-father-group');
+    const legalRowEl = document.getElementById('edit-emp-legal-row');
+    const deptSecEl = document.getElementById('edit-emp-dept-section');
+    const nameInputEl = document.getElementById('edit-emp-name');
+
+    if (modalTitleEl) modalTitleEl.textContent = isItAdminUser ? '🛠️ IT Account & Biometric ID Support' : '✏️ Edit Employee Details';
+    if (modalSubEl) modalSubEl.textContent = isItAdminUser ? 'Update official login email, password, Employee Code, and WhatsApp number.' : 'Update staff master profile, bank info, role, department, salary, and leave quotas.';
+    if (identityTitleEl) identityTitleEl.textContent = isItAdminUser ? '📟 Staff Identity, Biometric ID & WhatsApp' : '📋 Identity & Legal Information';
+    if (photoColEl) photoColEl.style.display = isItAdminUser ? 'none' : 'flex';
+    if (fatherGroupEl) fatherGroupEl.style.display = isItAdminUser ? 'none' : '';
+    if (legalRowEl) legalRowEl.style.display = isItAdminUser ? 'none' : '';
+    if (deptSecEl) deptSecEl.style.display = isItAdminUser ? 'none' : '';
+    if (nameInputEl) {
+        nameInputEl.readOnly = isItAdminUser;
+        nameInputEl.style.opacity = isItAdminUser ? '0.75' : '';
+    }
 
     const editSalarySec = document.getElementById('edit-emp-salary-section');
     if (editSalarySec) {
@@ -2054,7 +2109,7 @@ function openEditEmployeeModal(empId) {
 
     if (roleSelect) {
         roleSelect.value = editRole;
-        if (isHodUser) {
+        if (isHodUser || isItAdminUser) {
             roleSelect.style.display = 'none';
         } else {
             roleSelect.style.display = 'block';
@@ -2063,7 +2118,7 @@ function openEditEmployeeModal(empId) {
     }
 
     if (roleBadge) {
-        if (isHodUser) {
+        if (isHodUser || isItAdminUser) {
             roleBadge.style.display = 'flex';
             const roleName = roleSelect ? (roleSelect.options[roleSelect.selectedIndex]?.text || '👤 Staff Member') : '👤 Staff Member';
             roleBadge.textContent = roleName;
@@ -2187,13 +2242,17 @@ function openEditEmployeeModal(empId) {
 
     const delBtn = document.getElementById('btn-modal-delete-emp');
     if (delBtn) {
-        if (emp.deleted_at) {
+        if (isItAdminUser) {
+            delBtn.style.display = 'none';
+        } else if (emp.deleted_at) {
+            delBtn.style.display = '';
             delBtn.innerHTML = '♻️ Restore Employee';
             delBtn.style.color = '#059669';
             delBtn.style.borderColor = 'rgba(16, 185, 129, 0.4)';
             delBtn.title = 'Restore this employee back to Active Staff';
             delBtn.onclick = () => restoreEmployee(emp.id);
         } else {
+            delBtn.style.display = '';
             delBtn.innerHTML = '🗑️ Delete Employee';
             delBtn.style.color = '#dc2626';
             delBtn.style.borderColor = 'rgba(220, 38, 38, 0.4)';
@@ -2257,15 +2316,24 @@ async function handleEditEmployeeSubmit(e) {
     }
 
     try {
+        const isItAdminUser = AppState.currentUser && AppState.currentUser.role === 'it_admin';
         const isHodUser = AppState.currentUser && AppState.currentUser.role === 'hod';
         const isSuperAdmin = AppState.currentUser && (AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'admin');
-        const isHr = AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr') || AppState.currentUser.can_manage_hr);
-        const canManageSalary = (isSuperAdmin || isHr) && !isHodUser;
+        const isHr = !isItAdminUser && AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr') || AppState.currentUser.can_manage_hr);
+        const canManageSalary = (isSuperAdmin || isHr) && !isHodUser && !isItAdminUser;
 
         const sharedDeptCheckboxes = document.querySelectorAll('.edit-emp-shared-dept-chk:checked');
         const sharedDeptIds = Array.from(sharedDeptCheckboxes).map(c => parseInt(c.value, 10)).filter(v => v > 0);
 
-        const payload = {
+        const payload = isItAdminUser ? {
+            action: 'update_employee',
+            id,
+            emp_code: empCode,
+            phone: phone,
+            whatsapp_number: phone,
+            can_login: canLogin,
+            email: email || null
+        } : {
             action: 'update_employee',
             id,
             name,
@@ -2294,7 +2362,7 @@ async function handleEditEmployeeSubmit(e) {
             is_active: isActive
         };
 
-        if (canManageSalary) {
+        if (canManageSalary && !isItAdminUser) {
             payload.bank_name = bankName;
             payload.bank_account_no = bankAccount;
             payload.fixed_allowance = fixedAllowance;
@@ -2306,7 +2374,7 @@ async function handleEditEmployeeSubmit(e) {
             payload.password = newPassword;
         }
 
-        if (avatar) payload.avatar = avatar;
+        if (avatar && !isItAdminUser) payload.avatar = avatar;
 
         const res = await fetch('api/employees.php', {
             method: 'POST',
@@ -2607,9 +2675,9 @@ function openPermissionsModal(empId) {
         if (r === 'admin') r = 'super_admin';
         roleSelect.value = r;
 
-        // If current user is HOD (not super admin), restrict options so they cannot promote to Super Admin or HR
+        // If current user is HOD (not super admin), restrict options so they cannot promote to Super Admin, HR, or IT Admin
         Array.from(roleSelect.options).forEach(opt => {
-            if (opt.value === 'super_admin' || opt.value === 'hr') {
+            if (opt.value === 'super_admin' || opt.value === 'hr' || opt.value === 'it_admin') {
                 opt.disabled = !isSuper;
                 opt.style.display = isSuper ? '' : 'none';
             }
@@ -2658,6 +2726,16 @@ function applyRolePreset(roleValue) {
         if (isReports) isReports.checked = true;
         if (isAttendance) isAttendance.checked = true;
         if (isManageEmp) isManageEmp.checked = true;
+    } else if (roleValue === 'it_admin') {
+        if (isAssign) isAssign.checked = false;
+        if (isEdit) isEdit.checked = false;
+        if (isUnlock) isUnlock.checked = false;
+        if (isInspect) isInspect.checked = false;
+        if (isLogMistakes) isLogMistakes.checked = false;
+        if (isPrintUnverified) isPrintUnverified.checked = false;
+        if (isReports) isReports.checked = false;
+        if (isAttendance) isAttendance.checked = true;
+        if (isManageEmp) isManageEmp.checked = false;
     } else if (roleValue === 'hod') {
         if (isAssign) isAssign.checked = true;
         if (isEdit) isEdit.checked = true;

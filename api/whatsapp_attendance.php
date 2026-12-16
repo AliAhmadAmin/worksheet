@@ -23,12 +23,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $action = $data['action'] ?? $action;
 }
 
-$currentUserId = $_SESSION['user_id'] ?? 1;
+$currentUserId = $_SESSION['user_id'] ?? 0;
+if (!$currentUserId) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Authentication required.']);
+    exit;
+}
 $stmtUser = $pdo->prepare("SELECT role, can_manage_employees, can_manage_hr FROM employees WHERE id = ?");
 $stmtUser->execute([$currentUserId]);
 $user = $stmtUser->fetch() ?: [];
 
-$isAdmin = ($user['role'] ?? '') === 'admin' || ($user['role'] ?? '') === 'super_admin' || ($user['role'] ?? '') === 'hod' || !empty($user['can_manage_employees']) || !empty($user['can_manage_hr']);
+$userRole = strtolower($user['role'] ?? '');
+$isAdmin = in_array($userRole, ['admin', 'super_admin', 'it_admin', 'hod'], true) || !empty($user['can_manage_employees']) || !empty($user['can_manage_hr']);
 
 switch ($action) {
     case 'get_settings':

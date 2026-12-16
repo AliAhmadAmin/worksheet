@@ -616,6 +616,10 @@ body.sidebar-open .sidebar-backdrop {
     color: #059669;
 }
 
+.user-role-tag.it_admin {
+    color: #0891b2;
+}
+
 .user-role-tag.hod {
     color: #7c3aed;
 }
