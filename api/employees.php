@@ -28,7 +28,8 @@ $isSuperAdmin = ($currentUserRole === 'super_admin' || $currentUserRole === 'adm
 $isItAdmin = ($currentUserRole === 'it_admin');
 $isHod = ($currentUserRole === 'hod');
 $isHr = ($currentUserRole === 'hr' || (isset($currentUserObj['department_name']) && strtolower($currentUserObj['department_name']) === 'hr') || (!empty($currentUserObj['can_manage_hr']) && !in_array($currentUserRole, ['hod', 'it_admin'])));
-$canManageEmp = $isSuperAdmin || $isHr || (!empty($currentUserObj['can_manage_employees']) && !$isItAdmin);
+$canManageEmp = $isSuperAdmin || $isHr || !empty($currentUserObj['can_manage_employees']);
+$canManageSalary = ($isSuperAdmin || $isHr) && !$isHod && !$isItAdmin;
 
 $userDeptId = (int)($currentUserObj['department_id'] ?? 0);
 $managedDeptIds = $userDeptId > 0 ? [$userDeptId] : [];
@@ -136,26 +137,20 @@ switch ($action) {
         $stmt->execute($params);
         $employees = $stmt->fetchAll();
 
-        // Strip password hashes & protect confidential financial/HR data
-        $canAccessSalary = ($isSuperAdmin || $isHr) && !$isHod && !$isItAdmin;
+        // Strip password hashes & protect confidential salary/bank disbursal data
+        $canAccessSalary = $canManageSalary;
         foreach ($employees as &$emp) {
             unset($emp['password_hash']);
             if (!$canAccessSalary) {
-                // Strictly protect salary and bank account numbers from HODs & IT Admin
+                // Strictly protect Salary, Allowances & Bank Disbursal (HR / Main Admin only)
                 unset($emp['basic_salary']);
                 unset($emp['hourly_rate']);
                 unset($emp['fixed_allowance']);
                 unset($emp['bank_name']);
                 unset($emp['bank_account_no']);
-            }
-            if ($isItAdmin) {
-                // Strictly protect confidential personal/HR legal fields from IT Admin
-                unset($emp['cnic_no']);
-                unset($emp['father_husband_name']);
-                unset($emp['joining_date']);
-                unset($emp['annual_leave_quota']);
-                unset($emp['casual_leave_quota']);
-                unset($emp['sick_leave_quota']);
+                if ($isItAdmin) {
+                    unset($emp['joining_date']);
+                }
             }
         }
         unset($emp);
@@ -363,7 +358,13 @@ switch ($action) {
             if (empty($deptId) || !in_array($deptId, $managedDeptIds, true)) {
                 $deptId = !empty($managedDeptIds) ? $managedDeptIds[0] : $userDeptId;
             }
-            // HOD cannot set salary or bank details
+        }
+
+        // Only Main Admin / HR can assign privileged roles or set Salary, Allowances & Bank Disbursal
+        if (!$isSuperAdmin && !$isHr && in_array($role, ['super_admin', 'admin', 'hr'], true)) {
+            $role = 'employee';
+        }
+        if (!$canManageSalary) {
             $data['bank_name'] = 'UBL';
             $data['bank_account_no'] = '';
             $data['fixed_allowance'] = 0.0;
@@ -601,10 +602,9 @@ switch ($action) {
             exit;
         }
 
-        // Dedicated strictly-scoped branch for IT & Systems Admin:
-        // Can update ONLY technical/account fields (email, password, can_login, emp_code, phone/whatsapp).
-        // Cannot touch Super Admin / HR accounts, role, salary, bank, CNIC, department, status, or HR profile fields.
-        if ($isItAdmin) {
+        // Lightweight IT Support branch ONLY when IT Admin does NOT have 'Manage Employees & Directory' checked.
+        // When 'Manage Employees & Directory' IS enabled, IT Admin uses the full update flow below with Salary/Bank strictly protected.
+        if ($isItAdmin && !$canManageEmp) {
             $id = (int)($data['id'] ?? 0);
             if (!$id) {
                 http_response_code(400);
@@ -715,7 +715,7 @@ switch ($action) {
             }
 
             // HOD cannot view or edit salary, allowances, or bank details! Preserve existing values from database
-            $stmtCurrProf = $pdo->prepare("SELECT basic_salary, fixed_allowance, bank_name, bank_account_no FROM hr_employee_profiles WHERE employee_id = ?");
+            $stmtCurrProf = $pdo->prepare("SELECT basic_salary, fixed_allowance, bank_name, bank_account_no, joining_date FROM hr_employee_profiles WHERE employee_id = ?");
             $stmtCurrProf->execute([$id]);
             $currProf = $stmtCurrProf->fetch(PDO::FETCH_ASSOC);
             if ($currProf) {
@@ -723,6 +723,41 @@ switch ($action) {
                 $data['fixed_allowance'] = isset($currProf['fixed_allowance']) ? (float)$currProf['fixed_allowance'] : 0.0;
                 $data['bank_name'] = $currProf['bank_name'] ?: 'UBL';
                 $data['bank_account_no'] = $currProf['bank_account_no'] ?: '';
+            }
+        } elseif (!$canManageSalary) {
+            // IT Admin (with Manage Employees & Directory) or other non-HR/non-Main-Admin managers:
+            // Cannot modify Super Admin accounts, cannot assign Super Admin/HR roles, and CANNOT view/overwrite Salary, Allowances & Bank Disbursal!
+            $stmtTarget = $pdo->prepare("SELECT role FROM employees WHERE id = ?");
+            $stmtTarget->execute([$id]);
+            $targetEmp = $stmtTarget->fetch(PDO::FETCH_ASSOC);
+            $targetRole = strtolower($targetEmp['role'] ?? 'employee');
+            if ($id !== (int)$currentUserId && in_array($targetRole, ['super_admin', 'admin'], true)) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Access denied: Only Super Admin can modify Main Admin accounts.']);
+                exit;
+            }
+            if (in_array($targetRole, ['super_admin', 'admin', 'hr'], true)) {
+                $role = $targetRole;
+            } elseif (in_array(strtolower($role), ['super_admin', 'admin', 'hr'], true)) {
+                $role = $targetRole ?: 'employee';
+            }
+
+            $stmtCurrProf = $pdo->prepare("SELECT basic_salary, fixed_allowance, bank_name, bank_account_no, joining_date FROM hr_employee_profiles WHERE employee_id = ?");
+            $stmtCurrProf->execute([$id]);
+            $currProf = $stmtCurrProf->fetch(PDO::FETCH_ASSOC);
+            if ($currProf) {
+                $data['basic_salary'] = isset($currProf['basic_salary']) ? (float)$currProf['basic_salary'] : 0.0;
+                $data['fixed_allowance'] = isset($currProf['fixed_allowance']) ? (float)$currProf['fixed_allowance'] : 0.0;
+                $data['bank_name'] = $currProf['bank_name'] ?: 'UBL';
+                $data['bank_account_no'] = $currProf['bank_account_no'] ?: '';
+                if (!empty($currProf['joining_date'])) {
+                    $data['joining_date'] = $currProf['joining_date'];
+                }
+            } else {
+                $data['basic_salary'] = 0.0;
+                $data['fixed_allowance'] = 0.0;
+                $data['bank_name'] = 'UBL';
+                $data['bank_account_no'] = '';
             }
         }
 
@@ -886,7 +921,7 @@ switch ($action) {
         break;
 
     case 'create_department':
-        if (!$isSuperAdmin && !$isHr) {
+        if (!$isSuperAdmin && !$isHr && !($isItAdmin && $canManageEmp)) {
             http_response_code(403);
             echo json_encode(['success' => false, 'message' => 'Super Admin or HR authorization required to create departments. HODs can only create teams.']);
             exit;
@@ -943,7 +978,7 @@ switch ($action) {
         break;
 
     case 'update_department':
-        if (!$isSuperAdmin && !$isHr) {
+        if (!$isSuperAdmin && !$isHr && !($isItAdmin && $canManageEmp)) {
             http_response_code(403);
             echo json_encode(['success' => false, 'message' => 'Super Admin or HR authorization required to update departments.']);
             exit;
@@ -989,7 +1024,7 @@ switch ($action) {
         break;
 
     case 'delete_department':
-        if (!$isSuperAdmin && !$isHr) {
+        if (!$isSuperAdmin && !$isHr && !($isItAdmin && $canManageEmp)) {
             http_response_code(403);
             echo json_encode(['success' => false, 'message' => 'Super Admin or HR authorization required.']);
             exit;
