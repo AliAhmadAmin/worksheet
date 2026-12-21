@@ -132,7 +132,7 @@ function populateDirectoryDeptFilter() {
     const filterDept = document.getElementById('emp-dir-filter-dept');
     if (!filterDept) return;
 
-    const isGlobalAdmin = AppState.currentUser && (AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'admin');
+    const isGlobalAdmin = AppState.currentUser && ['super_admin', 'admin', 'hr', 'it_admin'].includes(AppState.currentUser.role);
     const isHod = AppState.currentUser && AppState.currentUser.role === 'hod';
     const currentVal = filterDept.value;
 
@@ -576,8 +576,6 @@ function renderDepartmentsView() {
                     <div>
                         <h4 style="margin: 0; font-size: 16px; color: var(--text-main); font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                             🏢 ${escapeHtml(dept.name)}
-                            ${dept.parent_name ? `<span style="font-size: 10.5px; background: rgba(59, 130, 246, 0.12); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.25); padding: 2px 7px; border-radius: 4px; font-weight: 700;">Sub-Unit of ${escapeHtml(dept.parent_name)}</span>` : ''}
-                            ${(!dept.parent_id && (dept.sub_dept_count || 0) > 0) ? `<span style="font-size: 10.5px; background: rgba(139, 92, 246, 0.12); color: #7c3aed; border: 1px solid rgba(139, 92, 246, 0.25); padding: 2px 7px; border-radius: 4px; font-weight: 700;">🏢 Parent Division (${dept.sub_dept_count} Sub-Units)</span>` : ''}
                         </h4>
                         ${dept.description ? `<p style="margin: 3px 0 0 0; font-size: 12px; color: var(--text-muted);">${escapeHtml(dept.description)}</p>` : ''}
                     </div>
@@ -1334,6 +1332,7 @@ function openAddTeamModal(preselectedDeptId) {
     if (deptSelect) {
         deptSelect.innerHTML = '';
         const isSuperAdmin = AppState.currentUser && (AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'admin');
+        const isItCanManage = AppState.currentUser && AppState.currentUser.role === 'it_admin' && !!parseInt(AppState.currentUser.can_manage_employees || 0, 10);
         const isHr = AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr'));
         const isHod = AppState.currentUser && AppState.currentUser.role === 'hod';
         const userDeptId = AppState.currentUser ? parseInt(AppState.currentUser.department_id || 0, 10) : 0;
@@ -1341,10 +1340,10 @@ function openAddTeamModal(preselectedDeptId) {
 
         (AppState.departments || []).forEach(d => {
             const dId = parseInt(d.id, 10);
-            if (isSuperAdmin || isHr || (isHod && managedDeptIds.includes(dId)) || dId === userDeptId) {
+            if (isSuperAdmin || isHr || isItCanManage || (isHod && managedDeptIds.includes(dId)) || dId === userDeptId) {
                 const opt = document.createElement('option');
                 opt.value = d.id;
-                opt.textContent = d.parent_name ? `${d.name} (${d.parent_name} Sub-Unit)` : d.name;
+                opt.textContent = d.name;
                 if (preselectedDeptId && dId === parseInt(preselectedDeptId, 10)) {
                     opt.selected = true;
                 } else if (!preselectedDeptId && dId === userDeptId) {
@@ -1412,6 +1411,7 @@ function openEditTeamModal(teamId) {
     if (deptSelect) {
         deptSelect.innerHTML = '';
         const isSuperAdmin = AppState.currentUser && (AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'admin');
+        const isItCanManage = AppState.currentUser && AppState.currentUser.role === 'it_admin' && !!parseInt(AppState.currentUser.can_manage_employees || 0, 10);
         const isHr = AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr'));
         const isHod = AppState.currentUser && AppState.currentUser.role === 'hod';
         const userDeptId = AppState.currentUser ? parseInt(AppState.currentUser.department_id || 0, 10) : 0;
@@ -1419,10 +1419,10 @@ function openEditTeamModal(teamId) {
 
         (AppState.departments || []).forEach(d => {
             const dId = parseInt(d.id, 10);
-            if (isSuperAdmin || isHr || (isHod && managedDeptIds.includes(dId)) || dId === userDeptId) {
+            if (isSuperAdmin || isHr || isItCanManage || (isHod && managedDeptIds.includes(dId)) || dId === userDeptId) {
                 const opt = document.createElement('option');
                 opt.value = d.id;
-                opt.textContent = d.parent_name ? `${d.name} (${d.parent_name} Sub-Unit)` : d.name;
+                opt.textContent = d.name;
                 if (dId === parseInt(team.department_id, 10)) {
                     opt.selected = true;
                 }
@@ -1531,7 +1531,7 @@ function populateModalDeptTeamSelects(deptSelectId, teamSelectId, selectedDeptId
         (AppState.departments || []).forEach(d => {
             const opt = document.createElement('option');
             opt.value = d.id;
-            opt.textContent = d.parent_name ? `🏢 ${d.name} (${d.parent_name} Sub-Unit)` : `🏢 ${d.name}`;
+            opt.textContent = `🏢 ${d.name}`;
             if (selectedDeptId && parseInt(d.id, 10) === parseInt(selectedDeptId, 10)) {
                 opt.selected = true;
             }

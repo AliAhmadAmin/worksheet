@@ -45,9 +45,7 @@ function populateMatrixDeptFilter() {
 
     let html = `<option value="all">${allLabel}</option>`;
     depts.forEach(d => {
-        const isSub = d.parent_id && parseInt(d.parent_id, 10) > 0;
-        const prefix = isSub ? '  ↳ ' : '';
-        html += `<option value="${d.id}">${prefix}${escapeHtml(d.name)}</option>`;
+        html += `<option value="${d.id}">${escapeHtml(d.name)}</option>`;
     });
 
     sel.innerHTML = html;
@@ -2376,7 +2374,7 @@ async function openTrackingOptionsModal(deptId = null) {
     if ((isAdmin || (isHod && availableDepts.length > 1)) && adminPickerRow && adminDeptSelect) {
         adminPickerRow.style.display = 'flex';
         adminDeptSelect.innerHTML = availableDepts.map(d =>
-            `<option value="${d.id}" ${parseInt(d.id, 10) === currentTrackingModalDeptId ? 'selected' : ''}>${d.parent_id ? '  ↳ ' : ''}${escapeHtml(d.name)}</option>`
+            `<option value="${d.id}" ${parseInt(d.id, 10) === currentTrackingModalDeptId ? 'selected' : ''}>${escapeHtml(d.name)}</option>`
         ).join('');
     } else if (adminPickerRow) {
         adminPickerRow.style.display = 'none';
