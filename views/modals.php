@@ -504,41 +504,40 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                             <div class="form-group">
                                 <label class="form-label">Assigned Team</label>
                                 <select id="add-emp-team" class="input-control">
-                                    <option value="">-- Unassigned (To be assigned by HOD) --</option>
+                                    <option value="">-- Unassigned --</option>
                                     <!-- Populated dynamically based on selected department -->
                                 </select>
-                                <small style="font-size: 10.5px; color: var(--text-muted); margin-top: 3px; display: block;">Optional: HOD will assign team.</small>
                             </div>
                         </div>
 
                         <div class="form-grid-2">
                             <div class="form-group">
-                                <label class="form-label">Expected Shift / Duty Hours</label>
+                                <label class="form-label">Expected Shift Hours</label>
                                 <select id="add-emp-shift-hours" class="input-control" style="font-weight: 700; color: var(--primary);">
-                                    <option value="8.0" selected>⏱️ 8.0 Hours / Day (Standard Shift)</option>
-                                    <option value="9.0">⏱️ 9.0 Hours / Day</option>
-                                    <option value="7.0">⏱️ 7.0 Hours / Day</option>
-                                    <option value="6.0">⏱️ 6.0 Hours / Day</option>
-                                    <option value="10.0">⏱️ 10.0 Hours / Day</option>
-                                    <option value="12.0">⏱️ 12.0 Hours / Day</option>
-                                    <option value="0.0">🌐 Flexible / Open Shift (No fixed hours)</option>
+                                    <option value="8.0" selected>⏱️ 8.0 Hours</option>
+                                    <option value="9.0">⏱️ 9.0 Hours</option>
+                                    <option value="7.0">⏱️ 7.0 Hours</option>
+                                    <option value="6.0">⏱️ 6.0 Hours</option>
+                                    <option value="10.0">⏱️ 10.0 Hours</option>
+                                    <option value="12.0">⏱️ 12.0 Hours</option>
+                                    <option value="0.0">🌐 Flexible</option>
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label class="form-label">⏱️ Shift Timing (Roster Hours)</label>
+                                <label class="form-label">⏱️ Shift Timing</label>
                                 <select id="add-emp-shift-timing-select" class="input-control" style="font-weight: 600;" onchange="handleShiftTimingPresetChange('add')">
-                                    <option value="10:00 AM TO 6:00 PM" selected>10:00 AM TO 6:00 PM (Regular Day • 8h)</option>
-                                    <option value="9:00 AM TO 5:00 PM">9:00 AM TO 5:00 PM (General Office • 8h)</option>
-                                    <option value="8:00 AM TO 4:00 PM">8:00 AM TO 4:00 PM (Early Morning • 8h)</option>
-                                    <option value="12:00 PM TO 8:00 PM">12:00 PM TO 8:00 PM (Mid Shift • 8h)</option>
-                                    <option value="1:00 PM TO 9:00 PM">1:00 PM TO 9:00 PM (Afternoon Shift • 8h)</option>
-                                    <option value="2:00 PM TO 10:00 PM">2:00 PM TO 10:00 PM (Evening Shift • 8h)</option>
-                                    <option value="4:00 PM TO 12:00 AM">4:00 PM TO 12:00 AM (Evening / Broadcast • 8h)</option>
-                                    <option value="6:00 PM TO 2:00 AM">6:00 PM TO 2:00 AM (Night Shift • 8h)</option>
-                                    <option value="11:00 PM TO 7:00 AM">11:00 PM TO 7:00 AM (Overnight • 8h)</option>
-                                    <option value="12:00 AM TO 8:00 AM">12:00 AM TO 8:00 AM (Graveyard Shift • 8h)</option>
-                                    <option value="Flexible Hours">🌐 Flexible / Open Timing (No fixed schedule)</option>
-                                    <option value="custom">✏️ Custom Timing...</option>
+                                    <option value="10:00 AM TO 6:00 PM" selected>10:00 AM TO 6:00 PM</option>
+                                    <option value="9:00 AM TO 5:00 PM">9:00 AM TO 5:00 PM</option>
+                                    <option value="8:00 AM TO 4:00 PM">8:00 AM TO 4:00 PM</option>
+                                    <option value="12:00 PM TO 8:00 PM">12:00 PM TO 8:00 PM</option>
+                                    <option value="1:00 PM TO 9:00 PM">1:00 PM TO 9:00 PM</option>
+                                    <option value="2:00 PM TO 10:00 PM">2:00 PM TO 10:00 PM</option>
+                                    <option value="4:00 PM TO 12:00 AM">4:00 PM TO 12:00 AM</option>
+                                    <option value="6:00 PM TO 2:00 AM">6:00 PM TO 2:00 AM</option>
+                                    <option value="11:00 PM TO 7:00 AM">11:00 PM TO 7:00 AM</option>
+                                    <option value="12:00 AM TO 8:00 AM">12:00 AM TO 8:00 AM</option>
+                                    <option value="Flexible Hours">🌐 Flexible Hours</option>
+                                    <option value="custom">✏️ Custom...</option>
                                 </select>
                                 <div id="add-emp-custom-timing-box" style="display: none; margin-top: 6px; padding: 6px 10px; background: rgba(59, 130, 246, 0.05); border: 1px dashed var(--primary); border-radius: var(--radius-sm); gap: 8px; align-items: center;">
                                     <div style="flex: 1;">
@@ -552,13 +551,12 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                     </div>
                                 </div>
                                 <input type="hidden" id="add-emp-shift-timing" value="10:00 AM TO 6:00 PM">
-                                <small style="font-size: 10px; color: var(--text-muted);">Standardized shift timing for attendance & roster sync</small>
                             </div>
                         </div>
 
-                        <div class="form-grid-2" style="margin-top: 10px;">
+                        <div class="form-grid-3" style="margin-top: 10px;">
                             <div class="form-group">
-                                <label class="form-label">🏖️ Weekly Off Day</label>
+                                <label class="form-label">🏖️ Weekly Off</label>
                                 <select id="add-emp-weekly-off" class="input-control" style="font-weight: 600;">
                                     <option value="Sunday" selected>Sunday</option>
                                     <option value="Monday">Monday</option>
@@ -567,28 +565,22 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                     <option value="Thursday">Thursday</option>
                                     <option value="Friday">Friday</option>
                                     <option value="Saturday">Saturday</option>
-                                    <option value="Once in Month">Once in Month (Rotational)</option>
-                                    <option value="Friday & Saturday">Friday & Saturday</option>
-                                    <option value="Saturday & Sunday">Saturday & Sunday</option>
+                                    <option value="Once in Month">Once in Month</option>
+                                    <option value="Friday & Saturday">Friday &amp; Saturday</option>
+                                    <option value="Saturday & Sunday">Saturday &amp; Sunday</option>
                                 </select>
-                                <small style="font-size: 10px; color: var(--text-muted);">Syncs with Monthly Duty Roster</small>
                             </div>
                             <div class="form-group">
-                                <label class="form-label">🕒 Attendance & Late Policy</label>
+                                <label class="form-label">🕒 Late Policy</label>
                                 <select id="add-emp-shift-policy" class="input-control" style="font-weight: 600;" onchange="handleShiftPolicyChange('add', this.value)">
-                                    <option value="fixed" selected>⏱️ Fixed / Roster Shift (Count Lates from Shift Time)</option>
-                                    <option value="rotational">🔄 Rotational Shift (Auto-Match Nearest Shift)</option>
-                                    <option value="flexible">🟢 Flexible Hours (No Lateness Tracked • Exempt)</option>
+                                    <option value="fixed" selected>⏱️ Fixed / Roster Shift</option>
+                                    <option value="rotational">🔄 Rotational Shift</option>
+                                    <option value="flexible">🟢 Flexible Hours</option>
                                 </select>
-                                <small style="font-size: 10px; color: var(--text-muted);">Flexible staff are exempt from late arrival tracking</small>
                             </div>
-                        </div>
-
-                        <div class="form-grid-2" style="margin-top: 10px;">
                             <div class="form-group">
-                                <label class="form-label">⏱️ Late Grace Period (Minutes)</label>
+                                <label class="form-label">⏱️ Grace (Mins)</label>
                                 <input type="number" id="add-emp-late-grace" class="input-control" value="15" min="0" max="120" style="font-weight: 600;">
-                                <small style="font-size: 10px; color: var(--text-muted);">Grace buffer before late arrival is counted (e.g. 15 mins)</small>
                             </div>
                         </div>
                     </div>
@@ -792,9 +784,9 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                             </div>
                         </div>
 
-                        <div class="form-grid-2">
+                        <div class="form-grid-3" style="margin-bottom: 10px;">
                             <div class="form-group">
-                                <label class="form-label">Primary (Home) Department</label>
+                                <label class="form-label">Department</label>
                                 <select id="edit-emp-dept" class="input-control">
                                     <!-- Populated dynamically -->
                                 </select>
@@ -802,52 +794,65 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                             <div class="form-group">
                                 <label class="form-label">Assigned Team</label>
                                 <select id="edit-emp-team" class="input-control">
-                                    <option value="">-- Unassigned (To be assigned by HOD) --</option>
+                                    <option value="">-- Unassigned --</option>
                                     <!-- Populated dynamically -->
                                 </select>
-                                <small style="font-size: 10.5px; color: var(--text-muted); margin-top: 3px; display: block;">Optional: HOD can assign staff into teams.</small>
                             </div>
-                        </div>
-
-                        <!-- Shared / Cross-Department Task Assignment Access -->
-                        <div class="form-group" style="background: rgba(59, 130, 246, 0.05); border: 1px dashed rgba(59, 130, 246, 0.3); border-radius: var(--radius-md); padding: 10px 12px; margin-bottom: 12px;">
-                            <label class="form-label" style="font-weight: 700; color: var(--primary); display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                                <span>🏢 Shared / Cross-Department Task Access</span>
-                                <span style="font-size: 11px; font-weight: normal; color: var(--text-muted);">(Allows other HODs to assign tasks to this employee)</span>
-                            </label>
-                            <div id="edit-emp-shared-depts-container" style="display: flex; flex-wrap: wrap; gap: 8px;">
-                                <!-- Checkboxes populated dynamically -->
+                            <!-- Shared / Cross-Department Task Assignment Access -->
+                            <div class="form-group" id="edit-emp-shared-depts-wrapper" style="position: relative;">
+                                <label class="form-label">Shared Departments</label>
+                                <button type="button" id="edit-emp-shared-depts-trigger" class="input-control" onclick="toggleEditSharedDeptsDropdown(event)" style="width: 100%; height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 10px; text-align: left; cursor: pointer; background: var(--bg-input); overflow: hidden;">
+                                    <div id="edit-emp-shared-depts-summary" style="display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap;">
+                                        <span style="color: var(--text-muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis;">None</span>
+                                    </div>
+                                    <span id="edit-emp-shared-depts-chevron" style="font-size: 12px; color: var(--text-muted); flex-shrink: 0; transition: transform 0.15s ease;">▾</span>
+                                </button>
+                                <div id="edit-emp-shared-depts-menu" style="display: none; position: absolute; top: calc(100% + 4px); right: 0; min-width: 245px; width: 100%; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16); z-index: 1200; overflow: hidden;">
+                                    <div style="padding: 8px; border-bottom: 1px solid var(--border-color); background: var(--bg-card-elevated);">
+                                        <input type="text" id="edit-emp-shared-depts-search" class="input-control" placeholder="🔍 Search departments..." oninput="filterEditSharedDeptsList(this.value)" onclick="event.stopPropagation()" style="width: 100%; padding: 6px 10px; font-size: 12px;">
+                                    </div>
+                                    <div id="edit-emp-shared-depts-container" style="max-height: 210px; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px;">
+                                        <!-- Checkboxes populated dynamically -->
+                                    </div>
+                                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; border-top: 1px solid var(--border-color); background: var(--bg-card-elevated); font-size: 11.5px;">
+                                        <span id="edit-emp-shared-depts-count" style="color: var(--text-muted); font-weight: 600;">0 selected</span>
+                                        <div style="display: flex; gap: 6px;">
+                                            <button type="button" class="btn btn-outline" onclick="clearEditSharedDepts(event)" style="padding: 3px 9px; font-size: 11px;">Clear</button>
+                                            <button type="button" class="btn btn-primary" onclick="closeEditSharedDeptsDropdown()" style="padding: 3px 10px; font-size: 11px;">Done</button>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
                         <div class="form-grid-2">
                             <div class="form-group">
-                                <label class="form-label">Expected Shift / Duty Hours</label>
+                                <label class="form-label">Expected Shift Hours</label>
                                 <select id="edit-emp-shift-hours" class="input-control" style="font-weight: 700; color: var(--primary);">
-                                    <option value="8.0">⏱️ 8.0 Hours / Day (Standard Shift)</option>
-                                    <option value="9.0">⏱️ 9.0 Hours / Day</option>
-                                    <option value="7.0">⏱️ 7.0 Hours / Day</option>
-                                    <option value="6.0">⏱️ 6.0 Hours / Day</option>
-                                    <option value="10.0">⏱️ 10.0 Hours / Day</option>
-                                    <option value="12.0">⏱️ 12.0 Hours / Day</option>
-                                    <option value="0.0">🌐 Flexible / Open Shift (No fixed hours)</option>
+                                    <option value="8.0">⏱️ 8.0 Hours</option>
+                                    <option value="9.0">⏱️ 9.0 Hours</option>
+                                    <option value="7.0">⏱️ 7.0 Hours</option>
+                                    <option value="6.0">⏱️ 6.0 Hours</option>
+                                    <option value="10.0">⏱️ 10.0 Hours</option>
+                                    <option value="12.0">⏱️ 12.0 Hours</option>
+                                    <option value="0.0">🌐 Flexible</option>
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label class="form-label">⏱️ Shift Timing (Roster Hours)</label>
+                                <label class="form-label">⏱️ Shift Timing</label>
                                 <select id="edit-emp-shift-timing-select" class="input-control" style="font-weight: 600;" onchange="handleShiftTimingPresetChange('edit')">
-                                    <option value="10:00 AM TO 6:00 PM">10:00 AM TO 6:00 PM (Regular Day • 8h)</option>
-                                    <option value="9:00 AM TO 5:00 PM">9:00 AM TO 5:00 PM (General Office • 8h)</option>
-                                    <option value="8:00 AM TO 4:00 PM">8:00 AM TO 4:00 PM (Early Morning • 8h)</option>
-                                    <option value="12:00 PM TO 8:00 PM">12:00 PM TO 8:00 PM (Mid Shift • 8h)</option>
-                                    <option value="1:00 PM TO 9:00 PM">1:00 PM TO 9:00 PM (Afternoon Shift • 8h)</option>
-                                    <option value="2:00 PM TO 10:00 PM">2:00 PM TO 10:00 PM (Evening Shift • 8h)</option>
-                                    <option value="4:00 PM TO 12:00 AM">4:00 PM TO 12:00 AM (Evening / Broadcast • 8h)</option>
-                                    <option value="6:00 PM TO 2:00 AM">6:00 PM TO 2:00 AM (Night Shift • 8h)</option>
-                                    <option value="11:00 PM TO 7:00 AM">11:00 PM TO 7:00 AM (Overnight • 8h)</option>
-                                    <option value="12:00 AM TO 8:00 AM">12:00 AM TO 8:00 AM (Graveyard Shift • 8h)</option>
-                                    <option value="Flexible Hours">🌐 Flexible / Open Timing (No fixed schedule)</option>
-                                    <option value="custom">✏️ Custom Timing...</option>
+                                    <option value="10:00 AM TO 6:00 PM">10:00 AM TO 6:00 PM</option>
+                                    <option value="9:00 AM TO 5:00 PM">9:00 AM TO 5:00 PM</option>
+                                    <option value="8:00 AM TO 4:00 PM">8:00 AM TO 4:00 PM</option>
+                                    <option value="12:00 PM TO 8:00 PM">12:00 PM TO 8:00 PM</option>
+                                    <option value="1:00 PM TO 9:00 PM">1:00 PM TO 9:00 PM</option>
+                                    <option value="2:00 PM TO 10:00 PM">2:00 PM TO 10:00 PM</option>
+                                    <option value="4:00 PM TO 12:00 AM">4:00 PM TO 12:00 AM</option>
+                                    <option value="6:00 PM TO 2:00 AM">6:00 PM TO 2:00 AM</option>
+                                    <option value="11:00 PM TO 7:00 AM">11:00 PM TO 7:00 AM</option>
+                                    <option value="12:00 AM TO 8:00 AM">12:00 AM TO 8:00 AM</option>
+                                    <option value="Flexible Hours">🌐 Flexible Hours</option>
+                                    <option value="custom">✏️ Custom...</option>
                                 </select>
                                 <div id="edit-emp-custom-timing-box" style="display: none; margin-top: 6px; padding: 6px 10px; background: rgba(59, 130, 246, 0.05); border: 1px dashed var(--primary); border-radius: var(--radius-sm); gap: 8px; align-items: center;">
                                     <div style="flex: 1;">
@@ -861,13 +866,12 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                     </div>
                                 </div>
                                 <input type="hidden" id="edit-emp-shift-timing" value="10:00 AM TO 6:00 PM">
-                                <small style="font-size: 10px; color: var(--text-muted);">Standardized shift timing for attendance & roster sync</small>
                             </div>
                         </div>
 
-                        <div class="form-grid-2" style="margin-top: 10px;">
+                        <div class="form-grid-3" style="margin-top: 10px;">
                             <div class="form-group">
-                                <label class="form-label">🏖️ Weekly Off Day</label>
+                                <label class="form-label">🏖️ Weekly Off</label>
                                 <select id="edit-emp-weekly-off" class="input-control" style="font-weight: 600;">
                                     <option value="Sunday">Sunday</option>
                                     <option value="Monday">Monday</option>
@@ -876,28 +880,22 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                     <option value="Thursday">Thursday</option>
                                     <option value="Friday">Friday</option>
                                     <option value="Saturday">Saturday</option>
-                                    <option value="Once in Month">Once in Month (Rotational)</option>
-                                    <option value="Friday & Saturday">Friday & Saturday</option>
-                                    <option value="Saturday & Sunday">Saturday & Sunday</option>
+                                    <option value="Once in Month">Once in Month</option>
+                                    <option value="Friday & Saturday">Friday &amp; Saturday</option>
+                                    <option value="Saturday & Sunday">Saturday &amp; Sunday</option>
                                 </select>
-                                <small style="font-size: 10px; color: var(--text-muted);">Syncs with Monthly Duty Roster</small>
                             </div>
                             <div class="form-group">
-                                <label class="form-label">🕒 Attendance & Late Policy</label>
+                                <label class="form-label">🕒 Late Policy</label>
                                 <select id="edit-emp-shift-policy" class="input-control" style="font-weight: 600;" onchange="handleShiftPolicyChange('edit', this.value)">
-                                    <option value="fixed">⏱️ Fixed / Roster Shift (Count Lates from Shift Time)</option>
-                                    <option value="rotational">🔄 Rotational Shift (Auto-Match Nearest Shift)</option>
-                                    <option value="flexible">🟢 Flexible Hours (No Lateness Tracked • Exempt)</option>
+                                    <option value="fixed">⏱️ Fixed / Roster Shift</option>
+                                    <option value="rotational">🔄 Rotational Shift</option>
+                                    <option value="flexible">🟢 Flexible Hours</option>
                                 </select>
-                                <small style="font-size: 10px; color: var(--text-muted);">Flexible staff are exempt from late arrival tracking</small>
                             </div>
-                        </div>
-
-                        <div class="form-grid-2" style="margin-top: 10px;">
                             <div class="form-group">
-                                <label class="form-label">⏱️ Late Grace Period (Minutes)</label>
+                                <label class="form-label">⏱️ Grace (Mins)</label>
                                 <input type="number" id="edit-emp-late-grace" class="input-control" value="15" min="0" max="120" style="font-weight: 600;">
-                                <small style="font-size: 10px; color: var(--text-muted);">Grace buffer before late arrival is counted (e.g. 15 mins)</small>
                             </div>
                         </div>
                     </div>

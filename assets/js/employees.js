@@ -1551,7 +1551,7 @@ function filterModalTeamsByDepartment(deptId, teamSelectId, selectedTeamId) {
     const teamEl = document.getElementById(teamSelectId);
     if (!teamEl) return;
 
-    teamEl.innerHTML = '<option value="">-- Unassigned (To be assigned by HOD) --</option>';
+    teamEl.innerHTML = '<option value="">-- Unassigned --</option>';
 
     if (!deptId) return;
 
@@ -2150,24 +2150,9 @@ function openEditEmployeeModal(empId) {
         deptSelect.disabled = isHodUser && (AppState.departments || []).length <= 1;
     }
 
-    // Populate Shared Departments Checkboxes
-    const sharedContainer = document.getElementById('edit-emp-shared-depts-container');
-    if (sharedContainer) {
-        sharedContainer.innerHTML = '';
-        const currentSharedIds = emp.shared_dept_ids || [];
-        (AppState.departments || []).forEach(d => {
-            if (d.id != emp.department_id) {
-                const isChecked = currentSharedIds.includes(parseInt(d.id, 10));
-                const lbl = document.createElement('label');
-                lbl.style.cssText = 'display: inline-flex; align-items: center; gap: 5px; font-size: 12px; background: var(--bg-card); border: 1px solid var(--border-color); padding: 4px 9px; border-radius: var(--radius-sm); cursor: pointer; user-select: none; font-weight: 600;';
-                lbl.innerHTML = `<input type="checkbox" class="edit-emp-shared-dept-chk" value="${d.id}" ${isChecked ? 'checked' : ''} style="cursor: pointer; accent-color: var(--primary);"> <span>${escapeHtml(d.name)}</span>`;
-                sharedContainer.appendChild(lbl);
-            }
-        });
-        if (sharedContainer.children.length === 0) {
-            sharedContainer.innerHTML = '<span style="font-size: 11px; color: var(--text-muted); font-style: italic;">No other departments available</span>';
-        }
-    }
+    // Populate Shared Departments Multi-Select Dropdown
+    populateEditSharedDeptsDropdown(emp.department_id, emp.shared_dept_ids || []);
+    closeEditSharedDeptsDropdown();
 
     document.getElementById('edit-emp-designation').value = emp.designation || '';
 
@@ -2892,3 +2877,123 @@ async function handleSavePermissionsSubmit(e) {
         showToast("Failed to save permissions.", "error");
     }
 }
+
+// ==========================================
+// SHARED / CROSS-DEPARTMENT MULTI-SELECT DROPDOWN
+// ==========================================
+
+function populateEditSharedDeptsDropdown(primaryDeptId, selectedIds = []) {
+    const container = document.getElementById('edit-emp-shared-depts-container');
+    const searchInput = document.getElementById('edit-emp-shared-depts-search');
+    if (searchInput) searchInput.value = '';
+    if (!container) return;
+
+    const selectedSet = new Set((selectedIds || []).map(id => parseInt(id, 10)));
+    container.innerHTML = '';
+
+    (AppState.departments || []).forEach(d => {
+        if (parseInt(d.id, 10) === parseInt(primaryDeptId, 10)) return;
+        const isChecked = selectedSet.has(parseInt(d.id, 10));
+        const lbl = document.createElement('label');
+        lbl.className = 'shared-dept-dropdown-option';
+        lbl.setAttribute('data-name', (d.name || '').toLowerCase());
+        lbl.style.cssText = 'display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: var(--radius-sm); cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--text-main); user-select: none; transition: background 0.12s ease;';
+        lbl.onmouseenter = () => { lbl.style.background = 'var(--bg-card-elevated)'; };
+        lbl.onmouseleave = () => { lbl.style.background = 'transparent'; };
+        lbl.innerHTML = `<input type="checkbox" class="edit-emp-shared-dept-chk" value="${d.id}" data-label="${escapeHtml(d.name)}" ${isChecked ? 'checked' : ''} onchange="updateEditSharedDeptsSummary()" style="cursor: pointer; accent-color: var(--primary); width: 15px; height: 15px;"> <span style="flex: 1;">${escapeHtml(d.name)}</span>`;
+        container.appendChild(lbl);
+    });
+
+    if (container.children.length === 0) {
+        container.innerHTML = '<div style="padding: 10px; text-align: center; font-size: 12px; color: var(--text-muted); font-style: italic;">No other departments available</div>';
+    }
+
+    updateEditSharedDeptsSummary();
+}
+
+function updateEditSharedDeptsSummary() {
+    const summaryEl = document.getElementById('edit-emp-shared-depts-summary');
+    const countEl = document.getElementById('edit-emp-shared-depts-count');
+    const checked = Array.from(document.querySelectorAll('.edit-emp-shared-dept-chk:checked'));
+
+    if (countEl) {
+        countEl.textContent = `${checked.length} selected`;
+    }
+    if (!summaryEl) return;
+
+    if (checked.length === 0) {
+        summaryEl.innerHTML = '<span style="color: var(--text-muted); font-size: 12.5px;">None</span>';
+        return;
+    }
+
+    const firstChk = checked[0];
+    const firstLabel = firstChk.getAttribute('data-label') || firstChk.nextElementSibling?.textContent || '';
+    let html = `<span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(16, 185, 129, 0.12); color: #047857; border: 1px solid rgba(16, 185, 129, 0.3); padding: 2px 6px; border-radius: 5px; font-size: 11px; font-weight: 700; line-height: 1.3; max-width: ${checked.length > 1 ? '115px' : '100%'}; overflow: hidden;"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(firstLabel)}</span><span onclick="removeEditSharedDept(event, ${parseInt(firstChk.value, 10)})" style="cursor: pointer; font-weight: 800; opacity: 0.75; flex-shrink: 0;" title="Remove">×</span></span>`;
+
+    if (checked.length > 1) {
+        html += `<span style="display: inline-flex; align-items: center; background: var(--bg-card-elevated); color: var(--text-muted); border: 1px solid var(--border-color); padding: 2px 6px; border-radius: 5px; font-size: 11px; font-weight: 700; flex-shrink: 0;">+${checked.length - 1}</span>`;
+    }
+
+    summaryEl.innerHTML = html;
+}
+
+function toggleEditSharedDeptsDropdown(e) {
+    if (e) e.stopPropagation();
+    const menu = document.getElementById('edit-emp-shared-depts-menu');
+    const chevron = document.getElementById('edit-emp-shared-depts-chevron');
+    if (!menu) return;
+    const isOpen = menu.style.display === 'block';
+    menu.style.display = isOpen ? 'none' : 'block';
+    if (chevron) chevron.style.transform = isOpen ? '' : 'rotate(180deg)';
+    if (!isOpen) {
+        const searchInput = document.getElementById('edit-emp-shared-depts-search');
+        if (searchInput) setTimeout(() => searchInput.focus(), 30);
+    }
+}
+
+function closeEditSharedDeptsDropdown() {
+    const menu = document.getElementById('edit-emp-shared-depts-menu');
+    const chevron = document.getElementById('edit-emp-shared-depts-chevron');
+    if (menu) menu.style.display = 'none';
+    if (chevron) chevron.style.transform = '';
+}
+
+function filterEditSharedDeptsList(query) {
+    const q = (query || '').trim().toLowerCase();
+    document.querySelectorAll('#edit-emp-shared-depts-container .shared-dept-dropdown-option').forEach(opt => {
+        const name = opt.getAttribute('data-name') || '';
+        opt.style.display = (!q || name.includes(q)) ? 'flex' : 'none';
+    });
+}
+
+function clearEditSharedDepts(e) {
+    if (e) e.stopPropagation();
+    document.querySelectorAll('.edit-emp-shared-dept-chk:checked').forEach(chk => {
+        chk.checked = false;
+    });
+    updateEditSharedDeptsSummary();
+}
+
+function removeEditSharedDept(e, deptId) {
+    if (e) e.stopPropagation();
+    const chk = document.querySelector(`.edit-emp-shared-dept-chk[value="${deptId}"]`);
+    if (chk) {
+        chk.checked = false;
+        updateEditSharedDeptsSummary();
+    }
+}
+
+document.addEventListener('click', (e) => {
+    const wrapper = document.getElementById('edit-emp-shared-depts-wrapper');
+    if (wrapper && !wrapper.contains(e.target)) {
+        closeEditSharedDeptsDropdown();
+    }
+});
+
+// Keep shared department list synced if Primary Department changes in Edit modal
+document.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'edit-emp-dept') {
+        const currentlyChecked = Array.from(document.querySelectorAll('.edit-emp-shared-dept-chk:checked')).map(c => parseInt(c.value, 10));
+        populateEditSharedDeptsDropdown(e.target.value, currentlyChecked);
+    }
+});
