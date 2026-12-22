@@ -1506,12 +1506,21 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
 
                     <div class="form-group">
                         <label class="form-label" style="font-weight: 700;">Parent Department (Optional - for Sub-Departments)</label>
-                        <select id="add-dept-parent" class="input-control" style="font-weight: 600;">
-                            <option value="">🏢 None (Top-Level Division / Main Department)</option>
-                        </select>
-                        <small style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 4px;">
-                            If this is an operational sub-unit (e.g. <em>Archive</em> or <em>NLE</em> under <em>Programming</em>), select its parent division.
-                        </small>
+                        <div class="searchable-dropdown-wrapper" id="add-dept-parent-search-wrapper" style="position: relative;">
+                            <button type="button" id="add-dept-parent-dropdown-btn" class="input-control" style="font-weight: 600; font-size: 13px; padding: 8px 12px; width: 100%; background: var(--bg-card); cursor: pointer; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleDeptParentDropdown('add')">
+                                <span id="add-dept-parent-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🏢 None (Top-Level Department)</span>
+                                <span style="font-size: 10px; color: var(--text-muted);">▼</span>
+                            </button>
+                            <input type="hidden" id="add-dept-parent" value="">
+                            <div id="add-dept-parent-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 1060; padding: 8px; text-align: left;">
+                                <div style="padding-bottom: 6px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px;">
+                                    <input type="text" id="add-dept-parent-search-input" class="input-control" placeholder="🔍 Search parent department..." style="width: 100%; padding: 6px 10px; font-size: 12.5px;" oninput="filterDeptParentDropdown('add', this.value)" autocomplete="off">
+                                </div>
+                                <div id="add-dept-parent-dropdown-list" style="max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;">
+                                    <!-- Populated dynamically -->
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="form-group">
@@ -1572,12 +1581,21 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
 
                     <div class="form-group">
                         <label class="form-label" style="font-weight: 700;">Parent Department (Optional - for Sub-Departments)</label>
-                        <select id="edit-dept-parent" class="input-control" style="font-weight: 600;">
-                            <option value="">🏢 None (Top-Level Division / Main Department)</option>
-                        </select>
-                        <small style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 4px;">
-                            If this is an operational sub-unit (e.g. <em>Archive</em> or <em>NLE</em> under <em>Programming</em>), select its parent division.
-                        </small>
+                        <div class="searchable-dropdown-wrapper" id="edit-dept-parent-search-wrapper" style="position: relative;">
+                            <button type="button" id="edit-dept-parent-dropdown-btn" class="input-control" style="font-weight: 600; font-size: 13px; padding: 8px 12px; width: 100%; background: var(--bg-card); cursor: pointer; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleDeptParentDropdown('edit')">
+                                <span id="edit-dept-parent-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🏢 None (Top-Level Department)</span>
+                                <span style="font-size: 10px; color: var(--text-muted);">▼</span>
+                            </button>
+                            <input type="hidden" id="edit-dept-parent" value="">
+                            <div id="edit-dept-parent-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 1060; padding: 8px; text-align: left;">
+                                <div style="padding-bottom: 6px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px;">
+                                    <input type="text" id="edit-dept-parent-search-input" class="input-control" placeholder="🔍 Search parent department..." style="width: 100%; padding: 6px 10px; font-size: 12.5px;" oninput="filterDeptParentDropdown('edit', this.value)" autocomplete="off">
+                                </div>
+                                <div id="edit-dept-parent-dropdown-list" style="max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;">
+                                    <!-- Populated dynamically -->
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="form-group">

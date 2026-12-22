@@ -76,10 +76,13 @@
 
                 <!-- SUBVIEW 2: DEPARTMENTS & TEAMS HIERARCHY -->
                 <div id="emp-subview-departments" style="display: none;">
-                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; background: linear-gradient(135deg, rgba(59, 130, 246, 0.06) 0%, rgba(16, 185, 129, 0.06) 100%); padding: 14px 18px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; background: linear-gradient(135deg, rgba(59, 130, 246, 0.06) 0%, rgba(16, 185, 129, 0.06) 100%); padding: 12px 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
                         <div>
                             <h4 style="margin: 0; font-size: 14px; color: var(--text-main); font-weight: 700;">🏢 Departmental Organization & HOD Team Control</h4>
                             <p style="margin: 3px 0 0 0; font-size: 12px; color: var(--text-muted);">HR creates company departments and employee accounts. Respective HODs build their own teams and assign departmental staff.</p>
+                        </div>
+                        <div style="position: relative; min-width: 240px; flex: 0 1 300px;">
+                            <input type="text" id="dept-view-search" class="input-control" placeholder="🔍 Search department, HOD, or team..." style="width: 100%; padding: 7px 12px; font-size: 12.5px; border-radius: var(--radius-md); background: var(--bg-card);" oninput="renderDepartmentsView()" autocomplete="off">
                         </div>
                     </div>
 

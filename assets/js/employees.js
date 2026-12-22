@@ -132,7 +132,7 @@ function populateDirectoryDeptFilter() {
     const filterDept = document.getElementById('emp-dir-filter-dept');
     if (!filterDept) return;
 
-    const isGlobalAdmin = AppState.currentUser && ['super_admin', 'admin', 'hr', 'it_admin'].includes(AppState.currentUser.role);
+    const isGlobalAdmin = AppState.currentUser && (AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'admin');
     const isHod = AppState.currentUser && AppState.currentUser.role === 'hod';
     const currentVal = filterDept.value;
 
@@ -492,9 +492,33 @@ function renderDepartmentsView() {
     if (!container) return;
 
     container.innerHTML = '';
-    const departments = AppState.departments || [];
+    const allDepartments = AppState.departments || [];
+    const deptSearchQ = (document.getElementById('dept-view-search')?.value || '').trim().toLowerCase();
+    const departments = deptSearchQ
+        ? allDepartments.filter(dept => {
+            const deptTeams = (AppState.teams || []).filter(t => parseInt(t.department_id, 10) === parseInt(dept.id, 10));
+            const hay = [
+                dept.name || '',
+                dept.parent_name || '',
+                dept.hod_name || '',
+                dept.description || '',
+                ...deptTeams.map(t => t.name || '')
+            ].join(' ').toLowerCase();
+            return hay.includes(deptSearchQ);
+        })
+        : allDepartments;
 
     if (departments.length === 0) {
+        if (deptSearchQ && allDepartments.length > 0) {
+            container.innerHTML = `
+                <div style="grid-column: 1 / -1; text-align: center; padding: 36px; background: var(--bg-card-elevated); border-radius: var(--radius-md); border: 1px dashed var(--border-color);">
+                    <div style="font-size: 28px; margin-bottom: 6px;">🔍</div>
+                    <h4 style="margin: 0 0 4px 0; color: var(--text-main);">No Matching Departments</h4>
+                    <p style="margin: 0; font-size: 12.5px; color: var(--text-muted);">No departments, HODs, or teams match "${escapeHtml(deptSearchQ)}".</p>
+                </div>
+            `;
+            return;
+        }
         const canAddDept = AppState.currentUser && (AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'admin' || AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr') || AppState.currentUser.can_manage_hr);
         container.innerHTML = `
             <div style="grid-column: 1 / -1; text-align: center; padding: 40px; background: var(--bg-card-elevated); border-radius: var(--radius-md); border: 1px dashed var(--border-color);">
@@ -576,6 +600,8 @@ function renderDepartmentsView() {
                     <div>
                         <h4 style="margin: 0; font-size: 16px; color: var(--text-main); font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                             🏢 ${escapeHtml(dept.name)}
+                            ${dept.parent_name ? `<span style="font-size: 10.5px; background: rgba(59, 130, 246, 0.12); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.25); padding: 2px 7px; border-radius: 4px; font-weight: 700;">Sub-Unit of ${escapeHtml(dept.parent_name)}</span>` : ''}
+                            ${(!dept.parent_id && (dept.sub_dept_count || 0) > 0) ? `<span style="font-size: 10.5px; background: rgba(139, 92, 246, 0.12); color: #7c3aed; border: 1px solid rgba(139, 92, 246, 0.25); padding: 2px 7px; border-radius: 4px; font-weight: 700;">🏢 Parent Division (${dept.sub_dept_count} Sub-Units)</span>` : ''}
                         </h4>
                         ${dept.description ? `<p style="margin: 3px 0 0 0; font-size: 12px; color: var(--text-muted);">${escapeHtml(dept.description)}</p>` : ''}
                     </div>
@@ -1132,12 +1158,124 @@ document.addEventListener('click', (e) => {
     if (editDeptWrapper && editDeptMenu && !editDeptWrapper.contains(e.target)) {
         editDeptMenu.style.display = 'none';
     }
+
+    ['add', 'edit'].forEach(prefix => {
+        const pWrap = document.getElementById(`${prefix}-dept-parent-search-wrapper`);
+        const pMenu = document.getElementById(`${prefix}-dept-parent-dropdown-menu`);
+        if (pWrap && pMenu && !pWrap.contains(e.target)) {
+            pMenu.style.display = 'none';
+        }
+    });
 });
+
+let _deptParentOptionsCache = { add: [], edit: [] };
+
+function initDeptParentDropdown(prefix, selectedParentId, excludeDeptId = null) {
+    const hiddenInput = document.getElementById(`${prefix}-dept-parent`);
+    const selectedLabel = document.getElementById(`${prefix}-dept-parent-selected-name`);
+    const menu = document.getElementById(`${prefix}-dept-parent-dropdown-menu`);
+    const searchInput = document.getElementById(`${prefix}-dept-parent-search-input`);
+
+    if (menu) menu.style.display = 'none';
+    if (searchInput) searchInput.value = '';
+
+    const options = [];
+    (AppState.departments || []).forEach(d => {
+        if (prefix === 'add') {
+            if (!d.parent_id) options.push(d);
+        } else {
+            if (parseInt(d.id, 10) !== parseInt(excludeDeptId, 10) && parseInt(d.parent_id || 0, 10) !== parseInt(excludeDeptId, 10)) {
+                options.push(d);
+            }
+        }
+    });
+    _deptParentOptionsCache[prefix] = options;
+
+    const selIdStr = selectedParentId ? String(selectedParentId) : '';
+    if (hiddenInput) hiddenInput.value = selIdStr;
+
+    const matched = options.find(d => String(d.id) === selIdStr);
+    if (selectedLabel) {
+        selectedLabel.textContent = matched ? `🏢 ${matched.name}` : '🏢 None (Top-Level Department)';
+    }
+
+    renderDeptParentDropdownList(prefix, '');
+}
+
+function toggleDeptParentDropdown(prefix) {
+    const menu = document.getElementById(`${prefix}-dept-parent-dropdown-menu`);
+    const searchInput = document.getElementById(`${prefix}-dept-parent-search-input`);
+    if (!menu) return;
+    const isOpen = menu.style.display === 'block';
+    menu.style.display = isOpen ? 'none' : 'block';
+    if (!isOpen) {
+        if (searchInput) {
+            searchInput.value = '';
+            renderDeptParentDropdownList(prefix, '');
+            setTimeout(() => searchInput.focus(), 30);
+        }
+    }
+}
+
+function filterDeptParentDropdown(prefix, query) {
+    renderDeptParentDropdownList(prefix, query);
+}
+
+function renderDeptParentDropdownList(prefix, query = '') {
+    const listEl = document.getElementById(`${prefix}-dept-parent-dropdown-list`);
+    const currentVal = document.getElementById(`${prefix}-dept-parent`)?.value || '';
+    if (!listEl) return;
+
+    const q = (query || '').trim().toLowerCase();
+    const options = _deptParentOptionsCache[prefix] || [];
+    listEl.innerHTML = '';
+
+    // Always include "None (Top-Level)" option when search is empty or matches
+    if (!q || 'none top-level main department'.includes(q)) {
+        const noneItem = document.createElement('div');
+        const isSel = !currentVal;
+        noneItem.style.cssText = `padding: 7px 10px; border-radius: var(--radius-md); cursor: pointer; font-size: 12.5px; font-weight: ${isSel ? '700' : '600'}; color: ${isSel ? 'var(--primary)' : 'var(--text-muted)'}; background: ${isSel ? 'rgba(16, 185, 129, 0.1)' : 'transparent'}; display: flex; align-items: center; justify-content: space-between;`;
+        noneItem.innerHTML = `<span>🏢 None (Top-Level Department)</span>${isSel ? '<span>✓</span>' : ''}`;
+        noneItem.onmouseenter = () => { if (!isSel) noneItem.style.background = 'var(--bg-input)'; };
+        noneItem.onmouseleave = () => { if (!isSel) noneItem.style.background = 'transparent'; };
+        noneItem.onclick = () => selectDeptParentOption(prefix, '', '🏢 None (Top-Level Department)');
+        listEl.appendChild(noneItem);
+    }
+
+    const filtered = options.filter(d => !q || (d.name || '').toLowerCase().includes(q) || (d.hod_name || '').toLowerCase().includes(q));
+
+    if (filtered.length === 0 && q) {
+        listEl.innerHTML += '<div style="padding: 10px; text-align: center; font-size: 12px; color: var(--text-muted); font-style: italic;">No matching departments found</div>';
+        return;
+    }
+
+    filtered.forEach(d => {
+        const isSel = String(d.id) === String(currentVal);
+        const item = document.createElement('div');
+        item.style.cssText = `padding: 7px 10px; border-radius: var(--radius-md); cursor: pointer; font-size: 12.5px; font-weight: ${isSel ? '700' : '600'}; color: ${isSel ? 'var(--primary)' : 'var(--text-main)'}; background: ${isSel ? 'rgba(16, 185, 129, 0.1)' : 'transparent'}; display: flex; align-items: center; justify-content: space-between; gap: 8px;`;
+        const subMeta = d.hod_name ? `<small style="font-size: 10.5px; color: var(--text-muted); font-weight: 500;">HOD: ${escapeHtml(d.hod_name)}</small>` : '';
+        item.innerHTML = `<div style="display: flex; flex-direction: column; min-width: 0;"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🏢 ${escapeHtml(d.name)}</span>${subMeta}</div>${isSel ? '<span style="color: var(--primary); font-weight: 800;">✓</span>' : ''}`;
+        item.onmouseenter = () => { if (!isSel) item.style.background = 'var(--bg-input)'; };
+        item.onmouseleave = () => { if (!isSel) item.style.background = 'transparent'; };
+        item.onclick = () => selectDeptParentOption(prefix, String(d.id), `🏢 ${d.name}`);
+        listEl.appendChild(item);
+    });
+}
+
+function selectDeptParentOption(prefix, deptId, labelText) {
+    const hiddenInput = document.getElementById(`${prefix}-dept-parent`);
+    const selectedLabel = document.getElementById(`${prefix}-dept-parent-selected-name`);
+    const menu = document.getElementById(`${prefix}-dept-parent-dropdown-menu`);
+    if (hiddenInput) hiddenInput.value = deptId;
+    if (selectedLabel) selectedLabel.textContent = labelText;
+    if (menu) menu.style.display = 'none';
+}
 
 function openAddDepartmentModal() {
     const isSuperAdmin = AppState.currentUser && (AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'admin');
+    const isItCanManage = AppState.currentUser && AppState.currentUser.role === 'it_admin' && !!parseInt(AppState.currentUser.can_manage_employees || 0, 10);
     const isHr = AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr') || AppState.currentUser.can_manage_hr);
-    if (!isSuperAdmin && !isHr) {
+    if (!isSuperAdmin && !isHr && !isItCanManage) {
         showToast("Access Denied: Only Super Admin and HR can create departments. HODs can only create teams.", "error");
         return;
     }
@@ -1145,19 +1283,8 @@ function openAddDepartmentModal() {
     const form = document.getElementById('add-department-form');
     if (form) form.reset();
 
-    // Populate parent department dropdown
-    const parentSelect = document.getElementById('add-dept-parent');
-    if (parentSelect) {
-        parentSelect.innerHTML = '<option value="">🏢 None (Top-Level Division / Main Department)</option>';
-        (AppState.departments || []).forEach(d => {
-            if (!d.parent_id) {
-                const opt = document.createElement('option');
-                opt.value = d.id;
-                opt.textContent = `🏢 ${d.name}`;
-                parentSelect.appendChild(opt);
-            }
-        });
-    }
+    // Populate searchable parent department dropdown
+    initDeptParentDropdown('add', '', null);
 
     initAddDeptHodDropdown('');
 
@@ -1168,8 +1295,9 @@ async function handleSaveDepartmentSubmit(e) {
     if (e) e.preventDefault();
 
     const isSuperAdmin = AppState.currentUser && (AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'admin');
+    const isItCanManage = AppState.currentUser && AppState.currentUser.role === 'it_admin' && !!parseInt(AppState.currentUser.can_manage_employees || 0, 10);
     const isHr = AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr') || AppState.currentUser.can_manage_hr);
-    if (!isSuperAdmin && !isHr) {
+    if (!isSuperAdmin && !isHr && !isItCanManage) {
         showToast("Access Denied: Only Super Admin and HR can create departments. HODs can only create teams.", "error");
         return;
     }
@@ -1219,23 +1347,8 @@ function openEditDepartmentModal(deptId) {
     document.getElementById('edit-dept-name').value = dept.name;
     document.getElementById('edit-dept-description').value = dept.description || '';
 
-    // Populate parent department dropdown
-    const parentSelect = document.getElementById('edit-dept-parent');
-    if (parentSelect) {
-        parentSelect.innerHTML = '<option value="">🏢 None (Top-Level Division / Main Department)</option>';
-        (AppState.departments || []).forEach(d => {
-            // Cannot parent under itself or its own sub-units
-            if (parseInt(d.id, 10) !== parseInt(deptId, 10) && parseInt(d.parent_id || 0, 10) !== parseInt(deptId, 10)) {
-                const opt = document.createElement('option');
-                opt.value = d.id;
-                opt.textContent = `🏢 ${d.name}`;
-                if (parseInt(dept.parent_id || 0, 10) === parseInt(d.id, 10)) {
-                    opt.selected = true;
-                }
-                parentSelect.appendChild(opt);
-            }
-        });
-    }
+    // Populate searchable parent department dropdown
+    initDeptParentDropdown('edit', dept.parent_id || '', deptId);
 
     initEditDeptHodDropdown(dept.hod_id || '');
 
@@ -1332,7 +1445,6 @@ function openAddTeamModal(preselectedDeptId) {
     if (deptSelect) {
         deptSelect.innerHTML = '';
         const isSuperAdmin = AppState.currentUser && (AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'admin');
-        const isItCanManage = AppState.currentUser && AppState.currentUser.role === 'it_admin' && !!parseInt(AppState.currentUser.can_manage_employees || 0, 10);
         const isHr = AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr'));
         const isHod = AppState.currentUser && AppState.currentUser.role === 'hod';
         const userDeptId = AppState.currentUser ? parseInt(AppState.currentUser.department_id || 0, 10) : 0;
@@ -1340,10 +1452,10 @@ function openAddTeamModal(preselectedDeptId) {
 
         (AppState.departments || []).forEach(d => {
             const dId = parseInt(d.id, 10);
-            if (isSuperAdmin || isHr || isItCanManage || (isHod && managedDeptIds.includes(dId)) || dId === userDeptId) {
+            if (isSuperAdmin || isHr || (isHod && managedDeptIds.includes(dId)) || dId === userDeptId) {
                 const opt = document.createElement('option');
                 opt.value = d.id;
-                opt.textContent = d.name;
+                opt.textContent = d.parent_name ? `${d.name} (${d.parent_name} Sub-Unit)` : d.name;
                 if (preselectedDeptId && dId === parseInt(preselectedDeptId, 10)) {
                     opt.selected = true;
                 } else if (!preselectedDeptId && dId === userDeptId) {
@@ -1411,7 +1523,6 @@ function openEditTeamModal(teamId) {
     if (deptSelect) {
         deptSelect.innerHTML = '';
         const isSuperAdmin = AppState.currentUser && (AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'admin');
-        const isItCanManage = AppState.currentUser && AppState.currentUser.role === 'it_admin' && !!parseInt(AppState.currentUser.can_manage_employees || 0, 10);
         const isHr = AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr'));
         const isHod = AppState.currentUser && AppState.currentUser.role === 'hod';
         const userDeptId = AppState.currentUser ? parseInt(AppState.currentUser.department_id || 0, 10) : 0;
@@ -1419,10 +1530,10 @@ function openEditTeamModal(teamId) {
 
         (AppState.departments || []).forEach(d => {
             const dId = parseInt(d.id, 10);
-            if (isSuperAdmin || isHr || isItCanManage || (isHod && managedDeptIds.includes(dId)) || dId === userDeptId) {
+            if (isSuperAdmin || isHr || (isHod && managedDeptIds.includes(dId)) || dId === userDeptId) {
                 const opt = document.createElement('option');
                 opt.value = d.id;
-                opt.textContent = d.name;
+                opt.textContent = d.parent_name ? `${d.name} (${d.parent_name} Sub-Unit)` : d.name;
                 if (dId === parseInt(team.department_id, 10)) {
                     opt.selected = true;
                 }
@@ -1531,7 +1642,7 @@ function populateModalDeptTeamSelects(deptSelectId, teamSelectId, selectedDeptId
         (AppState.departments || []).forEach(d => {
             const opt = document.createElement('option');
             opt.value = d.id;
-            opt.textContent = `🏢 ${d.name}`;
+            opt.textContent = d.parent_name ? `🏢 ${d.name} (${d.parent_name} Sub-Unit)` : `🏢 ${d.name}`;
             if (selectedDeptId && parseInt(d.id, 10) === parseInt(selectedDeptId, 10)) {
                 opt.selected = true;
             }
