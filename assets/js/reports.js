@@ -77,7 +77,6 @@ function switchMatrixMainView(view) {
     const en = document.getElementById('matrix-view-entries');
     const bOv = document.getElementById('btn-mat-view-overview');
     const bEn = document.getElementById('btn-mat-view-entries');
-    const activeWrap = document.getElementById('matrix-active-only-wrap');
 
     if (ov) ov.style.display = (_matrixMainView === 'overview') ? '' : 'none';
     if (en) en.style.display = (_matrixMainView === 'entries') ? '' : 'none';
@@ -93,16 +92,16 @@ function switchMatrixMainView(view) {
             badge.style.color = '#059669';
         }
     }
-    if (activeWrap) activeWrap.style.display = (_matrixMainView === 'overview') ? 'inline-flex' : 'none';
 }
 window.switchMatrixMainView = switchMatrixMainView;
 
-function toggleMatrixActiveOnly() {
+function handleMatrixActivityFilterChange() {
     if (_matrixLastReportData) {
         renderEmployeeBreakdown(_matrixLastReportData);
     }
 }
-window.toggleMatrixActiveOnly = toggleMatrixActiveOnly;
+window.handleMatrixActivityFilterChange = handleMatrixActivityFilterChange;
+window.toggleMatrixActiveOnly = handleMatrixActivityFilterChange;
 
 function populateMatrixDeptFilter() {
     const sel = document.getElementById('matrix-dept-filter');
@@ -397,15 +396,21 @@ function renderEmployeeBreakdown(data) {
 
     tbody.innerHTML = '';
     const allEmps = data.employee_breakdown || [];
-    const activeOnly = !!document.getElementById('matrix-active-only-chk')?.checked;
-    const emps = activeOnly
-        ? allEmps.filter(e => (e.total || 0) > 0 || (e.tasks_total || 0) > 0)
-        : allEmps;
+    const activityMode = document.getElementById('matrix-emp-activity-filter')?.value || 'all';
+    const hasActivity = (e) => (e.total || 0) > 0 || (e.tasks_total || 0) > 0;
+    const emps = activityMode === 'active'
+        ? allEmps.filter(hasActivity)
+        : (activityMode === 'zero' ? allEmps.filter(e => !hasActivity(e)) : allEmps);
+
     const shownCountEl = document.getElementById('matrix-emp-shown-count');
     if (shownCountEl) {
-        shownCountEl.textContent = activeOnly
-            ? `${emps.length} active of ${allEmps.length} staff`
-            : `${emps.length} staff`;
+        if (activityMode === 'active') {
+            shownCountEl.textContent = `${emps.length} active of ${allEmps.length}`;
+        } else if (activityMode === 'zero') {
+            shownCountEl.textContent = `${emps.length} zero activity of ${allEmps.length}`;
+        } else {
+            shownCountEl.textContent = `${emps.length} staff`;
+        }
     }
     const colTotals = {};
     contentTypes.forEach(ct => colTotals[ct] = 0);
@@ -414,7 +419,10 @@ function renderEmployeeBreakdown(data) {
     let totalTasksAll = 0;
 
     if (emps.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="${contentTypes.length + 4}" style="text-align: center; padding: 24px; color: var(--text-muted);">No staff activity recorded in this date range.</td></tr>`;
+        const emptyMsg = activityMode === 'zero'
+            ? 'Great! Every staff member in this scope has recorded activity.'
+            : 'No staff activity recorded in this date range.';
+        tbody.innerHTML = `<tr><td colspan="${contentTypes.length + 4}" style="text-align: center; padding: 24px; color: var(--text-muted);">${emptyMsg}</td></tr>`;
         return;
     }
 
@@ -599,7 +607,12 @@ function printMatrixReport() {
     const ds = data.duty_summary || { active_employees: 0, total_sheets: 0, total_hours: 0 };
     const tasks = data.detailed_tasks || [];
     const sheets = data.detailed_sheet_entries || [];
-    const emps = data.employee_breakdown || [];
+    const allEmpsPrint = data.employee_breakdown || [];
+    const activityModePrint = document.getElementById('matrix-emp-activity-filter')?.value || 'all';
+    const hasActivityPrint = (e) => (e.total || 0) > 0 || (e.tasks_total || 0) > 0;
+    const emps = activityModePrint === 'active'
+        ? allEmpsPrint.filter(hasActivityPrint)
+        : (activityModePrint === 'zero' ? allEmpsPrint.filter(e => !hasActivityPrint(e)) : allEmpsPrint);
     const deptRows = data.department_matrix || [];
     const isSingleEmp = !!selEmp;
 

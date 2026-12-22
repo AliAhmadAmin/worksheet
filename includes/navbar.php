@@ -124,7 +124,7 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
     <nav class="sidebar-nav" id="app-sidebar-nav" data-portal="<?= htmlspecialchars($isGlobalAdmin ? 'super_admin' : $currentPortal) ?>">
     <?php if ($isGlobalAdmin): ?>
         <?php $activeNavPage = $currentPage ?? 'hr'; ?>
-        <!-- Executive & HR Category -->
+        <!-- Executive & HR Category (Daily Use) -->
         <div class="sidebar-nav-group">
             <div class="sidebar-nav-title">EXECUTIVE &amp; HR</div>
             <a href="hr.php" class="nav-btn <?= ($activeNavPage === 'hr') ? 'active' : '' ?>" data-tab="tab-hr" data-route="hr">
@@ -134,18 +134,6 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
             <a href="attendance.php" class="nav-btn <?= ($activeNavPage === 'attendance') ? 'active' : '' ?>" data-tab="tab-attendance" data-route="attendance">
                 <span class="nav-icon">👥</span>
                 <span class="nav-label">Staff Attendance</span>
-            </a>
-            <a href="roster.php" class="nav-btn <?= ($activeNavPage === 'roster') ? 'active' : '' ?>" data-tab="tab-roster" data-route="roster">
-                <span class="nav-icon">📅</span>
-                <span class="nav-label">Duty Roster</span>
-            </a>
-            <a href="payroll.php" class="nav-btn <?= ($activeNavPage === 'payroll') ? 'active' : '' ?>" data-tab="tab-hr-payroll" data-route="payroll">
-                <span class="nav-icon">💰</span>
-                <span class="nav-label">Payroll &amp; Salaries</span>
-            </a>
-            <a href="employees.php" class="nav-btn <?= ($activeNavPage === 'employees') ? 'active' : '' ?>" data-tab="tab-employees" data-route="employees">
-                <span class="nav-icon">📁</span>
-                <span class="nav-label">Staff Directory</span>
             </a>
         </div>
 
@@ -220,6 +208,23 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
             <a href="fines.php" class="nav-btn <?= ($activeNavPage === 'fines') ? 'active' : '' ?>" data-tab="tab-hr-fines" data-route="fines">
                 <span class="nav-icon">⚠️</span>
                 <span class="nav-label">Disciplinary &amp; Fines</span>
+            </a>
+        </div>
+
+        <!-- Administration & Finance (Periodic / Monthly) -->
+        <div class="sidebar-nav-group">
+            <div class="sidebar-nav-title">PEOPLE &amp; FINANCE</div>
+            <a href="roster.php" class="nav-btn <?= ($activeNavPage === 'roster') ? 'active' : '' ?>" data-tab="tab-roster" data-route="roster">
+                <span class="nav-icon">📅</span>
+                <span class="nav-label">Duty Roster</span>
+            </a>
+            <a href="payroll.php" class="nav-btn <?= ($activeNavPage === 'payroll') ? 'active' : '' ?>" data-tab="tab-hr-payroll" data-route="payroll">
+                <span class="nav-icon">💰</span>
+                <span class="nav-label">Payroll &amp; Salaries</span>
+            </a>
+            <a href="employees.php" class="nav-btn <?= ($activeNavPage === 'employees') ? 'active' : '' ?>" data-tab="tab-employees" data-route="employees">
+                <span class="nav-icon">📁</span>
+                <span class="nav-label">Staff Directory</span>
             </a>
         </div>
 
