@@ -386,11 +386,11 @@ function renderEmployeeBreakdown(data) {
 
     thead.innerHTML = `
         <tr>
-            <th style="width: 18%; text-align: left;">Department</th>
-            <th style="width: 22%; text-align: left;">Employee Name</th>
+            <th style="width: 1%; white-space: nowrap; text-align: left;">Department</th>
+            <th style="text-align: left; white-space: nowrap;">Employee Name</th>
             ${contentTypes.map(ct => `<th>${escapeHtml(ct)}</th>`).join('')}
-            <th class="col-total">Sheet Total</th>
-            <th style="width: 13%; text-align: center; background: #1d4ed8; color: #ffffff;">🎯 Tasks Done</th>
+            <th class="col-total" style="white-space: nowrap;">Sheet Total</th>
+            <th style="white-space: nowrap; text-align: center; background: #1d4ed8; color: #ffffff;">🎯 Tasks Done</th>
         </tr>
     `;
 
@@ -448,8 +448,8 @@ function renderEmployeeBreakdown(data) {
 
         const safeName = escapeHtml(emp.employee_name);
         tr.innerHTML = `
-            <td style="text-align: left; font-weight: 600;">${escapeHtml(emp.department_name || 'General')}</td>
-            <td style="text-align: left;">
+            <td style="text-align: left; font-weight: 600; white-space: nowrap;">${escapeHtml(emp.department_name || 'General')}</td>
+            <td style="text-align: left; white-space: nowrap;">
                 <a href="javascript:void(0)" onclick="selectMatrixEmployee('${emp.employee_id}', '👤 ${safeName.replace(/'/g, "\\'")}')" style="font-weight: 700; color: var(--text-main); text-decoration: none;" title="Click to filter full report for ${safeName}">${safeName}</a>
             </td>
             ${countsHtml}
@@ -642,8 +642,8 @@ function printMatrixReport() {
         empTAll += (e.tasks_total || 0);
         return `
             <tr>
-                <td style="text-align:left;">${esc(e.department_name || 'General')}</td>
-                <td style="text-align:left; font-weight:700;">${esc(e.employee_name)}</td>
+                <td style="text-align:left; white-space:nowrap;">${esc(e.department_name || 'General')}</td>
+                <td style="text-align:left; font-weight:700; white-space:nowrap;">${esc(e.employee_name)}</td>
                 ${cCells}
                 <td style="font-weight:800; background:#ecfdf5; color:#047857;">${e.total || 0}</td>
                 <td style="font-weight:800; color:#1d4ed8;">${e.tasks_completed || 0} / ${e.tasks_total || 0}</td>
@@ -784,11 +784,11 @@ function printMatrixReport() {
     <table>
         <thead>
             <tr>
-                <th style="text-align:left;">Department</th>
-                <th style="text-align:left;">Employee Name</th>
+                <th style="width:1%; white-space:nowrap; text-align:left;">Department</th>
+                <th style="text-align:left; white-space:nowrap;">Employee Name</th>
                 ${contentTypes.map(ct => `<th>${esc(ct)}</th>`).join('')}
-                <th style="background:#059669; color:#fff;">Sheet Total</th>
-                <th style="background:#1d4ed8; color:#fff;">Tasks Done</th>
+                <th style="background:#059669; color:#fff; white-space:nowrap;">Sheet Total</th>
+                <th style="background:#1d4ed8; color:#fff; white-space:nowrap;">Tasks Done</th>
             </tr>
         </thead>
         <tbody>

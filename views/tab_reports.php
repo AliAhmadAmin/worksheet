@@ -49,31 +49,9 @@
                         <input type="date" id="report-end-date" class="input-control" value="<?= date('Y-m-d') ?>" onchange="handleMatrixCustomDateChange()" style="border: none; background: transparent; padding: 2px 3px; font-size: 12px; width: 116px; height: 32px;">
                     </div>
 
-                    <button type="button" class="btn btn-outline" onclick="loadReports()" style="height: 36px; padding: 0 10px; font-size: 12px; font-weight: 700;" title="Refresh report">
-                        🔄
-                    </button>
-                    <button type="button" id="matrix-reset-emp-btn" class="btn btn-outline" onclick="clearMatrixEmployeeFilter()" style="display: none; height: 36px; padding: 0 10px; font-size: 11.5px; font-weight: 700; color: #dc2626; border-color: rgba(220, 38, 38, 0.3);" title="Reset employee filter">
-                        ✕ All Staff
-                    </button>
-
                     <button type="button" class="btn btn-primary" onclick="printMatrixReport()" style="margin-left: auto; height: 36px; padding: 0 14px; font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; white-space: nowrap;">
                         <span>🖨️</span> <span>Print Report</span>
                     </button>
-                </div>
-            </div>
-
-            <!-- Selected Employee Spotlight Bar (shown automatically when filtering by 1 employee) -->
-            <div id="matrix-selected-emp-banner" style="display: none; background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(37, 99, 235, 0.06)); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: var(--radius-lg); padding: 12px 18px; margin-bottom: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <div id="matrix-sel-emp-avatar" class="user-avatar" style="width: 40px; height: 40px; font-size: 16px; font-weight: 800; flex-shrink: 0;">👤</div>
-                    <div>
-                        <div id="matrix-sel-emp-name" style="font-size: 15px; font-weight: 800; color: var(--text-main);">Employee Name</div>
-                        <div id="matrix-sel-emp-meta" style="font-size: 12px; color: var(--text-muted);">Designation • Department</div>
-                    </div>
-                </div>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <button type="button" class="btn btn-outline" onclick="clearMatrixEmployeeFilter()" style="padding: 6px 12px; font-size: 12px; font-weight: 700;">← All Staff</button>
-                    <button type="button" class="btn btn-primary" onclick="printMatrixReport()" style="padding: 6px 14px; font-size: 12px; font-weight: 700;">🖨️ Print Employee Report</button>
                 </div>
             </div>
 
