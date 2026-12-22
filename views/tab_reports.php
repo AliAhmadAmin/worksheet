@@ -90,15 +90,6 @@
                         </div>
                         <div style="width: 36px; height: 36px; border-radius: 9px; background: rgba(139, 92, 246, 0.14); display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0;">📝</div>
                     </div>
-
-                    <div style="background: rgba(245, 158, 11, 0.06); border: 1px solid rgba(245, 158, 11, 0.22); border-radius: 10px; padding: 11px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-                        <div>
-                            <div style="font-size: 10px; font-weight: 800; color: #d97706; text-transform: uppercase; letter-spacing: 0.4px;">Duty Hours</div>
-                            <div id="matrix-kpi-duty-hours" style="font-size: 21px; font-weight: 800; color: #d97706; line-height: 1.2; margin-top: 2px;">0 hrs</div>
-                            <div id="matrix-kpi-active-emps" style="font-size: 11px; color: var(--text-muted); margin-top: 1px;">0 active staff</div>
-                        </div>
-                        <div style="width: 36px; height: 36px; border-radius: 9px; background: rgba(245, 158, 11, 0.14); display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0;">⏱️</div>
-                    </div>
                 </div>
             </div>
 

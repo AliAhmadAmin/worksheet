@@ -83,6 +83,16 @@ function switchMatrixMainView(view) {
     if (en) en.style.display = (_matrixMainView === 'entries') ? '' : 'none';
     if (bOv) bOv.className = (_matrixMainView === 'overview') ? 'btn btn-primary' : 'btn btn-outline';
     if (bEn) bEn.className = (_matrixMainView === 'entries') ? 'btn btn-primary' : 'btn btn-outline';
+    const badge = document.getElementById('mat-view-entries-badge');
+    if (badge) {
+        if (_matrixMainView === 'entries') {
+            badge.style.background = 'rgba(255, 255, 255, 0.25)';
+            badge.style.color = '#ffffff';
+        } else {
+            badge.style.background = 'rgba(16, 185, 129, 0.15)';
+            badge.style.color = '#059669';
+        }
+    }
     if (activeWrap) activeWrap.style.display = (_matrixMainView === 'overview') ? 'inline-flex' : 'none';
 }
 window.switchMatrixMainView = switchMatrixMainView;
@@ -546,7 +556,10 @@ function renderCombinedWorkLog(data) {
             `;
         } else {
             const sh = r.item;
-            const linkHtml = sh.link ? `<div style="margin-top: 3px;"><a href="${escapeHtml(sh.link)}" target="_blank" rel="noopener" style="font-size: 11px; color: var(--primary); word-break: break-all;">🔗 ${escapeHtml(sh.link.length > 60 ? sh.link.slice(0, 60) + '…' : sh.link)}</a></div>` : '';
+            const titleHtml = (sh.title && String(sh.title).trim())
+                ? `<div>${escapeHtml(sh.title)}</div>`
+                : '';
+            const linkHtml = sh.link ? `<div style="${titleHtml ? 'margin-top: 3px;' : ''}"><a href="${escapeHtml(sh.link)}" target="_blank" rel="noopener" style="font-size: 11px; color: var(--primary); word-break: break-all;">🔗 ${escapeHtml(sh.link.length > 60 ? sh.link.slice(0, 60) + '…' : sh.link)}</a></div>` : '';
             return `
                 <tr>
                     <td style="white-space: nowrap;"><strong>${escapeHtml(sh.sheet_date || '')}</strong><div style="font-size: 10.5px; color: var(--text-muted);">${escapeHtml(sh.time_slot || '')}</div></td>
@@ -556,7 +569,7 @@ function renderCombinedWorkLog(data) {
                         <div style="font-weight: 600; font-size: 12px;">${escapeHtml(sh.department || '-')}</div>
                         <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(sh.content_type || '-')}</div>
                     </td>
-                    <td>${escapeHtml(sh.title || '')}${linkHtml}</td>
+                    <td>${titleHtml}${linkHtml || (!titleHtml ? '<span style="color: var(--text-muted);">—</span>' : '')}</td>
                     <td style="text-align: center;"><span class="badge" style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); color: var(--text-main); font-weight: 700; font-size: 11px;">Qty: ${parseInt(sh.count_val || 1, 10)}</span></td>
                 </tr>
             `;
@@ -682,7 +695,7 @@ function printMatrixReport() {
         .title h1 { margin: 0; font-size: 18px; color: #0f172a; }
         .title p { margin: 2px 0 0; font-size: 12px; color: #475569; }
         .meta { text-align: right; font-size: 11.5px; color: #475569; }
-        .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
         .kpi { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; background: #f8fafc; }
         .kpi-label { font-size: 10px; text-transform: uppercase; font-weight: 700; color: #64748b; }
         .kpi-val { font-size: 18px; font-weight: 800; color: #0f172a; margin-top: 2px; }
@@ -732,11 +745,6 @@ function printMatrixReport() {
             <div class="kpi-label">WorkSheet Entries</div>
             <div class="kpi-val" style="color:#6d28d9;">${sheets.length}</div>
             <div class="kpi-sub">${ds.total_sheets} daily sheet(s)</div>
-        </div>
-        <div class="kpi">
-            <div class="kpi-label">Total Duty Hours</div>
-            <div class="kpi-val" style="color:#b45309;">${ds.total_hours} hrs</div>
-            <div class="kpi-sub">${ds.active_employees} active staff</div>
         </div>
     </div>
 

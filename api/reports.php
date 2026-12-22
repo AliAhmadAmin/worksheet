@@ -333,13 +333,13 @@ switch ($action) {
             }
         } catch (Exception $e) {}
 
-        // Query Detailed WorkSheet Entries in date range (for Combined Log & Print Report)
+        // Query Detailed WorkSheet Entries in date range (exclude empty draft rows & include custom_data fallback)
         $detailedSheetEntries = [];
         try {
             $sheetLimit = $filterEmpId ? 1000 : 400;
             $stmtEntries = $pdo->prepare("
                 SELECT se.id, ds.sheet_date, se.time_slot, se.content_type, se.department, se.title, se.link,
-                       COALESCE(se.count_val, 1) as count_val, se.created_at,
+                       se.custom_data, COALESCE(se.count_val, 1) as count_val, se.created_at,
                        e.id as employee_id, e.name as employee_name,
                        COALESCE(NULLIF(p.emp_code, ''), NULLIF(e.emp_code, '')) as emp_code,
                        d.name as employee_department, tm.name as team_name
@@ -351,11 +351,39 @@ switch ($action) {
                 LEFT JOIN teams tm ON e.team_id = tm.id
                 {$empWhere}
                   AND ds.sheet_date BETWEEN ? AND ?
+                  AND (
+                      TRIM(COALESCE(se.title, '')) != ''
+                      OR TRIM(COALESCE(se.link, '')) != ''
+                      OR (se.custom_data IS NOT NULL AND TRIM(se.custom_data) NOT IN ('', '{}', '[]', 'null'))
+                  )
                 ORDER BY ds.sheet_date DESC, se.id DESC
                 LIMIT {$sheetLimit}
             ");
             $stmtEntries->execute([$startDate, $endDate]);
-            $detailedSheetEntries = $stmtEntries->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            $rawSheetEntries = $stmtEntries->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            foreach ($rawSheetEntries as $seRow) {
+                $titleVal = trim((string)($seRow['title'] ?? ''));
+                $linkVal = trim((string)($seRow['link'] ?? ''));
+                if ($titleVal === '' && !empty($seRow['custom_data'])) {
+                    $cd = json_decode($seRow['custom_data'], true);
+                    if (is_array($cd)) {
+                        $parts = [];
+                        foreach ($cd as $ck => $cv) {
+                            $cvStr = is_scalar($cv) ? trim((string)$cv) : '';
+                            if ($cvStr !== '') {
+                                $parts[] = ucwords(str_replace('_', ' ', (string)$ck)) . ': ' . $cvStr;
+                            }
+                        }
+                        $titleVal = implode(' • ', $parts);
+                    }
+                }
+                if ($titleVal === '' && $linkVal === '') {
+                    continue; // Skip blank rows with empty custom_data objects
+                }
+                $seRow['title'] = $titleVal;
+                unset($seRow['custom_data']);
+                $detailedSheetEntries[] = $seRow;
+            }
         } catch (Exception $e) {}
 
         foreach ($empRaw as $r) {
