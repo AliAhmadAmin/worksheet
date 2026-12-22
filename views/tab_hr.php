@@ -369,125 +369,84 @@ $activeHrTab = $currentPage ?? 'hr';
             </div>
         </div>
 
-        <!-- ROW 1: LIVE ATTENDANCE OVERVIEW (Department Attendance + Today's Workforce Pulse) -->
-        <div class="hr-analytics-grid" style="display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(305px, 1fr); gap: 16px; margin-bottom: 16px; align-items: stretch;">
-
-            <!-- Panel 1: Department Attendance (2-Column Progress Grid) -->
-            <div class="worksheet-card hr-exec-panel" style="padding: 16px 18px; display: flex; flex-direction: column;">
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);">
-                    <div style="display: flex; align-items: center; gap: 9px;">
-                        <span class="hr-sec-icon" style="background: rgba(99, 102, 241, 0.12); color: #4f46e5;">
-                            <svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/></svg>
-                        </span>
-                        <h3 style="font-size: 14.5px; font-weight: 800; color: var(--text-main); margin: 0;">Department Attendance</h3>
-                    </div>
+        <!-- ROW 1: FULL-WIDTH LANDSCAPE DEPARTMENT ATTENDANCE -->
+        <div class="worksheet-card hr-exec-panel" style="padding: 16px 18px; margin-bottom: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);">
+                <div style="display: flex; align-items: center; gap: 9px;">
+                    <span class="hr-sec-icon" style="background: rgba(99, 102, 241, 0.12); color: #4f46e5;">
+                        <svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/></svg>
+                    </span>
+                    <h3 style="font-size: 14.5px; font-weight: 800; color: var(--text-main); margin: 0;">Department Attendance</h3>
+                </div>
+                <div style="display: flex; align-items: center; gap: 12px;">
                     <div class="hr-pill-tabs" style="padding: 2px;">
-                        <button type="button" id="hr-dept-mode-active" class="hr-inbox-tab active" style="padding: 3px 8px; font-size: 10.5px;" onclick="setHrDeptChartMode('active')">Active</button>
-                        <button type="button" id="hr-dept-mode-all" class="hr-inbox-tab" style="padding: 3px 8px; font-size: 10.5px;" onclick="setHrDeptChartMode('all')">All</button>
+                        <button type="button" id="hr-dept-mode-active" class="hr-inbox-tab active" style="padding: 3px 10px; font-size: 10.5px;" onclick="setHrDeptChartMode('active')">Active</button>
+                        <button type="button" id="hr-dept-mode-all" class="hr-inbox-tab" style="padding: 3px 10px; font-size: 10.5px;" onclick="setHrDeptChartMode('all')">All</button>
                     </div>
-                </div>
-
-                <div id="hr-dash-dept-attendance-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 14px; align-content: start; max-height: 225px; overflow-y: auto; padding-right: 4px; flex: 1;">
-                    <!-- Populated dynamically -->
+                    <a href="attendance.php" style="font-size: 11.5px; font-weight: 700; color: var(--primary); text-decoration: none;">Live Roster →</a>
                 </div>
             </div>
 
-            <!-- Panel 2: Today's Workforce Pulse Donut -->
-            <div class="worksheet-card hr-exec-panel" style="padding: 16px 18px; display: flex; flex-direction: column; justify-content: space-between;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);">
-                    <div style="display: flex; align-items: center; gap: 9px;">
-                        <span class="hr-sec-icon" style="background: rgba(59, 130, 246, 0.12); color: #2563eb;">
-                            <svg viewBox="0 0 24 24"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
-                        </span>
-                        <h3 style="font-size: 14.5px; font-weight: 800; color: var(--text-main); margin: 0;">Today's Workforce Pulse</h3>
-                    </div>
-                    <a href="attendance.php" style="font-size: 11px; font-weight: 700; color: var(--primary); text-decoration: none;">Live Roster →</a>
-                </div>
-
-                <div id="hr-chart-workforce-donut" style="display: flex; align-items: center; gap: 16px; flex: 1;">
-                    <div style="width: 100%; text-align: center; color: var(--text-muted); font-size: 12px;">Loading pulse...</div>
-                </div>
+            <div id="hr-dash-dept-attendance-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 18px; align-content: start; max-height: 260px; overflow-y: auto; padding-right: 4px;">
+                <!-- Populated dynamically -->
             </div>
-
         </div>
 
-        <!-- ROW 2: ACTION FEED (Approvals Inbox + Notice Board) -->
-        <div class="hr-ops-grid" style="display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(305px, 1fr); gap: 16px; margin-bottom: 16px; align-items: stretch;">
-
-            <!-- Unified Approvals Inbox -->
-            <div class="worksheet-card hr-exec-panel" style="padding: 16px 18px; display: flex; flex-direction: column;">
-                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);">
-                    <div style="display: flex; align-items: center; gap: 9px; flex-wrap: wrap;">
-                        <span class="hr-sec-icon" style="background: rgba(245, 158, 11, 0.14); color: #d97706;">
-                            <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                        </span>
-                        <h3 style="font-size: 14.5px; font-weight: 800; color: var(--text-main); margin: 0;">Approvals Inbox</h3>
-                        <div class="hr-pill-tabs">
-                            <button type="button" id="hr-inbox-tab-leaves" class="hr-inbox-tab active" onclick="switchHrInboxTab('leaves')">
-                                <span>Leaves</span>
-                                <span id="hr-inbox-badge-leaves" class="tab-count">0</span>
-                            </button>
-                            <button type="button" id="hr-inbox-tab-loans" class="hr-inbox-tab" onclick="switchHrInboxTab('loans')">
-                                <span>Loans</span>
-                                <span id="hr-inbox-badge-loans" class="tab-count">0</span>
-                            </button>
-                            <button type="button" id="hr-inbox-tab-claims" class="hr-inbox-tab" onclick="switchHrInboxTab('claims')">
-                                <span>Claims</span>
-                                <span id="hr-inbox-badge-claims" class="tab-count">0</span>
-                            </button>
-                            <button type="button" id="hr-inbox-tab-punches" class="hr-inbox-tab" onclick="switchHrInboxTab('punches')">
-                                <span>Punches</span>
-                                <span id="hr-inbox-badge-punches" class="tab-count">0</span>
-                            </button>
-                        </div>
+        <!-- ROW 2: FULL-WIDTH LANDSCAPE APPROVALS INBOX -->
+        <div class="worksheet-card hr-exec-panel" style="padding: 16px 18px; margin-bottom: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);">
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <span class="hr-sec-icon" style="background: rgba(245, 158, 11, 0.14); color: #d97706;">
+                        <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                    </span>
+                    <h3 style="font-size: 14.5px; font-weight: 800; color: var(--text-main); margin: 0;">Approvals Inbox</h3>
+                    <div class="hr-pill-tabs">
+                        <button type="button" id="hr-inbox-tab-leaves" class="hr-inbox-tab active" onclick="switchHrInboxTab('leaves')">
+                            <span>Leaves</span>
+                            <span id="hr-inbox-badge-leaves" class="tab-count">0</span>
+                        </button>
+                        <button type="button" id="hr-inbox-tab-loans" class="hr-inbox-tab" onclick="switchHrInboxTab('loans')">
+                            <span>Loans</span>
+                            <span id="hr-inbox-badge-loans" class="tab-count">0</span>
+                        </button>
+                        <button type="button" id="hr-inbox-tab-claims" class="hr-inbox-tab" onclick="switchHrInboxTab('claims')">
+                            <span>Claims</span>
+                            <span id="hr-inbox-badge-claims" class="tab-count">0</span>
+                        </button>
+                        <button type="button" id="hr-inbox-tab-punches" class="hr-inbox-tab" onclick="switchHrInboxTab('punches')">
+                            <span>Punches</span>
+                            <span id="hr-inbox-badge-punches" class="tab-count">0</span>
+                        </button>
                     </div>
-                    <a id="hr-inbox-view-all-link" href="leaves.php" style="font-size: 11.5px; font-weight: 700; color: var(--primary); text-decoration: none;">
-                        View All →
-                    </a>
                 </div>
-
-                <!-- Pane 1: Pending Leaves -->
-                <div id="hr-dash-pending-list" style="display: flex; flex-direction: column; gap: 2px; max-height: 295px; overflow-y: auto; padding-right: 2px;">
-                    <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px;">Loading pending requests...</div>
-                </div>
-
-                <!-- Pane 2: Pending Advances & Loans -->
-                <div id="hr-dash-pending-loans-list" style="display: none; flex-direction: column; gap: 2px; max-height: 295px; overflow-y: auto; padding-right: 2px;">
-                    <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px;">Loading loan requests...</div>
-                </div>
-
-                <!-- Pane 3: Pending Fuel & Food Claims -->
-                <div id="hr-dash-pending-claims-list" style="display: none; flex-direction: column; gap: 2px; max-height: 295px; overflow-y: auto; padding-right: 2px;">
-                    <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px;">Loading pending claims...</div>
-                </div>
-
-                <!-- Pane 4: Pending Missed Punch Corrections -->
-                <div id="hr-dash-pending-punches-list" style="display: none; flex-direction: column; gap: 2px; max-height: 295px; overflow-y: auto; padding-right: 2px;">
-                    <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px;">Loading punch correction requests...</div>
-                </div>
+                <a id="hr-inbox-view-all-link" href="leaves.php" style="font-size: 11.5px; font-weight: 700; color: var(--primary); text-decoration: none;">
+                    View All →
+                </a>
             </div>
 
-            <!-- Notice Board & Alerts -->
-            <div class="worksheet-card hr-exec-panel" style="padding: 16px 18px; display: flex; flex-direction: column;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <span class="hr-sec-icon" style="background: rgba(239, 68, 68, 0.11); color: #dc2626;">
-                            <svg viewBox="0 0 24 24"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
-                        </span>
-                        <h3 style="font-size: 14.5px; font-weight: 800; color: var(--text-main); margin: 0;">Notice Board</h3>
-                    </div>
-                    <button type="button" class="btn btn-outline admin-only" style="font-size: 10.5px; padding: 3px 9px; font-weight: 700; border-radius: 7px;" onclick="openCreateNoticeModal()">+ Post</button>
-                </div>
-
-                <div id="hr-dash-notices-list" style="display: flex; flex-direction: column; gap: 7px; max-height: 295px; overflow-y: auto; flex: 1;">
-                    <div style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 14px;">Loading...</div>
-                </div>
+            <!-- Pane 1: Pending Leaves -->
+            <div id="hr-dash-pending-list" style="display: flex; flex-direction: column; gap: 2px; max-height: 310px; overflow-y: auto; padding-right: 2px;">
+                <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px;">Loading pending requests...</div>
             </div>
 
+            <!-- Pane 2: Pending Advances & Loans -->
+            <div id="hr-dash-pending-loans-list" style="display: none; flex-direction: column; gap: 2px; max-height: 310px; overflow-y: auto; padding-right: 2px;">
+                <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px;">Loading loan requests...</div>
+            </div>
+
+            <!-- Pane 3: Pending Fuel & Food Claims -->
+            <div id="hr-dash-pending-claims-list" style="display: none; flex-direction: column; gap: 2px; max-height: 310px; overflow-y: auto; padding-right: 2px;">
+                <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px;">Loading pending claims...</div>
+            </div>
+
+            <!-- Pane 4: Pending Missed Punch Corrections -->
+            <div id="hr-dash-pending-punches-list" style="display: none; flex-direction: column; gap: 2px; max-height: 310px; overflow-y: auto; padding-right: 2px;">
+                <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px;">Loading punch correction requests...</div>
+            </div>
         </div>
 
-        <!-- ROW 3: BALANCED 2-CARD MONTHLY INSIGHTS (Leave Analytics + Loans & Fines Pulse) -->
-        <div class="hr-footer-grid" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch;">
+        <!-- ROW 3: COMPACT 3-CARD EXECUTIVE INSIGHTS FOOTER -->
+        <div class="hr-footer-grid" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch;">
 
             <!-- Card 1: Leave Utilization Bar + Today's On-Leave Chips -->
             <div class="worksheet-card hr-exec-panel" style="padding: 16px 18px; display: flex; flex-direction: column; justify-content: space-between;">
@@ -563,6 +522,23 @@ $activeHrTab = $currentPage ?? 'hr';
                             <div id="hr-dash-month-fines-cnt" style="font-size: 10.5px; color: var(--text-muted); margin-top: 2px;">0 penalties</div>
                         </a>
                     </div>
+                </div>
+            </div>
+
+            <!-- Card 3: Notice Board & Alerts -->
+            <div class="worksheet-card hr-exec-panel" style="padding: 16px 18px; display: flex; flex-direction: column;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span class="hr-sec-icon" style="background: rgba(239, 68, 68, 0.11); color: #dc2626;">
+                            <svg viewBox="0 0 24 24"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+                        </span>
+                        <h3 style="font-size: 14px; font-weight: 800; color: var(--text-main); margin: 0;">Notice Board</h3>
+                    </div>
+                    <button type="button" class="btn btn-outline admin-only" style="font-size: 10.5px; padding: 3px 9px; font-weight: 700; border-radius: 7px;" onclick="openCreateNoticeModal()">+ Post</button>
+                </div>
+
+                <div id="hr-dash-notices-list" style="display: flex; flex-direction: column; gap: 7px; max-height: 155px; overflow-y: auto; flex: 1;">
+                    <div style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 14px;">Loading...</div>
                 </div>
             </div>
 
