@@ -60,9 +60,17 @@
                 <div style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 16px; margin-bottom: 20px;">
                     <div style="display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px;">
                         <!-- Live Search Input -->
-                        <div style="flex: 1; min-width: 200px;">
+                        <div style="flex: 1; min-width: 190px;">
                             <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">🔍 Search</label>
                             <input type="text" id="task-search-input" class="input-control" placeholder="Search person, code, designation, title..." oninput="handleTaskSearchInput(this.value)" style="padding: 7px 11px; font-size: 12.5px; height: 38px; border-radius: 6px; width: 100%;">
+                        </div>
+
+                        <!-- Department Filter -->
+                        <div class="admin-only" style="flex: 0 0 185px;">
+                            <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">🏢 Department</label>
+                            <select id="task-filter-dept" class="input-control" onchange="loadAssignedTasks()" style="font-size: 12.5px; font-weight: 600; padding: 0 10px; height: 38px; border-radius: 6px; width: 100%;">
+                                <option value="">🏢 All Departments</option>
+                            </select>
                         </div>
 
                         <!-- Date From -->
@@ -129,13 +137,12 @@
                     <table class="interactive-table">
                         <thead>
                             <tr>
-                                <th style="width: 15%;" id="th-task-person">Assigned To</th>
-                                <th style="width: 20%;">Task Title</th>
-                                <th style="width: 25%;">Description & Link</th>
-                                <th style="width: 10%;">Assigned</th>
-                                <th style="width: 10%;">Completed</th>
-                                <th style="width: 10%;">Status</th>
-                                <th style="width: 10%; text-align: center;" id="th-task-actions">Actions</th>
+                                <th style="width: 1%; white-space: nowrap; min-width: 175px;" id="th-task-person">Assigned To</th>
+                                <th style="text-align: left;">Task &amp; Details</th>
+                                <th style="width: 1%; white-space: nowrap;">Assigned</th>
+                                <th style="width: 1%; white-space: nowrap;">Completed</th>
+                                <th style="width: 1%; white-space: nowrap;">Status</th>
+                                <th style="width: 1%; white-space: nowrap; text-align: right;" id="th-task-actions">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="admin-tasks-tbody">

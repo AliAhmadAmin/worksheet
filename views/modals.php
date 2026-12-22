@@ -296,7 +296,7 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
 
     <!-- MODAL: PERSON'S TASKS LIST -->
     <div id="person-tasks-modal" class="modal-overlay">
-        <div class="modal-card modal-card-xl" style="max-width: 1120px; width: 95%;">
+        <div class="modal-card modal-card-xl" style="max-width: 980px; width: 95%;">
             <div class="modal-header" style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-color); padding: 14px 20px; flex-wrap: wrap; gap: 12px;">
                 <div style="display: flex; align-items: center; gap: 12px;">
                     <div id="person-tasks-avatar" class="admin-inspector-avatar" style="width: 44px; height: 44px; font-size: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #2563eb; color: #fff; font-weight: 800; flex-shrink: 0;">👤</div>
@@ -322,7 +322,7 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;" id="person-tasks-kpi-pills">
                     <!-- Clickable status filter pills dynamically populated -->
                 </div>
-                <div style="position: relative; min-width: 210px; flex: 0 1 260px;">
+                <div style="position: relative; min-width: 210px; flex: 0 1 250px;">
                     <input type="text" id="person-tasks-search-input" class="input-control" placeholder="🔍 Search tasks..." oninput="filterPersonTasksModal()" autocomplete="off" style="width: 100%; height: 32px; padding: 0 10px; font-size: 12px; background: var(--bg-card); border-radius: 7px;">
                 </div>
             </div>
@@ -332,11 +332,12 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                     <table class="interactive-table" style="margin: 0; border-radius: 0;">
                         <thead>
                             <tr>
-                                <th style="text-align: left; padding-left: 20px;">Task &amp; Details</th>
+                                <th style="text-align: left; padding-left: 18px;">Task &amp; Details</th>
+                                <th style="width: 1%; white-space: nowrap;">Assigned By</th>
                                 <th style="width: 1%; white-space: nowrap;">Assigned</th>
                                 <th style="width: 1%; white-space: nowrap;">Completed</th>
                                 <th style="width: 1%; white-space: nowrap;">Status</th>
-                                <th style="width: 1%; white-space: nowrap; text-align: right; padding-right: 20px;">Actions</th>
+                                <th style="width: 1%; white-space: nowrap; text-align: right; padding-right: 18px;">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="person-tasks-tbody">

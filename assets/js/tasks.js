@@ -102,22 +102,33 @@ function renderPathLinkHtml(rawLink, isCompact = false) {
     const isWebUrl = cleanLink.startsWith('http://') || cleanLink.startsWith('https://');
 
     if (isWebUrl) {
+        let hostLabel = 'Open Link';
+        try {
+            const u = new URL(cleanLink);
+            hostLabel = u.hostname.replace(/^www\./, '');
+            if (hostLabel.length > 26) hostLabel = hostLabel.slice(0, 24) + '…';
+        } catch (e) {}
         return `
-            <div style="display: inline-flex; align-items: center; gap: 4px; max-width: 100%;">
-                <a href="${escapeHtml(cleanLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding: 2px 8px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; color: var(--primary); border-color: rgba(59, 130, 246, 0.4); text-decoration: none; border-radius: var(--radius-sm); font-weight: 600;" title="${escapeHtml(cleanLink)}">
-                    🔗 <span>Open Link</span>
+            <div style="display: inline-flex; align-items: center; gap: 4px; max-width: 100%; background: rgba(37, 99, 235, 0.07); border: 1px solid rgba(37, 99, 235, 0.22); border-radius: 6px; padding: 2px 4px 2px 8px;">
+                <a href="${escapeHtml(cleanLink)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" style="font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px; color: #2563eb; text-decoration: none; font-weight: 700; white-space: nowrap;" title="${escapeHtml(cleanLink)}">
+                    🔗 <span>${escapeHtml(hostLabel)}</span> <span style="font-size: 10px; opacity: 0.7;">↗</span>
                 </a>
+                <button type="button" data-path="${escapeHtml(cleanLink)}" onclick="event.stopPropagation(); handleCopyButtonClick(this)" style="background: var(--bg-card); border: 1px solid rgba(37, 99, 235, 0.25); color: #2563eb; padding: 1px 6px; font-size: 10.5px; border-radius: 4px; font-weight: 700; cursor: pointer;" title="Copy link">📋</button>
             </div>
         `;
     } else {
-        // Windows Local Path or Shared Network Drive
+        // Windows Local Path or Shared Network Drive (show compact readable tail + full path on hover)
         const fileUrl = 'file:///' + cleanLink.replace(/\\/g, '/');
+        const parts = cleanLink.split(/[\\/]+/).filter(Boolean);
+        const displayPath = parts.length > 3
+            ? `${parts[0]}\\…\\${parts.slice(-2).join('\\')}`
+            : cleanLink;
         return `
-            <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: var(--radius-sm); padding: 3px 8px; max-width: 100%;">
-                <a href="${escapeHtml(fileUrl)}" target="_blank" data-path="${escapeHtml(cleanLink)}" onclick="handleLocalPathClick(event, this)" style="font-size: 11.5px; font-weight: 600; color: var(--primary); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: ${isCompact ? '160px' : '320px'}; cursor: pointer;" title="Click to copy & open: ${escapeHtml(cleanLink)}">
-                    📁 <span style="font-family: 'JetBrains Mono', monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(cleanLink)}</span>
+            <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(16, 185, 129, 0.07); border: 1px solid rgba(16, 185, 129, 0.26); border-radius: 6px; padding: 2px 4px 2px 8px; max-width: 100%;">
+                <a href="${escapeHtml(fileUrl)}" target="_blank" data-path="${escapeHtml(cleanLink)}" onclick="handleLocalPathClick(event, this)" style="font-size: 11.5px; font-weight: 600; color: #047857; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: ${isCompact ? '170px' : '310px'}; cursor: pointer;" title="${escapeHtml(cleanLink)}">
+                    📁 <span style="font-family: 'JetBrains Mono', monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(displayPath)}</span>
                 </a>
-                <button type="button" class="btn btn-outline" data-path="${escapeHtml(cleanLink)}" style="padding: 1px 6px; font-size: 10.5px; border-radius: 4px; font-weight: 700; cursor: pointer; border-color: var(--primary); color: var(--primary); flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px;" onclick="event.stopPropagation(); handleCopyButtonClick(this)" title="Copy clean path to clipboard">
+                <button type="button" data-path="${escapeHtml(cleanLink)}" style="background: var(--bg-card); border: 1px solid rgba(16, 185, 129, 0.35); color: #059669; padding: 1px 7px; font-size: 10.5px; border-radius: 4px; font-weight: 700; cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px;" onclick="event.stopPropagation(); handleCopyButtonClick(this)" title="Copy full path: ${escapeHtml(cleanLink)}">
                     📋 <span>Copy</span>
                 </button>
             </div>
@@ -194,13 +205,33 @@ function openOrCopyLocalPath(path, e) {
     copyPathToClipboard(clean);
 }
 
+function populateTaskDepartmentFilter() {
+    const sel = document.getElementById('task-filter-dept');
+    if (!sel) return;
+    const depts = (typeof AppState !== 'undefined' && Array.isArray(AppState.departments)) ? AppState.departments : [];
+    if (depts.length === 0) return;
+    const curVal = sel.value;
+    let html = '<option value="">🏢 All Departments</option>';
+    depts.forEach(d => {
+        const isSub = d.parent_id && parseInt(d.parent_id, 10) > 0;
+        html += `<option value="${d.id}">${isSub ? '  ↳ ' : ''}${escapeHtml(d.name)}</option>`;
+    });
+    sel.innerHTML = html;
+    if (curVal && Array.from(sel.options).some(o => o.value === curVal)) {
+        sel.value = curVal;
+    }
+}
+window.populateTaskDepartmentFilter = populateTaskDepartmentFilter;
+
 async function loadAssignedTasks() {
+    populateTaskDepartmentFilter();
     const listContainer = document.getElementById('employee-task-list');
     const adminTbody = document.getElementById('admin-tasks-tbody');
     const countBadge = document.getElementById('pending-task-badge');
 
     const statusFilter = document.getElementById('task-filter-status')?.value || '';
     const empFilter = document.getElementById('task-filter-emp')?.value || '';
+    const deptFilter = document.getElementById('task-filter-dept')?.value || '';
     const dateFrom = document.getElementById('task-filter-from')?.value || '';
     const dateTo = document.getElementById('task-filter-to')?.value || '';
     const scopeVal = TaskState.currentScope || 'my_dept';
@@ -211,6 +242,7 @@ async function loadAssignedTasks() {
     let url = `api/tasks.php?action=get_tasks&scope=${encodeURIComponent(scopeVal)}`;
     if (statusFilter) url += `&status=${encodeURIComponent(statusFilter)}`;
     if (empFilter) url += `&employee_id=${encodeURIComponent(empFilter)}`;
+    if (deptFilter) url += `&department_id=${encodeURIComponent(deptFilter)}`;
     if (dateFrom && dateTo) {
         url += `&date_from=${encodeURIComponent(dateFrom)}&date_to=${encodeURIComponent(dateTo)}`;
     } else if (dateFrom) {
@@ -398,6 +430,9 @@ function resetTaskFilters() {
     if (fromEl) fromEl.value = '';
     const toEl = document.getElementById('task-filter-to');
     if (toEl) toEl.value = '';
+
+    const deptSelect = document.getElementById('task-filter-dept');
+    if (deptSelect) deptSelect.value = '';
 
     const statusSelect = document.getElementById('task-filter-status');
     if (statusSelect) statusSelect.value = '';
@@ -1326,14 +1361,29 @@ function refreshPersonTasksModal(empId) {
     tbody.innerHTML = '';
 
     if (allEmpTasks.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-dim); padding: 44px 20px;">No tasks assigned to <strong>${escapeHtml(emp.name)}</strong> currently. Click <strong>➕ Assign Task</strong> above to assign one.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-dim); padding: 44px 20px;">No tasks assigned to <strong>${escapeHtml(emp.name)}</strong> currently. Click <strong>➕ Assign Task</strong> above to assign one.</td></tr>`;
         return;
     }
 
     if (visibleTasks.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-dim); padding: 36px 20px;">No tasks match the current filter.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-dim); padding: 36px 20px;">No tasks match the current filter.</td></tr>`;
         return;
     }
+
+    const formatDurationTaken = (startStr, endStr) => {
+        if (!startStr || !endStr) return '';
+        const s = new Date(String(startStr).replace(' ', 'T'));
+        const e = new Date(String(endStr).replace(' ', 'T'));
+        if (isNaN(s.getTime()) || isNaN(e.getTime()) || e <= s) return '';
+        const totalMins = Math.round((e - s) / 60000);
+        if (totalMins < 60) return `${Math.max(1, totalMins)}m`;
+        const hrs = Math.floor(totalMins / 60);
+        const mins = totalMins % 60;
+        if (hrs < 24) return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
+        const days = Math.floor(hrs / 24);
+        const remHrs = hrs % 24;
+        return remHrs > 0 ? `${days}d ${remHrs}h` : `${days}d`;
+    };
 
     visibleTasks.forEach(t => {
         const tr = document.createElement('tr');
@@ -1341,6 +1391,7 @@ function refreshPersonTasksModal(empId) {
         const isInProgress = t.status === 'in_progress';
         const assignedShort = formatTaskDateTimeShort(t.created_at);
         const completedShort = formatTaskDateTimeShort(t.completed_at);
+        const durationStr = isCompleted ? formatDurationTaken(t.created_at, t.completed_at) : '';
 
         if (isCompleted) {
             tr.style.background = 'rgba(16, 185, 129, 0.025)';
@@ -1356,19 +1407,26 @@ function refreshPersonTasksModal(empId) {
                 ? 'background: rgba(37, 99, 235, 0.08); border-color: rgba(37, 99, 235, 0.35); color: #1d4ed8;'
                 : 'background: rgba(245, 158, 11, 0.1); border-color: rgba(245, 158, 11, 0.38); color: #b45309;');
 
+        const assignerName = t.assigner_name || 'Management';
+        const assignerDept = t.assigner_dept_name || t.department_name || '';
+
         tr.innerHTML = `
-            <td style="padding: 11px 14px 11px 20px; vertical-align: middle;">
+            <td style="padding: 10px 12px 10px 18px; vertical-align: middle;">
                 <div style="font-weight: 700; font-size: 13.5px; color: ${isCompleted ? '#64748b' : 'var(--text-main)'}; cursor: pointer; line-height: 1.35; ${isCompleted ? 'text-decoration: line-through;' : ''}" onclick="openViewTaskModal(${t.id})" title="Click to view complete details">
                     ${escapeHtml(t.title)}
                 </div>
                 ${t.description ? `
-                    <div style="font-size: 12px; color: var(--text-muted); margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; cursor: pointer;" onclick="openViewTaskModal(${t.id})" title="${escapeHtml(t.description)}">
+                    <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; cursor: pointer;" onclick="openViewTaskModal(${t.id})" title="${escapeHtml(t.description)}">
                         ${escapeHtml(t.description)}
                     </div>
                 ` : ''}
-                ${t.link ? `<div style="margin-top: 6px;">${renderPathLinkHtml(t.link, false)}</div>` : ''}
+                ${t.link ? `<div style="margin-top: 5px;">${renderPathLinkHtml(t.link, false)}</div>` : ''}
             </td>
-            <td style="white-space: nowrap; vertical-align: middle; padding: 11px 12px;">
+            <td style="white-space: nowrap; vertical-align: middle; padding: 10px 10px;">
+                <div style="font-weight: 700; font-size: 12px; color: var(--text-main);">${escapeHtml(assignerName)}</div>
+                ${assignerDept ? `<div style="font-size: 10.5px; color: var(--text-muted);">${escapeHtml(assignerDept)}</div>` : ''}
+            </td>
+            <td style="white-space: nowrap; vertical-align: middle; padding: 10px 10px;">
                 ${assignedShort ? `
                     <div style="line-height: 1.3;">
                         <div style="font-weight: 700; font-size: 12px; color: var(--text-main);">${escapeHtml(assignedShort.date)}</div>
@@ -1376,37 +1434,30 @@ function refreshPersonTasksModal(empId) {
                     </div>
                 ` : `<span style="color: var(--text-dim); font-size: 12px;">—</span>`}
             </td>
-            <td style="white-space: nowrap; vertical-align: middle; padding: 11px 12px;">
+            <td style="white-space: nowrap; vertical-align: middle; padding: 10px 10px;">
                 ${isCompleted && completedShort ? `
                     <div style="line-height: 1.3; color: #059669;">
                         <div style="font-weight: 700; font-size: 12px;">${escapeHtml(completedShort.date)}</div>
                         <div style="font-size: 10.5px; font-family: 'JetBrains Mono', monospace; opacity: 0.9;">${escapeHtml(completedShort.time)}</div>
+                        ${durationStr ? `<span style="display: inline-block; margin-top: 2px; font-size: 10px; font-weight: 700; background: rgba(16, 185, 129, 0.12); color: #047857; padding: 1px 6px; border-radius: 4px;">⏱️ ${escapeHtml(durationStr)}</span>` : ''}
                     </div>
                 ` : `
                     <span style="font-size: 12.5px; color: var(--text-dim); font-weight: 600;">—</span>
                 `}
             </td>
-            <td style="white-space: nowrap; vertical-align: middle; padding: 11px 10px;">
-                <select class="input-control" style="font-size: 12px; padding: 5px 28px 5px 10px; font-weight: 700; width: 142px; min-width: 142px; height: 32px; border-radius: 7px; cursor: pointer; ${statusSelectStyle}" onchange="updateTaskStatus(${t.id}, this.value)">
+            <td style="white-space: nowrap; vertical-align: middle; padding: 10px 8px;">
+                <select class="input-control" style="font-size: 12px; padding: 4px 28px 4px 9px; font-weight: 700; width: 152px; min-width: 152px; height: 32px; border-radius: 7px; cursor: pointer; ${statusSelectStyle}" onchange="updateTaskStatus(${t.id}, this.value)">
                     <option value="pending" ${t.status === 'pending' ? 'selected' : ''}>⏳ Pending</option>
                     <option value="in_progress" ${t.status === 'in_progress' ? 'selected' : ''}>⚡ In Progress</option>
                     <option value="completed" ${t.status === 'completed' ? 'selected' : ''}>✅ Completed</option>
                 </select>
             </td>
-            <td style="white-space: nowrap; vertical-align: middle; padding: 11px 20px 11px 10px;">
+            <td style="white-space: nowrap; vertical-align: middle; padding: 10px 18px 10px 8px;">
                 <div style="display: flex; align-items: center; gap: 5px; justify-content: flex-end; white-space: nowrap;">
                     ${waBadge}
                     <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11.5px; border-radius: 6px;" onclick="openViewTaskModal(${t.id})" title="View Details">
                         👁️
                     </button>
-                    ${canEdit ? `
-                        <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11.5px; border-radius: 6px;" onclick="openEditTaskModal(${t.id})" title="Edit Task">
-                            ✏️
-                        </button>
-                        <button type="button" class="btn-icon-del" style="padding: 4px 7px; font-size: 11.5px; border-radius: 6px;" onclick="deleteTask(${t.id})" title="Delete Task">
-                            🗑️
-                        </button>
-                    ` : ''}
                 </div>
             </td>
         `;
@@ -1457,62 +1508,86 @@ function renderAdminTaskList(tasks) {
 
     tbody.innerHTML = '';
     if (filteredTasks.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-dim); padding: 30px;">No assigned tasks matching your filters.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-dim); padding: 34px;">No assigned tasks matching your filters.</td></tr>';
         return;
     }
+
+    const formatDurationTakenList = (startStr, endStr) => {
+        if (!startStr || !endStr) return '';
+        const s = new Date(String(startStr).replace(' ', 'T'));
+        const e = new Date(String(endStr).replace(' ', 'T'));
+        if (isNaN(s.getTime()) || isNaN(e.getTime()) || e <= s) return '';
+        const totalMins = Math.round((e - s) / 60000);
+        if (totalMins < 60) return `${Math.max(1, totalMins)}m`;
+        const hrs = Math.floor(totalMins / 60);
+        const mins = totalMins % 60;
+        if (hrs < 24) return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
+        const days = Math.floor(hrs / 24);
+        const remHrs = hrs % 24;
+        return remHrs > 0 ? `${days}d ${remHrs}h` : `${days}d`;
+    };
 
     filteredTasks.forEach(t => {
         const tr = document.createElement('tr');
         const isCompleted = t.status === 'completed';
+        const isInProgress = t.status === 'in_progress';
         const assignedShort = formatTaskDateTimeShort(t.created_at);
         const completedShort = formatTaskDateTimeShort(t.completed_at);
+        const durationStr = isCompleted ? formatDurationTakenList(t.created_at, t.completed_at) : '';
+
+        if (isCompleted) {
+            tr.style.background = 'rgba(16, 185, 129, 0.025)';
+        }
 
         const waBadge = (t.whatsapp_sent == 1)
-            ? `<span title="${escapeHtml(t.whatsapp_status || 'Sent via WhatsApp')}" style="color: #10b981; font-size: 10px; font-weight: 700; background: rgba(16, 185, 129, 0.1); padding: 1px 5px; border-radius: 3px; display: inline-flex; align-items: center; gap: 3px;">💬 Sent</span>`
-            : `<button type="button" onclick="event.stopPropagation(); resendTaskWhatsApp(${t.id})" class="btn btn-outline" style="padding: 1px 6px; font-size: 9.5px; border-color: rgba(16, 185, 129, 0.4); color: #10b981; border-radius: 3px;" title="Send WhatsApp notification now">💬 Send WA</button>`;
+            ? `<span title="${escapeHtml(t.whatsapp_status || 'Sent via WhatsApp')}" style="color: #059669; font-size: 10.5px; font-weight: 700; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.25); padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 3px;">💬 Sent</span>`
+            : `<button type="button" onclick="event.stopPropagation(); resendTaskWhatsApp(${t.id})" class="btn btn-outline" style="padding: 3px 8px; font-size: 10.5px; font-weight: 700; border-color: rgba(16, 185, 129, 0.4); color: #059669; border-radius: 6px; white-space: nowrap;" title="Send WhatsApp notification now">💬 WA</button>`;
 
-        const empDeptBadge = t.employee_dept_name 
-            ? `<span style="display: inline-block; background: rgba(59, 130, 246, 0.1); color: var(--primary); font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 3px; text-transform: uppercase;">🏢 ${escapeHtml(t.employee_dept_name)}</span>` 
+        const empDeptBadge = t.employee_dept_name
+            ? `<span style="display: inline-block; background: rgba(16, 185, 129, 0.1); color: #059669; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; text-transform: uppercase;">${escapeHtml(t.employee_dept_name)}</span>`
             : '';
 
         const assignerBadge = t.assigner_name
-            ? `<div style="font-size: 10.5px; color: var(--text-dim); margin-top: 3px;">By: <strong style="color: var(--text-muted);">${escapeHtml(t.assigner_name)}</strong> <span style="opacity: 0.85;">(${escapeHtml(t.assigner_dept_name || t.department_name || 'Dept')})</span></div>`
+            ? `<div style="font-size: 10.5px; color: var(--text-muted); margin-top: 3px; white-space: nowrap;">By: <strong style="color: var(--text-main);">${escapeHtml(t.assigner_name)}</strong></div>`
             : '';
 
-        // For regular employees: Display who assigned it (HOD / Admin)
-        // For Admin / HOD: Display who the task was assigned to
         const personColHtml = !canAssign ? `
-            <div style="font-weight: 700; color: var(--text-main); font-size: 12.5px;">${escapeHtml(t.assigner_name || 'Management')}</div>
+            <div style="font-weight: 700; color: var(--text-main); font-size: 12.5px; white-space: nowrap;">${escapeHtml(t.assigner_name || 'Management')}</div>
             <div style="margin-top: 3px;">
-                <span style="display: inline-block; background: rgba(59, 130, 246, 0.1); color: var(--primary); font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 3px;">🏢 ${escapeHtml(t.assigner_dept_name || t.department_name || 'Management')}</span>
+                <span style="display: inline-block; background: rgba(16, 185, 129, 0.1); color: #059669; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px;">${escapeHtml(t.assigner_dept_name || t.department_name || 'Management')}</span>
             </div>
         ` : `
-            <div style="font-weight: 700; color: var(--text-main); font-size: 12.5px;">${escapeHtml(t.employee_name || 'Unassigned')}</div>
+            <div style="font-weight: 700; color: var(--text-main); font-size: 12.5px; white-space: nowrap;">${escapeHtml(t.employee_name || 'Unassigned')}</div>
             ${empDeptBadge ? `<div style="margin-top: 3px;">${empDeptBadge}</div>` : ''}
             ${assignerBadge}
         `;
 
-        // Actions column: employee gets View + Add to Sheet; admin gets WA + View + Edit + Delete
+        const statusSelectStyle = isCompleted
+            ? 'background: rgba(16, 185, 129, 0.1); border-color: rgba(16, 185, 129, 0.35); color: #047857;'
+            : (isInProgress
+                ? 'background: rgba(37, 99, 235, 0.08); border-color: rgba(37, 99, 235, 0.35); color: #1d4ed8;'
+                : 'background: rgba(245, 158, 11, 0.1); border-color: rgba(245, 158, 11, 0.38); color: #b45309;');
+
         const actionsHtml = !canAssign ? `
-            <div style="display: flex; align-items: center; gap: 6px; justify-content: center; white-space: nowrap;">
-                <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; display: inline-flex; align-items: center; gap: 3px;" onclick="openViewTaskModal(${t.id})" title="View Details">
+            <div style="display: flex; align-items: center; gap: 5px; justify-content: flex-end; white-space: nowrap;">
+                <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; border-radius: 6px; display: inline-flex; align-items: center; gap: 3px;" onclick="openViewTaskModal(${t.id})" title="View Details">
                     👁️ View
                 </button>
-                <button type="button" class="btn btn-primary" onclick="convertTaskToSheetEntry(${t.id})" style="padding: 4px 9px; font-size: 11px; font-weight: 700; border-radius: var(--radius-sm); white-space: nowrap;" title="Add task directly into today's worksheet">
+                <button type="button" class="btn btn-primary" onclick="convertTaskToSheetEntry(${t.id})" style="padding: 4px 9px; font-size: 11px; font-weight: 700; border-radius: 6px; white-space: nowrap;" title="Add task directly into today's worksheet">
                     + Add to Sheet
                 </button>
             </div>
         ` : `
-            <div style="display: flex; align-items: center; gap: 4px; justify-content: center; white-space: nowrap;">
+            <div style="display: flex; align-items: center; gap: 5px; justify-content: flex-end; white-space: nowrap;">
                 ${waBadge}
-                <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px;" onclick="openViewTaskModal(${t.id})" title="View Details">
+                <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11.5px; border-radius: 6px;" onclick="openViewTaskModal(${t.id})" title="View Details">
                     👁️
                 </button>
                 ${canEdit ? `
-                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px;" onclick="openEditTaskModal(${t.id})" title="Edit Task">
+                    <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11.5px; border-radius: 6px;" onclick="openEditTaskModal(${t.id})" title="Edit Task">
                         ✏️
                     </button>
-                    <button type="button" class="btn-icon-del" style="padding: 4px 6px; font-size: 11.5px;" onclick="deleteTask(${t.id})" title="Delete Task">
+                    <button type="button" class="btn-icon-del" style="padding: 4px 7px; font-size: 11.5px; border-radius: 6px;" onclick="deleteTask(${t.id})" title="Delete Task">
                         🗑️
                     </button>
                 ` : ''}
@@ -1520,46 +1595,45 @@ function renderAdminTaskList(tasks) {
         `;
 
         tr.innerHTML = `
-            <td>${personColHtml}</td>
-            <td>
-                <div style="font-weight: 700; font-size: 13px; color: var(--primary); cursor: pointer; ${isCompleted ? 'text-decoration: line-through; opacity: 0.75;' : ''}" onclick="openViewTaskModal(${t.id})" title="Click to view complete details">
+            <td style="vertical-align: middle; white-space: nowrap;">${personColHtml}</td>
+            <td style="vertical-align: middle;">
+                <div style="font-weight: 700; font-size: 13.5px; color: ${isCompleted ? '#64748b' : 'var(--text-main)'}; cursor: pointer; line-height: 1.35; ${isCompleted ? 'text-decoration: line-through;' : ''}" onclick="openViewTaskModal(${t.id})" title="Click to view complete details">
                     ${escapeHtml(t.title)}
                 </div>
-            </td>
-            <td>
                 ${t.description ? `
-                    <div style="font-size: 12.5px; color: var(--text-main); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; cursor: pointer;" onclick="openViewTaskModal(${t.id})" title="Click to view full description: ${escapeHtml(t.description)}">
+                    <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; cursor: pointer;" onclick="openViewTaskModal(${t.id})" title="${escapeHtml(t.description)}">
                         ${escapeHtml(t.description)}
                     </div>
-                ` : `<div style="color: var(--text-dim); font-size: 11.5px; font-style: italic;">No description</div>`}
-                ${t.link ? `<div style="margin-top: 6px;">${renderPathLinkHtml(t.link, false)}</div>` : ''}
+                ` : ''}
+                ${t.link ? `<div style="margin-top: 5px;">${renderPathLinkHtml(t.link, false)}</div>` : ''}
             </td>
-            <td>
+            <td style="vertical-align: middle; white-space: nowrap;">
                 ${assignedShort ? `
-                    <div style="line-height: 1.25;">
-                        <div style="font-weight: 700; font-size: 11.5px; color: var(--text-main);">${escapeHtml(assignedShort.date)}</div>
-                        <div style="font-size: 10.5px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace;">${escapeHtml(assignedShort.time)}</div>
+                    <div style="line-height: 1.3;">
+                        <div style="font-weight: 700; font-size: 12px; color: var(--text-main);">${escapeHtml(assignedShort.date)}</div>
+                        <div style="font-size: 10.5px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">${escapeHtml(assignedShort.time)}</div>
                     </div>
-                ` : `<span style="color: var(--text-dim); font-size: 11.5px;">—</span>`}
+                ` : `<span style="color: var(--text-dim); font-size: 12px;">—</span>`}
             </td>
-            <td>
+            <td style="vertical-align: middle; white-space: nowrap;">
                 ${isCompleted && completedShort ? `
-                    <div style="line-height: 1.25; color: #10b981;">
-                        <div style="font-weight: 700; font-size: 11.5px;">${escapeHtml(completedShort.date)}</div>
-                        <div style="font-size: 10.5px; font-family: 'JetBrains Mono', monospace;">${escapeHtml(completedShort.time)}</div>
+                    <div style="line-height: 1.3; color: #059669;">
+                        <div style="font-weight: 700; font-size: 12px;">${escapeHtml(completedShort.date)}</div>
+                        <div style="font-size: 10.5px; font-family: 'JetBrains Mono', monospace; opacity: 0.9;">${escapeHtml(completedShort.time)}</div>
+                        ${durationStr ? `<span style="display: inline-block; margin-top: 2px; font-size: 10px; font-weight: 700; background: rgba(16, 185, 129, 0.12); color: #047857; padding: 1px 6px; border-radius: 4px;">⏱️ ${escapeHtml(durationStr)}</span>` : ''}
                     </div>
                 ` : `
-                    <span style="font-size: 13px; color: var(--text-dim); font-weight: 600;">—</span>
+                    <span style="font-size: 12.5px; color: var(--text-dim); font-weight: 600;">—</span>
                 `}
             </td>
-            <td>
-                <select class="input-control" style="font-size: 11.5px; padding: 4px 8px; font-weight: 700; width: 100%; min-width: 115px; border-radius: var(--radius-sm); cursor: pointer;" onchange="updateTaskStatus(${t.id}, this.value)">
+            <td style="vertical-align: middle; white-space: nowrap;">
+                <select class="input-control" style="font-size: 12px; padding: 4px 28px 4px 9px; font-weight: 700; width: 152px; min-width: 152px; height: 32px; border-radius: 7px; cursor: pointer; ${statusSelectStyle}" onchange="updateTaskStatus(${t.id}, this.value)">
                     <option value="pending" ${t.status === 'pending' ? 'selected' : ''}>⏳ Pending</option>
                     <option value="in_progress" ${t.status === 'in_progress' ? 'selected' : ''}>⚡ In Progress</option>
                     <option value="completed" ${t.status === 'completed' ? 'selected' : ''}>✅ Completed</option>
                 </select>
             </td>
-            <td>${actionsHtml}</td>
+            <td style="vertical-align: middle; white-space: nowrap;">${actionsHtml}</td>
         `;
         tbody.appendChild(tr);
     });

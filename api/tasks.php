@@ -100,8 +100,10 @@ switch ($action) {
                 foreach ($directDeptIds as $dId) { $baseParams[] = $dId; }
                 foreach ($directDeptIds as $dId) { $baseParams[] = $dId; }
                 $baseParams[] = $currentUserId;
-            } elseif (!empty($deptFilter)) {
-                $baseWhere .= " AND (t.department_id = ? OR e.department_id = ?)";
+            }
+
+            if (!empty($deptFilter) && $deptFilter !== 'all') {
+                $baseWhere .= " AND (e.department_id = ? OR t.department_id = ?)";
                 $baseParams[] = (int)$deptFilter;
                 $baseParams[] = (int)$deptFilter;
             }
