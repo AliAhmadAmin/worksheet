@@ -44,9 +44,12 @@ function normalizeMatrixContentType($cType) {
 
 switch ($action) {
     case 'matrix':
-        // Determine target department
+        // Determine target department & optional employee filter
         $reqDept = $_GET['department_id'] ?? 'all';
+        $reqEmp = $_GET['employee_id'] ?? 'all';
         $filterDeptId = null;
+        $filterEmpId = null;
+
         if ($reqDept !== 'all' && (int)$reqDept > 0) {
             $reqDeptId = (int)$reqDept;
             if ($isSuperAdmin || in_array($reqDeptId, $managedDeptIds)) {
@@ -54,9 +57,22 @@ switch ($action) {
             }
         }
 
+        if ($reqEmp !== 'all' && (int)$reqEmp > 0) {
+            $candEmpId = (int)$reqEmp;
+            $stmtChkE = $pdo->prepare("SELECT id, name, designation, emp_code, department_id FROM employees WHERE id = ?");
+            $stmtChkE->execute([$candEmpId]);
+            $candEmp = $stmtChkE->fetch(PDO::FETCH_ASSOC);
+            if ($candEmp && ($isSuperAdmin || in_array((int)$candEmp['department_id'], $managedDeptIds, true) || $candEmpId === (int)$currentUserId)) {
+                $filterEmpId = $candEmpId;
+                if (!$filterDeptId && !empty($candEmp['department_id'])) {
+                    $targetDeptId = (int)$candEmp['department_id'];
+                }
+            }
+        }
+
         if ($filterDeptId) {
             $targetDeptId = $filterDeptId;
-        } else {
+        } elseif (empty($targetDeptId)) {
             $targetDeptId = (!empty($managedDeptIds)) ? $managedDeptIds[0] : (isset($_GET['department_id']) && (int)$_GET['department_id'] > 0 ? (int)$_GET['department_id'] : $userDeptId);
         }
         if ($targetDeptId <= 0) $targetDeptId = 2;
@@ -106,7 +122,10 @@ switch ($action) {
             WHERE ds.sheet_date BETWEEN ? AND ?
         ";
         $sqlParams = [$startDate, $endDate];
-        if ($filterDeptId) {
+        if ($filterEmpId) {
+            $sql .= " AND e.id = ?";
+            $sqlParams[] = $filterEmpId;
+        } elseif ($filterDeptId) {
             $sql .= " AND e.department_id = ?";
             $sqlParams[] = $filterDeptId;
         } elseif (!$isSuperAdmin && !empty($managedDeptIds)) {
@@ -209,7 +228,9 @@ switch ($action) {
         }
 
         // 4. Build Team & Employee Breakdown
-        if ($filterDeptId) {
+        if ($filterEmpId) {
+            $empWhere = "WHERE e.is_active = 1 AND e.id = " . intval($filterEmpId);
+        } elseif ($filterDeptId) {
             $empWhere = "WHERE e.is_active = 1 AND e.department_id = " . intval($filterDeptId);
         } elseif (!$isSuperAdmin && !empty($managedDeptIds)) {
             $inDStr = implode(',', array_map('intval', $managedDeptIds));
@@ -239,38 +260,102 @@ switch ($action) {
 
         $empMap = [];
 
-        // Pre-initialize active employees for this department
-        $allEmps = $pdo->query("SELECT e.id, e.name, t.name as team_name FROM employees e LEFT JOIN teams t ON e.team_id = t.id {$empWhere} ORDER BY t.id ASC, e.name ASC")->fetchAll();
+        // Pre-initialize active employees for this scope
+        $allEmps = $pdo->query("
+            SELECT e.id, e.name, e.designation, COALESCE(NULLIF(p.emp_code, ''), NULLIF(e.emp_code, '')) as emp_code,
+                   d.name as department_name, t.name as team_name
+            FROM employees e
+            LEFT JOIN hr_employee_profiles p ON p.employee_id = e.id
+            LEFT JOIN departments d ON e.department_id = d.id
+            LEFT JOIN teams t ON e.team_id = t.id
+            {$empWhere}
+            ORDER BY COALESCE(d.name, 'ZZZ') ASC, e.name ASC
+        ")->fetchAll();
         foreach ($allEmps as $emp) {
             $empMap[$emp['id']] = [
                 'employee_id' => (int)$emp['id'],
+                'emp_code' => $emp['emp_code'] ?? '',
+                'designation' => $emp['designation'] ?? '',
+                'department_name' => $emp['department_name'] ?? 'General',
                 'team_name' => $emp['team_name'] ?? 'General',
                 'employee_name' => $emp['name'],
                 'counts' => array_fill_keys($contentTypes, 0),
                 'total' => 0,
-                'mistakes_count' => 0
+                'tasks_total' => 0,
+                'tasks_completed' => 0,
+                'tasks_in_progress' => 0,
+                'tasks_pending' => 0
             ];
         }
 
-        // Query mistakes count for employees in the selected date range
-        $mistakesMap = [];
-        $totalMistakesInReport = 0;
+        // Query Tasks performance & detailed task entries in date range
+        $tasksSummary = ['total' => 0, 'completed' => 0, 'in_progress' => 0, 'pending' => 0];
+        $detailedTasks = [];
         try {
-            $stmtMReport = $pdo->prepare("
-                SELECT em.employee_id, COUNT(*) as cnt 
-                FROM employee_mistakes em 
-                JOIN employees e ON em.employee_id = e.id 
-                {$empWhere} AND em.mistake_date BETWEEN ? AND ? 
-                GROUP BY em.employee_id
+            $taskLimit = $filterEmpId ? 1000 : 400;
+            $stmtTasks = $pdo->prepare("
+                SELECT tk.id, tk.assigned_to, tk.title, tk.description, tk.link, tk.content_type, tk.department,
+                       tk.priority, tk.status, tk.due_date, tk.completed_at, tk.created_at,
+                       e.name as employee_name, COALESCE(NULLIF(p.emp_code, ''), NULLIF(e.emp_code, '')) as emp_code,
+                       d.name as employee_department, tm.name as team_name,
+                       ab.name as assigned_by_name
+                FROM tasks tk
+                JOIN employees e ON tk.assigned_to = e.id
+                LEFT JOIN hr_employee_profiles p ON p.employee_id = e.id
+                LEFT JOIN departments d ON e.department_id = d.id
+                LEFT JOIN teams tm ON e.team_id = tm.id
+                LEFT JOIN employees ab ON tk.assigned_by = ab.id
+                {$empWhere}
+                  AND (
+                      DATE(tk.created_at) BETWEEN ? AND ?
+                      OR (tk.completed_at IS NOT NULL AND DATE(tk.completed_at) BETWEEN ? AND ?)
+                  )
+                ORDER BY COALESCE(tk.completed_at, tk.created_at) DESC, tk.id DESC
+                LIMIT {$taskLimit}
             ");
-            $stmtMReport->execute([$startDate, $endDate]);
-            $mistakesMap = $stmtMReport->fetchAll(PDO::FETCH_KEY_PAIR) ?: [];
-            foreach ($mistakesMap as $eId => $mCount) {
+            $stmtTasks->execute([$startDate, $endDate, $startDate, $endDate]);
+            $detailedTasks = $stmtTasks->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+            foreach ($detailedTasks as $tk) {
+                $eId = (int)$tk['assigned_to'];
+                $st = strtolower($tk['status'] ?? 'pending');
+                $tasksSummary['total']++;
+                if ($st === 'completed') $tasksSummary['completed']++;
+                elseif ($st === 'in_progress') $tasksSummary['in_progress']++;
+                else $tasksSummary['pending']++;
+
                 if (isset($empMap[$eId])) {
-                    $empMap[$eId]['mistakes_count'] = (int)$mCount;
+                    $empMap[$eId]['tasks_total']++;
+                    if ($st === 'completed') $empMap[$eId]['tasks_completed']++;
+                    elseif ($st === 'in_progress') $empMap[$eId]['tasks_in_progress']++;
+                    else $empMap[$eId]['tasks_pending']++;
                 }
-                $totalMistakesInReport += (int)$mCount;
             }
+        } catch (Exception $e) {}
+
+        // Query Detailed WorkSheet Entries in date range (for Combined Log & Print Report)
+        $detailedSheetEntries = [];
+        try {
+            $sheetLimit = $filterEmpId ? 1000 : 400;
+            $stmtEntries = $pdo->prepare("
+                SELECT se.id, ds.sheet_date, se.time_slot, se.content_type, se.department, se.title, se.link,
+                       COALESCE(se.count_val, 1) as count_val, se.created_at,
+                       e.id as employee_id, e.name as employee_name,
+                       COALESCE(NULLIF(p.emp_code, ''), NULLIF(e.emp_code, '')) as emp_code,
+                       d.name as employee_department, tm.name as team_name
+                FROM sheet_entries se
+                JOIN daily_sheets ds ON se.sheet_id = ds.id
+                JOIN employees e ON ds.employee_id = e.id
+                LEFT JOIN hr_employee_profiles p ON p.employee_id = e.id
+                LEFT JOIN departments d ON e.department_id = d.id
+                LEFT JOIN teams tm ON e.team_id = tm.id
+                {$empWhere}
+                  AND ds.sheet_date BETWEEN ? AND ?
+                ORDER BY ds.sheet_date DESC, se.id DESC
+                LIMIT {$sheetLimit}
+            ");
+            $stmtEntries->execute([$startDate, $endDate]);
+            $detailedSheetEntries = $stmtEntries->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } catch (Exception $e) {}
 
         foreach ($empRaw as $r) {
@@ -307,7 +392,10 @@ switch ($action) {
             WHERE ds.sheet_date BETWEEN ? AND ?
         ";
         $dutyParams = [$startDate, $endDate];
-        if ($filterDeptId) {
+        if ($filterEmpId) {
+            $dutySql .= " AND e.id = ?";
+            $dutyParams[] = $filterEmpId;
+        } elseif ($filterDeptId) {
             $dutySql .= " AND e.department_id = ?";
             $dutyParams[] = $filterDeptId;
         } elseif (!$isSuperAdmin && !empty($managedDeptIds)) {
@@ -353,13 +441,17 @@ switch ($action) {
             'end_date' => $endDate,
             'target_department_id' => $targetDeptId,
             'filter_department_id' => $filterDeptId,
+            'filter_employee_id' => $filterEmpId,
+            'selected_employee' => ($filterEmpId && isset($empMap[$filterEmpId])) ? $empMap[$filterEmpId] : null,
             'content_types' => $contentTypes,
             'department_matrix' => array_values($deptMatrix),
             'column_totals' => $colTotals,
             'grand_total' => $grandTotal,
             'all_time_content' => $allTimeContent,
-            'total_mistakes' => $totalMistakesInReport,
+            'tasks_summary' => $tasksSummary,
             'employee_breakdown' => array_values($empMap),
+            'detailed_tasks' => $detailedTasks,
+            'detailed_sheet_entries' => $detailedSheetEntries,
             'duty_summary' => [
                 'active_employees' => (int)($dutySummary['active_employees'] ?? 0),
                 'total_sheets' => (int)($dutySummary['total_sheets'] ?? 0),
@@ -374,11 +466,22 @@ switch ($action) {
         $output = fopen('php://output', 'w');
 
         $reqDept = $_GET['department_id'] ?? 'all';
+        $reqEmp = $_GET['employee_id'] ?? 'all';
         $filterDeptId = null;
+        $filterEmpId = null;
         if ($reqDept !== 'all' && (int)$reqDept > 0) {
             $reqDeptId = (int)$reqDept;
             if ($isSuperAdmin || in_array($reqDeptId, $managedDeptIds)) {
                 $filterDeptId = $reqDeptId;
+            }
+        }
+        if ($reqEmp !== 'all' && (int)$reqEmp > 0) {
+            $candEmpId = (int)$reqEmp;
+            $stmtChkE = $pdo->prepare("SELECT id, department_id FROM employees WHERE id = ?");
+            $stmtChkE->execute([$candEmpId]);
+            $candEmp = $stmtChkE->fetch(PDO::FETCH_ASSOC);
+            if ($candEmp && ($isSuperAdmin || in_array((int)$candEmp['department_id'], $managedDeptIds, true) || $candEmpId === (int)$currentUserId)) {
+                $filterEmpId = $candEmpId;
             }
         }
 
@@ -416,7 +519,10 @@ switch ($action) {
             WHERE ds.sheet_date BETWEEN ? AND ?
         ";
         $deptSqlParams = [$startDate, $endDate];
-        if ($filterDeptId) {
+        if ($filterEmpId) {
+            $deptSql .= " AND e.id = ?";
+            $deptSqlParams[] = $filterEmpId;
+        } elseif ($filterDeptId) {
             $deptSql .= " AND e.department_id = ?";
             $deptSqlParams[] = $filterDeptId;
         } elseif (!$isSuperAdmin && !empty($managedDeptIds)) {
@@ -508,9 +614,11 @@ switch ($action) {
 
         fputcsv($output, []);
         fputcsv($output, ['Team & Employee Performance Breakdown']);
-        fputcsv($output, array_merge(['Team', 'Employee Name'], $contentTypes, ['Total', 'Mistakes']));
+        fputcsv($output, array_merge(['Team', 'Employee Name'], $contentTypes, ['Sheet Total', 'Tasks Done', 'Total Tasks']));
 
-        if ($filterDeptId) {
+        if ($filterEmpId) {
+            $empExportWhere = "WHERE e.is_active = 1 AND e.id = " . intval($filterEmpId);
+        } elseif ($filterDeptId) {
             $empExportWhere = "WHERE e.is_active = 1 AND e.department_id = " . intval($filterDeptId);
         } elseif (!$isSuperAdmin && !empty($managedDeptIds)) {
             $empExportWhere = "WHERE e.is_active = 1 AND e.department_id IN (" . implode(',', array_map('intval', $managedDeptIds)) . ")";
@@ -518,20 +626,35 @@ switch ($action) {
             $empExportWhere = "WHERE e.is_active = 1";
         }
 
-        // Query mistakes count for CSV
-        $exportMistakesMap = [];
-        $totalExportMistakes = 0;
+        // Query tasks count per employee for CSV
+        $exportTasksMap = [];
+        $totalExportTasksDone = 0;
+        $totalExportTasksAll = 0;
+        $csvTasksList = [];
         try {
-            $mExpStmt = $pdo->prepare("
-                SELECT e.name, COUNT(*) as cnt 
-                FROM employee_mistakes em 
-                JOIN employees e ON em.employee_id = e.id 
-                {$empExportWhere} AND em.mistake_date BETWEEN ? AND ? 
-                GROUP BY e.id, e.name
+            $tExpStmt = $pdo->prepare("
+                SELECT tk.id, tk.assigned_to, tk.title, tk.content_type, tk.department, tk.priority, tk.status,
+                       tk.due_date, tk.completed_at, tk.created_at, tk.link, e.name as employee_name
+                FROM tasks tk
+                JOIN employees e ON tk.assigned_to = e.id
+                {$empExportWhere}
+                  AND (DATE(tk.created_at) BETWEEN ? AND ? OR (tk.completed_at IS NOT NULL AND DATE(tk.completed_at) BETWEEN ? AND ?))
+                ORDER BY COALESCE(tk.completed_at, tk.created_at) DESC
             ");
-            $mExpStmt->execute([$startDate, $endDate]);
-            $exportMistakesMap = $mExpStmt->fetchAll(PDO::FETCH_KEY_PAIR) ?: [];
-            $totalExportMistakes = array_sum($exportMistakesMap);
+            $tExpStmt->execute([$startDate, $endDate, $startDate, $endDate]);
+            $csvTasksList = $tExpStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            foreach ($csvTasksList as $tk) {
+                $eName = $tk['employee_name'];
+                if (!isset($exportTasksMap[$eName])) {
+                    $exportTasksMap[$eName] = ['done' => 0, 'total' => 0];
+                }
+                $exportTasksMap[$eName]['total']++;
+                $totalExportTasksAll++;
+                if (strtolower($tk['status'] ?? '') === 'completed') {
+                    $exportTasksMap[$eName]['done']++;
+                    $totalExportTasksDone++;
+                }
+            }
         } catch (Exception $e) {}
 
         $empSql = "
@@ -555,6 +678,17 @@ switch ($action) {
         $emps = [];
         $empColTotals = array_fill_keys($contentTypes, 0);
         $empGrandTotal = 0;
+
+        // Pre-populate all employees in scope so task-only employees also appear
+        $allScopeEmps = $pdo->query("SELECT e.name as employee_name, COALESCE(t.name, 'General') as team_name FROM employees e LEFT JOIN teams t ON e.team_id = t.id {$empExportWhere} ORDER BY t.id ASC, e.name ASC")->fetchAll();
+        foreach ($allScopeEmps as $seRow) {
+            $k = $seRow['team_name'] . '|' . $seRow['employee_name'];
+            $emps[$k] = [
+                'team' => $seRow['team_name'],
+                'name' => $seRow['employee_name'],
+                'counts' => array_fill_keys($contentTypes, 0)
+            ];
+        }
 
         foreach ($empRows as $r) {
             $cType = trim($r['content_type'] ?? '');
@@ -585,10 +719,61 @@ switch ($action) {
 
         foreach ($emps as $e) {
             $tot = array_sum($e['counts']);
-            $mCount = $exportMistakesMap[$e['name']] ?? 0;
-            fputcsv($output, array_merge([$e['team'], $e['name']], array_values($e['counts']), [$tot, $mCount]));
+            $tDone = $exportTasksMap[$e['name']]['done'] ?? 0;
+            $tAll = $exportTasksMap[$e['name']]['total'] ?? 0;
+            fputcsv($output, array_merge([$e['team'], $e['name']], array_values($e['counts']), [$tot, $tDone, $tAll]));
         }
-        fputcsv($output, array_merge(['Total', ''], array_values($empColTotals), [$empGrandTotal, $totalExportMistakes]));
+        fputcsv($output, array_merge(['Total', ''], array_values($empColTotals), [$empGrandTotal, $totalExportTasksDone, $totalExportTasksAll]));
+
+        // Append Detailed Tasks
+        if (!empty($csvTasksList)) {
+            fputcsv($output, []);
+            fputcsv($output, ['Detailed Tasks (' . count($csvTasksList) . ')']);
+            fputcsv($output, ['Date', 'Employee', 'Task Title', 'Department', 'Content Type', 'Status', 'Completed At', 'Link']);
+            foreach ($csvTasksList as $tk) {
+                fputcsv($output, [
+                    substr((string)($tk['created_at'] ?? ''), 0, 10),
+                    $tk['employee_name'] ?? '',
+                    $tk['title'] ?? '',
+                    $tk['department'] ?? '',
+                    $tk['content_type'] ?? '',
+                    ucfirst(str_replace('_', ' ', $tk['status'] ?? 'pending')),
+                    $tk['completed_at'] ?? '',
+                    $tk['link'] ?? ''
+                ]);
+            }
+        }
+
+        // Append Detailed WorkSheet Entries
+        try {
+            $stmtCsvSheets = $pdo->prepare("
+                SELECT ds.sheet_date, se.time_slot, e.name as employee_name, se.department, se.content_type, se.title, COALESCE(se.count_val, 1) as count_val, se.link
+                FROM sheet_entries se
+                JOIN daily_sheets ds ON se.sheet_id = ds.id
+                JOIN employees e ON ds.employee_id = e.id
+                {$empExportWhere} AND ds.sheet_date BETWEEN ? AND ?
+                ORDER BY ds.sheet_date DESC, se.id DESC
+            ");
+            $stmtCsvSheets->execute([$startDate, $endDate]);
+            $csvSheetList = $stmtCsvSheets->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            if (!empty($csvSheetList)) {
+                fputcsv($output, []);
+                fputcsv($output, ['Detailed WorkSheet Entries (' . count($csvSheetList) . ')']);
+                fputcsv($output, ['Date', 'Time Slot', 'Employee', 'Department', 'Content Type', 'Title / Work', 'Count', 'Link']);
+                foreach ($csvSheetList as $sh) {
+                    fputcsv($output, [
+                        $sh['sheet_date'] ?? '',
+                        $sh['time_slot'] ?? '',
+                        $sh['employee_name'] ?? '',
+                        $sh['department'] ?? '',
+                        $sh['content_type'] ?? '',
+                        $sh['title'] ?? '',
+                        $sh['count_val'] ?? 1,
+                        $sh['link'] ?? ''
+                    ]);
+                }
+            }
+        } catch (Exception $e) {}
 
         fclose($output);
         exit;

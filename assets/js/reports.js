@@ -31,6 +31,69 @@ function formatLateDuration(minutes) {
 }
 window.formatLateDuration = formatLateDuration;
 
+let _matrixLastReportData = null;
+let _matrixLogActiveTab = 'all';
+let _matrixMainView = 'overview';
+
+function setMatrixDatePreset(preset) {
+    const startEl = document.getElementById('report-start-date');
+    const endEl = document.getElementById('report-end-date');
+    const today = new Date();
+    const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const endStr = fmt(today);
+    let startStr = endStr;
+
+    if (preset === '7d') {
+        const s = new Date(today.getTime() - 7 * 86400000);
+        startStr = fmt(s);
+    } else if (preset === 'month') {
+        startStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`;
+    }
+
+    if (startEl) startEl.value = startStr;
+    if (endEl) endEl.value = endStr;
+
+    ['today', '7d', 'month'].forEach(p => {
+        const btn = document.getElementById(`btn-mat-range-${p}`);
+        if (btn) btn.className = (p === preset) ? 'btn btn-primary' : 'btn btn-outline';
+    });
+
+    loadReports();
+}
+window.setMatrixDatePreset = setMatrixDatePreset;
+
+function handleMatrixCustomDateChange() {
+    ['today', '7d', 'month'].forEach(p => {
+        const btn = document.getElementById(`btn-mat-range-${p}`);
+        if (btn) btn.className = 'btn btn-outline';
+    });
+    loadReports();
+}
+window.handleMatrixCustomDateChange = handleMatrixCustomDateChange;
+
+function switchMatrixMainView(view) {
+    _matrixMainView = (view === 'entries') ? 'entries' : 'overview';
+    const ov = document.getElementById('matrix-view-overview');
+    const en = document.getElementById('matrix-view-entries');
+    const bOv = document.getElementById('btn-mat-view-overview');
+    const bEn = document.getElementById('btn-mat-view-entries');
+    const activeWrap = document.getElementById('matrix-active-only-wrap');
+
+    if (ov) ov.style.display = (_matrixMainView === 'overview') ? '' : 'none';
+    if (en) en.style.display = (_matrixMainView === 'entries') ? '' : 'none';
+    if (bOv) bOv.className = (_matrixMainView === 'overview') ? 'btn btn-primary' : 'btn btn-outline';
+    if (bEn) bEn.className = (_matrixMainView === 'entries') ? 'btn btn-primary' : 'btn btn-outline';
+    if (activeWrap) activeWrap.style.display = (_matrixMainView === 'overview') ? 'inline-flex' : 'none';
+}
+window.switchMatrixMainView = switchMatrixMainView;
+
+function toggleMatrixActiveOnly() {
+    if (_matrixLastReportData) {
+        renderEmployeeBreakdown(_matrixLastReportData);
+    }
+}
+window.toggleMatrixActiveOnly = toggleMatrixActiveOnly;
+
 function populateMatrixDeptFilter() {
     const sel = document.getElementById('matrix-dept-filter');
     if (!sel) return;
@@ -54,20 +117,150 @@ function populateMatrixDeptFilter() {
     if (currentVal && Array.from(sel.options).some(o => o.value === currentVal)) {
         sel.value = currentVal;
     }
+
+    populateMatrixEmpFilter();
 }
 window.populateMatrixDeptFilter = populateMatrixDeptFilter;
+
+function getMatrixScopedEmployees() {
+    const deptVal = document.getElementById('matrix-dept-filter')?.value || 'all';
+    const allEmps = (typeof AppState !== 'undefined' && Array.isArray(AppState.employees)) ? AppState.employees : [];
+    return allEmps.filter(e => {
+        if (e.deleted_at) return false;
+        if (e.is_active === 0 || e.is_active === '0') return false;
+        if (deptVal !== 'all' && String(e.department_id) !== String(deptVal)) return false;
+        return true;
+    }).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+}
+
+function populateMatrixEmpFilter(query = '') {
+    const listEl = document.getElementById('matrix-emp-dropdown-list');
+    const hiddenEl = document.getElementById('matrix-emp-filter');
+    const labelEl = document.getElementById('matrix-emp-selected-label');
+    const resetBtn = document.getElementById('matrix-reset-emp-btn');
+    if (!listEl || !hiddenEl) return;
+
+    const scoped = getMatrixScopedEmployees();
+    let currentVal = hiddenEl.value || 'all';
+
+    // If selected employee doesn't belong to newly chosen department, reset to 'all'
+    if (currentVal !== 'all' && !scoped.some(e => String(e.id) === String(currentVal))) {
+        currentVal = 'all';
+        hiddenEl.value = 'all';
+        if (labelEl) labelEl.textContent = '👤 All Employees';
+    }
+    if (resetBtn) resetBtn.style.display = (currentVal !== 'all') ? '' : 'none';
+
+    const q = (query || '').trim().toLowerCase();
+    listEl.innerHTML = '';
+
+    if (!q || 'all employees'.includes(q)) {
+        const isSel = currentVal === 'all';
+        const allItem = document.createElement('div');
+        allItem.style.cssText = `padding: 6px 9px; border-radius: var(--radius-sm); cursor: pointer; font-size: 12.5px; font-weight: ${isSel ? '700' : '600'}; color: ${isSel ? 'var(--primary)' : 'var(--text-main)'}; background: ${isSel ? 'rgba(16, 185, 129, 0.1)' : 'transparent'}; display: flex; align-items: center; justify-content: space-between;`;
+        allItem.innerHTML = `<span>👤 All Employees (${scoped.length})</span>${isSel ? '<span>✓</span>' : ''}`;
+        allItem.onmouseenter = () => { if (!isSel) allItem.style.background = 'var(--bg-card-elevated)'; };
+        allItem.onmouseleave = () => { if (!isSel) allItem.style.background = 'transparent'; };
+        allItem.onclick = () => selectMatrixEmployee('all', '👤 All Employees');
+        listEl.appendChild(allItem);
+    }
+
+    const filtered = scoped.filter(e => {
+        if (!q) return true;
+        const hay = `${e.name || ''} ${e.emp_code || ''} ${e.designation || ''} ${e.department_name || ''}`.toLowerCase();
+        return hay.includes(q);
+    });
+
+    if (filtered.length === 0) {
+        listEl.innerHTML += '<div style="padding: 10px; text-align: center; font-size: 12px; color: var(--text-muted); font-style: italic;">No matching employees</div>';
+        return;
+    }
+
+    filtered.forEach(e => {
+        const isSel = String(e.id) === String(currentVal);
+        const item = document.createElement('div');
+        item.style.cssText = `padding: 6px 9px; border-radius: var(--radius-sm); cursor: pointer; font-size: 12.5px; font-weight: ${isSel ? '700' : '600'}; color: ${isSel ? 'var(--primary)' : 'var(--text-main)'}; background: ${isSel ? 'rgba(16, 185, 129, 0.1)' : 'transparent'}; display: flex; align-items: center; justify-content: space-between; gap: 6px;`;
+        const codeTag = e.emp_code ? ` <small style="color: var(--primary); font-family: monospace;">${escapeHtml(e.emp_code)}</small>` : '';
+        const meta = [e.designation, e.department_name].filter(Boolean).join(' • ');
+        item.innerHTML = `<div style="min-width: 0;"><div style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(e.name)}${codeTag}</div>${meta ? `<div style="font-size: 10.5px; color: var(--text-muted); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(meta)}</div>` : ''}</div>${isSel ? '<span style="color: var(--primary); font-weight: 800;">✓</span>' : ''}`;
+        item.onmouseenter = () => { if (!isSel) item.style.background = 'var(--bg-card-elevated)'; };
+        item.onmouseleave = () => { if (!isSel) item.style.background = 'transparent'; };
+        item.onclick = () => selectMatrixEmployee(String(e.id), `👤 ${e.name}`);
+        listEl.appendChild(item);
+    });
+}
+window.populateMatrixEmpFilter = populateMatrixEmpFilter;
+
+function toggleMatrixEmpDropdown(e) {
+    if (e) e.stopPropagation();
+    const menu = document.getElementById('matrix-emp-dropdown-menu');
+    const searchInput = document.getElementById('matrix-emp-search-input');
+    if (!menu) return;
+    const isOpen = menu.style.display === 'block';
+    menu.style.display = isOpen ? 'none' : 'block';
+    if (!isOpen) {
+        if (searchInput) searchInput.value = '';
+        populateMatrixEmpFilter('');
+        if (searchInput) setTimeout(() => searchInput.focus(), 30);
+    }
+}
+window.toggleMatrixEmpDropdown = toggleMatrixEmpDropdown;
+
+function filterMatrixEmpList(query) {
+    populateMatrixEmpFilter(query);
+}
+window.filterMatrixEmpList = filterMatrixEmpList;
+
+function selectMatrixEmployee(empId, labelText) {
+    const hiddenEl = document.getElementById('matrix-emp-filter');
+    const labelEl = document.getElementById('matrix-emp-selected-label');
+    const menu = document.getElementById('matrix-emp-dropdown-menu');
+    const resetBtn = document.getElementById('matrix-reset-emp-btn');
+    if (hiddenEl) hiddenEl.value = empId || 'all';
+    if (labelEl) labelEl.textContent = labelText || '👤 All Employees';
+    if (menu) menu.style.display = 'none';
+    if (resetBtn) resetBtn.style.display = (empId && empId !== 'all') ? '' : 'none';
+    loadReports();
+}
+window.selectMatrixEmployee = selectMatrixEmployee;
+
+function clearMatrixEmployeeFilter() {
+    selectMatrixEmployee('all', '👤 All Employees');
+}
+window.clearMatrixEmployeeFilter = clearMatrixEmployeeFilter;
+
+function handleMatrixDeptChange() {
+    const hiddenEl = document.getElementById('matrix-emp-filter');
+    const labelEl = document.getElementById('matrix-emp-selected-label');
+    if (hiddenEl) hiddenEl.value = 'all';
+    if (labelEl) labelEl.textContent = '👤 All Employees';
+    populateMatrixEmpFilter('');
+    loadReports();
+}
+window.handleMatrixDeptChange = handleMatrixDeptChange;
+
+document.addEventListener('click', (e) => {
+    const wrap = document.getElementById('matrix-emp-search-wrapper');
+    const menu = document.getElementById('matrix-emp-dropdown-menu');
+    if (wrap && menu && !wrap.contains(e.target)) {
+        menu.style.display = 'none';
+    }
+});
 
 async function loadReports() {
     const deptSelect = document.getElementById('matrix-dept-filter');
     if (deptSelect && deptSelect.options.length <= 1) {
         populateMatrixDeptFilter();
+    } else {
+        populateMatrixEmpFilter();
     }
     const deptVal = deptSelect?.value || 'all';
+    const empVal = document.getElementById('matrix-emp-filter')?.value || 'all';
     const startDate = document.getElementById('report-start-date')?.value || new Date(Date.now() - 7 * 86400000).toISOString().split('T')[0];
     const endDate = document.getElementById('report-end-date')?.value || new Date().toISOString().split('T')[0];
 
     try {
-        const res = await fetch(`api/reports.php?action=matrix&department_id=${encodeURIComponent(deptVal)}&start_date=${startDate}&end_date=${endDate}`);
+        const res = await fetch(`api/reports.php?action=matrix&department_id=${encodeURIComponent(deptVal)}&employee_id=${encodeURIComponent(empVal)}&start_date=${startDate}&end_date=${endDate}`);
         const data = await res.json();
 
         if (!data.success) {
@@ -75,8 +268,12 @@ async function loadReports() {
             return;
         }
 
+        _matrixLastReportData = data;
+        renderMatrixKpis(data);
+        renderSelectedEmployeeBanner(data);
         renderDepartmentMatrix(data);
         renderEmployeeBreakdown(data);
+        renderCombinedWorkLog(data);
         renderDutyStats(data.duty_summary);
 
     } catch (err) {
@@ -84,7 +281,46 @@ async function loadReports() {
     }
 }
 
-// Render Matrix 1: Department vs Content Type (Matching Screenshot 4)
+function renderSelectedEmployeeBanner(data) {
+    const banner = document.getElementById('matrix-selected-emp-banner');
+    if (!banner) return;
+    const emp = data.selected_employee;
+    if (!emp) {
+        banner.style.display = 'none';
+        return;
+    }
+    banner.style.display = 'flex';
+    const av = document.getElementById('matrix-sel-emp-avatar');
+    const nm = document.getElementById('matrix-sel-emp-name');
+    const mt = document.getElementById('matrix-sel-emp-meta');
+    if (av) av.textContent = (emp.employee_name || '?').charAt(0).toUpperCase();
+    if (nm) nm.textContent = `${emp.employee_name}${emp.emp_code ? ' (' + emp.emp_code + ')' : ''}`;
+    if (mt) mt.textContent = [emp.designation, emp.department_name, emp.team_name].filter(Boolean).join(' • ');
+}
+
+function renderMatrixKpis(data) {
+    const contentEl = document.getElementById('matrix-kpi-content');
+    const tasksDoneEl = document.getElementById('matrix-kpi-tasks-done');
+    const tasksSubEl = document.getElementById('matrix-kpi-tasks-sub');
+    const sheetEntriesEl = document.getElementById('matrix-kpi-sheet-entries');
+    const sheetsCountEl = document.getElementById('matrix-kpi-sheets-count');
+    const dutyHoursEl = document.getElementById('matrix-kpi-duty-hours');
+    const activeEmpsEl = document.getElementById('matrix-kpi-active-emps');
+
+    const ts = data.tasks_summary || { total: 0, completed: 0, in_progress: 0, pending: 0 };
+    const ds = data.duty_summary || { active_employees: 0, total_sheets: 0, total_hours: 0 };
+    const entriesCount = (data.detailed_sheet_entries || []).length;
+
+    if (contentEl) contentEl.textContent = Number(data.grand_total || 0).toLocaleString();
+    if (tasksDoneEl) tasksDoneEl.textContent = `${ts.completed} / ${ts.total}`;
+    if (tasksSubEl) tasksSubEl.textContent = `${ts.in_progress} In Progress • ${ts.pending} Pending`;
+    if (sheetEntriesEl) sheetEntriesEl.textContent = Number(entriesCount).toLocaleString();
+    if (sheetsCountEl) sheetsCountEl.textContent = `${ds.total_sheets} daily sheet${ds.total_sheets === 1 ? '' : 's'} logged`;
+    if (dutyHoursEl) dutyHoursEl.textContent = `${ds.total_hours} hrs`;
+    if (activeEmpsEl) activeEmpsEl.textContent = `${ds.active_employees} active staff`;
+}
+
+// Render Matrix 1: Department vs Content Type
 function renderDepartmentMatrix(data) {
     const thead = document.getElementById('matrix-dept-thead');
     const tbody = document.getElementById('matrix-dept-tbody');
@@ -92,16 +328,14 @@ function renderDepartmentMatrix(data) {
 
     const contentTypes = data.content_types || ['Reels', 'YT Videos', 'Post Cards', 'FB Videos', 'Podcast'];
 
-    // Header row
     thead.innerHTML = `
         <tr>
             <th class="col-dept">Departments</th>
-            ${contentTypes.map(ct => `<th>${ct}</th>`).join('')}
+            ${contentTypes.map(ct => `<th>${escapeHtml(ct)}</th>`).join('')}
             <th class="col-total">Total</th>
         </tr>
     `;
 
-    // Body rows
     tbody.innerHTML = '';
     const deptRows = data.department_matrix || [];
 
@@ -116,7 +350,6 @@ function renderDepartmentMatrix(data) {
         tbody.appendChild(tr);
     });
 
-    // Totals bottom row
     const totalsRow = document.createElement('tr');
     totalsRow.className = 'row-column-totals';
     const colTotalsHtml = contentTypes.map(ct => `<td>${data.column_totals[ct] || 0}</td>`).join('');
@@ -127,7 +360,6 @@ function renderDepartmentMatrix(data) {
     `;
     tbody.appendChild(totalsRow);
 
-    // Update Dashboard Top Stat Card to match the exact Matrix Grand Total
     const dashContent = document.getElementById('dash-stat-content');
     if (dashContent) {
         const totalVal = data.grand_total || 0;
@@ -135,7 +367,7 @@ function renderDepartmentMatrix(data) {
     }
 }
 
-// Render Matrix 2: Team & Employee Performance (Matching Screenshot 5)
+// Render Matrix 2: Team & Employee Performance Breakdown (Tasks Done instead of Mistakes)
 function renderEmployeeBreakdown(data) {
     const thead = document.getElementById('matrix-employee-thead');
     const tbody = document.getElementById('matrix-employee-tbody');
@@ -145,20 +377,36 @@ function renderEmployeeBreakdown(data) {
 
     thead.innerHTML = `
         <tr>
-            <th style="width: 18%; text-align: left;">Team</th>
+            <th style="width: 18%; text-align: left;">Department</th>
             <th style="width: 22%; text-align: left;">Employee Name</th>
-            ${contentTypes.map(ct => `<th>${ct}</th>`).join('')}
-            <th class="col-total">Total</th>
-            <th style="width: 10%; text-align: center; background: rgba(239, 68, 68, 0.08); color: #dc2626;">⚠️ Mistakes</th>
+            ${contentTypes.map(ct => `<th>${escapeHtml(ct)}</th>`).join('')}
+            <th class="col-total">Sheet Total</th>
+            <th style="width: 13%; text-align: center; background: #1d4ed8; color: #ffffff;">🎯 Tasks Done</th>
         </tr>
     `;
 
     tbody.innerHTML = '';
-    const emps = data.employee_breakdown || [];
+    const allEmps = data.employee_breakdown || [];
+    const activeOnly = !!document.getElementById('matrix-active-only-chk')?.checked;
+    const emps = activeOnly
+        ? allEmps.filter(e => (e.total || 0) > 0 || (e.tasks_total || 0) > 0)
+        : allEmps;
+    const shownCountEl = document.getElementById('matrix-emp-shown-count');
+    if (shownCountEl) {
+        shownCountEl.textContent = activeOnly
+            ? `${emps.length} active of ${allEmps.length} staff`
+            : `${emps.length} staff`;
+    }
     const colTotals = {};
     contentTypes.forEach(ct => colTotals[ct] = 0);
     let grandTotal = 0;
-    let totalMistakes = 0;
+    let totalTasksDone = 0;
+    let totalTasksAll = 0;
+
+    if (emps.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${contentTypes.length + 4}" style="text-align: center; padding: 24px; color: var(--text-muted);">No staff activity recorded in this date range.</td></tr>`;
+        return;
+    }
 
     emps.forEach(emp => {
         const tr = document.createElement('tr');
@@ -169,23 +417,30 @@ function renderEmployeeBreakdown(data) {
         }).join('');
         grandTotal += (emp.total || 0);
 
-        const mCount = parseInt(emp.mistakes_count || 0);
-        totalMistakes += mCount;
-        const mistakeBadge = (mCount > 0)
-            ? `<span class="badge" style="background:#fee2e2; color:#dc2626; font-weight:800; padding:3px 9px; border-radius:12px; cursor:pointer;" onclick="openMistakesModal(${emp.employee_id}, '${escapeHtml(emp.employee_name)}', null, null, '${data.start_date || ''}', '${data.end_date || ''}')" title="Click to view ${mCount} mistake(s)">⚠️ ${mCount}</span>`
-            : `<span style="color:#94a3b8; font-size:12px;">0</span>`;
+        const tDone = parseInt(emp.tasks_completed || 0, 10);
+        const tTotal = parseInt(emp.tasks_total || 0, 10);
+        const tProg = parseInt(emp.tasks_in_progress || 0, 10);
+        const tPend = parseInt(emp.tasks_pending || 0, 10);
+        totalTasksDone += tDone;
+        totalTasksAll += tTotal;
 
+        const taskBadge = (tTotal > 0)
+            ? `<span class="badge" style="background: ${tDone > 0 ? 'rgba(16, 185, 129, 0.14)' : 'rgba(37, 99, 235, 0.1)'}; color: ${tDone > 0 ? '#059669' : '#2563eb'}; border: 1px solid ${tDone > 0 ? 'rgba(16, 185, 129, 0.3)' : 'rgba(37, 99, 235, 0.25)'}; font-weight: 800; padding: 3px 9px; border-radius: 12px; font-size: 11.5px; white-space: nowrap;" title="${tDone} Completed • ${tProg} In Progress • ${tPend} Pending">✅ ${tDone} / ${tTotal}</span>`
+            : `<span style="color: #94a3b8; font-size: 12px;">0</span>`;
+
+        const safeName = escapeHtml(emp.employee_name);
         tr.innerHTML = `
-            <td style="text-align: left; font-weight: 600;">${escapeHtml(emp.team_name)}</td>
-            <td style="text-align: left;">${escapeHtml(emp.employee_name)}</td>
+            <td style="text-align: left; font-weight: 600;">${escapeHtml(emp.department_name || 'General')}</td>
+            <td style="text-align: left;">
+                <a href="javascript:void(0)" onclick="selectMatrixEmployee('${emp.employee_id}', '👤 ${safeName.replace(/'/g, "\\'")}')" style="font-weight: 700; color: var(--text-main); text-decoration: none;" title="Click to filter full report for ${safeName}">${safeName}</a>
+            </td>
             ${countsHtml}
             <td class="cell-row-total">${emp.total || 0}</td>
-            <td style="text-align: center;">${mistakeBadge}</td>
+            <td style="text-align: center;">${taskBadge}</td>
         `;
         tbody.appendChild(tr);
     });
 
-    // Totals bottom row for Team & Employee Performance Breakdown
     const totalsRow = document.createElement('tr');
     totalsRow.className = 'row-column-totals';
     const colTotalsHtml = contentTypes.map(ct => `<td>${colTotals[ct]}</td>`).join('');
@@ -193,10 +448,380 @@ function renderEmployeeBreakdown(data) {
         <td colspan="2" style="font-weight: 800; text-align: left; padding-left: 14px;">Total</td>
         ${colTotalsHtml}
         <td class="cell-grand-total">${grandTotal}</td>
-        <td style="text-align: center; font-weight: 800; color: #dc2626;">${totalMistakes}</td>
+        <td style="text-align: center; font-weight: 800; color: #059669;">${totalTasksDone} / ${totalTasksAll}</td>
     `;
     tbody.appendChild(totalsRow);
 }
+
+function switchMatrixLogTab(tab) {
+    _matrixLogActiveTab = tab || 'all';
+    ['all', 'tasks', 'sheets'].forEach(t => {
+        const btn = document.getElementById(`btn-mat-log-${t}`);
+        if (btn) btn.className = (t === _matrixLogActiveTab) ? 'btn btn-primary' : 'btn btn-outline';
+    });
+    if (_matrixLastReportData) {
+        renderCombinedWorkLog(_matrixLastReportData);
+    }
+}
+window.switchMatrixLogTab = switchMatrixLogTab;
+
+function renderCombinedWorkLog(data) {
+    const tbody = document.getElementById('matrix-combined-log-tbody');
+    const titleEl = document.getElementById('matrix-combined-log-title');
+    const subEl = document.getElementById('matrix-combined-log-subtitle');
+    const thEmp = document.getElementById('mat-log-th-emp');
+    const cntAll = document.getElementById('mat-log-cnt-all');
+    const cntTasks = document.getElementById('mat-log-cnt-tasks');
+    const cntSheets = document.getElementById('mat-log-cnt-sheets');
+    const viewBadge = document.getElementById('mat-view-entries-badge');
+    if (!tbody) return;
+
+    const tasks = data.detailed_tasks || [];
+    const sheets = data.detailed_sheet_entries || [];
+    const isSingleEmp = !!data.filter_employee_id;
+
+    if (cntTasks) cntTasks.textContent = tasks.length;
+    if (cntSheets) cntSheets.textContent = sheets.length;
+    if (cntAll) cntAll.textContent = tasks.length + sheets.length;
+    if (viewBadge) viewBadge.textContent = tasks.length + sheets.length;
+
+    if (titleEl) {
+        titleEl.textContent = isSingleEmp && data.selected_employee
+            ? `📋 Work Report: ${data.selected_employee.employee_name} (Tasks & WorkSheet Entries)`
+            : '📋 Detailed Work Entries (Tasks & WorkSheet)';
+    }
+    if (subEl) {
+        subEl.textContent = `Showing ${tasks.length} task(s) and ${sheets.length} worksheet entr${sheets.length === 1 ? 'y' : 'ies'} from ${data.start_date} to ${data.end_date}.`;
+    }
+    if (thEmp) {
+        thEmp.style.display = isSingleEmp ? 'none' : '';
+    }
+
+    const rows = [];
+    if (_matrixLogActiveTab === 'all' || _matrixLogActiveTab === 'tasks') {
+        tasks.forEach(tk => {
+            const sortDate = (tk.completed_at || tk.created_at || '').substring(0, 19);
+            rows.push({ type: 'task', sortDate, item: tk });
+        });
+    }
+    if (_matrixLogActiveTab === 'all' || _matrixLogActiveTab === 'sheets') {
+        sheets.forEach(sh => {
+            const sortDate = `${sh.sheet_date || ''} 12:00:00`;
+            rows.push({ type: 'sheet', sortDate, item: sh });
+        });
+    }
+
+    rows.sort((a, b) => (b.sortDate || '').localeCompare(a.sortDate || ''));
+
+    if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${isSingleEmp ? 5 : 6}" style="text-align: center; padding: 26px; color: var(--text-muted);">No tasks or worksheet entries recorded in this date range.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = rows.map(r => {
+        if (r.type === 'task') {
+            const tk = r.item;
+            const dateStr = (tk.completed_at || tk.created_at || '').substring(0, 10);
+            const st = (tk.status || 'pending').toLowerCase();
+            const stBadge = st === 'completed'
+                ? '<span class="badge" style="background: rgba(16, 185, 129, 0.14); color: #059669; font-weight: 700; font-size: 11px;">✅ Completed</span>'
+                : (st === 'in_progress'
+                    ? '<span class="badge" style="background: rgba(59, 130, 246, 0.14); color: #2563eb; font-weight: 700; font-size: 11px;">⚡ In Progress</span>'
+                    : '<span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #d97706; font-weight: 700; font-size: 11px;">⏳ Pending</span>');
+            const linkHtml = tk.link ? `<div style="margin-top: 3px;"><a href="${escapeHtml(tk.link)}" target="_blank" rel="noopener" style="font-size: 11px; color: var(--primary); word-break: break-all;">🔗 ${escapeHtml(tk.link.length > 60 ? tk.link.slice(0, 60) + '…' : tk.link)}</a></div>` : '';
+            const descHtml = tk.description ? `<div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">${escapeHtml(tk.description)}</div>` : '';
+            const dueMeta = tk.due_date ? `<div style="font-size: 10.5px; color: var(--text-muted);">Due: ${escapeHtml(tk.due_date)}</div>` : '';
+            return `
+                <tr>
+                    <td style="white-space: nowrap;"><strong>${escapeHtml(dateStr)}</strong>${dueMeta}</td>
+                    <td><span class="badge" style="background: rgba(37, 99, 235, 0.12); color: #2563eb; font-weight: 700; font-size: 11px;">🎯 Task</span></td>
+                    ${isSingleEmp ? '' : `<td style="font-weight: 600;">${escapeHtml(tk.employee_name || '')}</td>`}
+                    <td>
+                        <div style="font-weight: 600; font-size: 12px;">${escapeHtml(tk.department || tk.employee_department || '-')}</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(tk.content_type || 'Task')}</div>
+                    </td>
+                    <td><strong>${escapeHtml(tk.title || '')}</strong>${descHtml}${linkHtml}</td>
+                    <td style="text-align: center;">${stBadge}</td>
+                </tr>
+            `;
+        } else {
+            const sh = r.item;
+            const linkHtml = sh.link ? `<div style="margin-top: 3px;"><a href="${escapeHtml(sh.link)}" target="_blank" rel="noopener" style="font-size: 11px; color: var(--primary); word-break: break-all;">🔗 ${escapeHtml(sh.link.length > 60 ? sh.link.slice(0, 60) + '…' : sh.link)}</a></div>` : '';
+            return `
+                <tr>
+                    <td style="white-space: nowrap;"><strong>${escapeHtml(sh.sheet_date || '')}</strong><div style="font-size: 10.5px; color: var(--text-muted);">${escapeHtml(sh.time_slot || '')}</div></td>
+                    <td><span class="badge" style="background: rgba(16, 185, 129, 0.12); color: #059669; font-weight: 700; font-size: 11px;">📝 Sheet</span></td>
+                    ${isSingleEmp ? '' : `<td style="font-weight: 600;">${escapeHtml(sh.employee_name || '')}</td>`}
+                    <td>
+                        <div style="font-weight: 600; font-size: 12px;">${escapeHtml(sh.department || '-')}</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(sh.content_type || '-')}</div>
+                    </td>
+                    <td>${escapeHtml(sh.title || '')}${linkHtml}</td>
+                    <td style="text-align: center;"><span class="badge" style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); color: var(--text-main); font-weight: 700; font-size: 11px;">Qty: ${parseInt(sh.count_val || 1, 10)}</span></td>
+                </tr>
+            `;
+        }
+    }).join('');
+}
+
+function printMatrixReport() {
+    const data = _matrixLastReportData;
+    if (!data) {
+        showToast("Please wait for the report to load first.", "info");
+        return;
+    }
+
+    const deptSel = document.getElementById('matrix-dept-filter');
+    const deptLabel = deptSel ? (deptSel.options[deptSel.selectedIndex]?.text || 'All Departments').replace(/^🏢\s*/, '') : 'All Departments';
+    const selEmp = data.selected_employee;
+    const scopeTitle = selEmp
+        ? `${selEmp.employee_name}${selEmp.emp_code ? ' (' + selEmp.emp_code + ')' : ''}${selEmp.designation ? ' — ' + selEmp.designation : ''}`
+        : deptLabel;
+    const scopeSub = selEmp
+        ? `${selEmp.department_name || deptLabel} • ${selEmp.team_name || 'General'}`
+        : 'Department & Team Matrix Report';
+
+    const contentTypes = data.content_types || [];
+    const ts = data.tasks_summary || { total: 0, completed: 0, in_progress: 0, pending: 0 };
+    const ds = data.duty_summary || { active_employees: 0, total_sheets: 0, total_hours: 0 };
+    const tasks = data.detailed_tasks || [];
+    const sheets = data.detailed_sheet_entries || [];
+    const emps = data.employee_breakdown || [];
+    const deptRows = data.department_matrix || [];
+    const isSingleEmp = !!selEmp;
+
+    const esc = (s) => escapeHtml(String(s ?? ''));
+
+    // Dept Matrix HTML
+    const deptMatrixRowsHtml = deptRows.map(d => `
+        <tr>
+            <td style="text-align:left; font-weight:700;">${esc(d.department)}</td>
+            ${contentTypes.map(ct => `<td>${d.counts[ct] || 0}</td>`).join('')}
+            <td style="font-weight:800; background:#ecfdf5; color:#047857;">${d.row_total || 0}</td>
+        </tr>
+    `).join('');
+
+    // Employee Breakdown HTML
+    let empColTotals = {};
+    contentTypes.forEach(ct => empColTotals[ct] = 0);
+    let empSheetTotal = 0, empTDone = 0, empTAll = 0;
+    const empRowsHtml = emps.map(e => {
+        const cCells = contentTypes.map(ct => {
+            const v = e.counts[ct] || 0;
+            empColTotals[ct] += v;
+            return `<td>${v}</td>`;
+        }).join('');
+        empSheetTotal += (e.total || 0);
+        empTDone += (e.tasks_completed || 0);
+        empTAll += (e.tasks_total || 0);
+        return `
+            <tr>
+                <td style="text-align:left;">${esc(e.department_name || 'General')}</td>
+                <td style="text-align:left; font-weight:700;">${esc(e.employee_name)}</td>
+                ${cCells}
+                <td style="font-weight:800; background:#ecfdf5; color:#047857;">${e.total || 0}</td>
+                <td style="font-weight:800; color:#1d4ed8;">${e.tasks_completed || 0} / ${e.tasks_total || 0}</td>
+            </tr>
+        `;
+    }).join('');
+
+    // Detailed Tasks HTML
+    const tasksRowsHtml = tasks.length > 0 ? tasks.map((tk, idx) => {
+        const st = (tk.status || 'pending').toLowerCase();
+        const stLabel = st === 'completed' ? 'Completed' : (st === 'in_progress' ? 'In Progress' : 'Pending');
+        const stColor = st === 'completed' ? '#047857' : (st === 'in_progress' ? '#1d4ed8' : '#b45309');
+        const dateStr = (tk.completed_at || tk.created_at || '').substring(0, 10);
+        return `
+            <tr>
+                <td>${idx + 1}</td>
+                <td style="white-space:nowrap;">${esc(dateStr)}</td>
+                ${isSingleEmp ? '' : `<td style="text-align:left; font-weight:600;">${esc(tk.employee_name)}</td>`}
+                <td style="text-align:left;">
+                    <strong>${esc(tk.title)}</strong>
+                    ${tk.description ? `<div style="font-size:10.5px; color:#475569; margin-top:2px;">${esc(tk.description)}</div>` : ''}
+                    ${tk.link ? `<div style="font-size:10px; color:#0369a1; word-break:break-all; margin-top:2px;">${esc(tk.link)}</div>` : ''}
+                </td>
+                <td style="text-align:left;">${esc(tk.department || '-')}<br><span style="font-size:10px; color:#64748b;">${esc(tk.content_type || 'Task')}</span></td>
+                <td style="font-weight:700; color:${stColor};">${stLabel}</td>
+            </tr>
+        `;
+    }).join('') : `<tr><td colspan="${isSingleEmp ? 5 : 6}" style="color:#64748b; padding:14px;">No tasks recorded in this date range.</td></tr>`;
+
+    // Detailed Sheet Entries HTML
+    const sheetsRowsHtml = sheets.length > 0 ? sheets.map((sh, idx) => `
+        <tr>
+            <td>${idx + 1}</td>
+            <td style="white-space:nowrap;">${esc(sh.sheet_date)}<div style="font-size:10px; color:#64748b;">${esc(sh.time_slot)}</div></td>
+            ${isSingleEmp ? '' : `<td style="text-align:left; font-weight:600;">${esc(sh.employee_name)}</td>`}
+            <td style="text-align:left;">
+                ${esc(sh.title)}
+                ${sh.link ? `<div style="font-size:10px; color:#0369a1; word-break:break-all; margin-top:2px;">${esc(sh.link)}</div>` : ''}
+            </td>
+            <td style="text-align:left;">${esc(sh.department || '-')}<br><span style="font-size:10px; color:#64748b;">${esc(sh.content_type || '-')}</span></td>
+            <td style="font-weight:700;">${parseInt(sh.count_val || 1, 10)}</td>
+        </tr>
+    `).join('') : `<tr><td colspan="${isSingleEmp ? 5 : 6}" style="color:#64748b; padding:14px;">No worksheet entries recorded in this date range.</td></tr>`;
+
+    const win = window.open('', '_blank', 'width=1050,height=800');
+    if (!win) {
+        showToast("Popup blocked. Please allow popups to print the report.", "error");
+        return;
+    }
+
+    win.document.write(`<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Performance &amp; Matrix Report — ${esc(scopeTitle)}</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 20px; font-size: 12px; }
+        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #059669; padding-bottom: 12px; margin-bottom: 16px; }
+        .brand { display: flex; align-items: center; gap: 12px; }
+        .brand img { height: 38px; }
+        .title h1 { margin: 0; font-size: 18px; color: #0f172a; }
+        .title p { margin: 2px 0 0; font-size: 12px; color: #475569; }
+        .meta { text-align: right; font-size: 11.5px; color: #475569; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+        .kpi { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; background: #f8fafc; }
+        .kpi-label { font-size: 10px; text-transform: uppercase; font-weight: 700; color: #64748b; }
+        .kpi-val { font-size: 18px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+        .kpi-sub { font-size: 10.5px; color: #64748b; margin-top: 2px; }
+        h2 { font-size: 14px; margin: 18px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0; color: #0f172a; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 11.5px; }
+        th { background: #0f2d4a; color: #fff; padding: 7px 8px; text-align: center; font-weight: 700; border: 1px solid #0f2d4a; }
+        td { padding: 6px 8px; border: 1px solid #e2e8f0; text-align: center; vertical-align: top; }
+        tr:nth-child(even) td { background: #f8fafc; }
+        .tot-row td { background: #ecfdf5 !important; font-weight: 800; border-top: 2px solid #059669; }
+        .footer { margin-top: 24px; padding-top: 10px; border-top: 1px solid #cbd5e1; display: flex; justify-content: space-between; font-size: 11px; color: #64748b; }
+        @media print {
+            body { margin: 10mm; }
+            .no-print { display: none; }
+            h2 { page-break-after: avoid; }
+            tr { page-break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="brand">
+            <img src="assets/img/logo.svg" alt="Discover Pakistan" onerror="this.style.display='none'">
+            <div class="title">
+                <h1>${esc(scopeTitle)}</h1>
+                <p>${esc(scopeSub)}</p>
+            </div>
+        </div>
+        <div class="meta">
+            <div><strong>Period:</strong> ${esc(data.start_date)} to ${esc(data.end_date)}</div>
+            <div><strong>Generated:</strong> ${new Date().toLocaleString()}</div>
+        </div>
+    </div>
+
+    <div class="kpi-grid">
+        <div class="kpi">
+            <div class="kpi-label">Tasks Completed</div>
+            <div class="kpi-val" style="color:#1d4ed8;">${ts.completed} / ${ts.total}</div>
+            <div class="kpi-sub">${ts.in_progress} In Progress • ${ts.pending} Pending</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">Content Output</div>
+            <div class="kpi-val" style="color:#059669;">${Number(data.grand_total || 0).toLocaleString()}</div>
+            <div class="kpi-sub">Total matrix units</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">WorkSheet Entries</div>
+            <div class="kpi-val" style="color:#6d28d9;">${sheets.length}</div>
+            <div class="kpi-sub">${ds.total_sheets} daily sheet(s)</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">Total Duty Hours</div>
+            <div class="kpi-val" style="color:#b45309;">${ds.total_hours} hrs</div>
+            <div class="kpi-sub">${ds.active_employees} active staff</div>
+        </div>
+    </div>
+
+    <h2>1. Department Content Matrix</h2>
+    <table>
+        <thead>
+            <tr>
+                <th style="text-align:left;">Department</th>
+                ${contentTypes.map(ct => `<th>${esc(ct)}</th>`).join('')}
+                <th>Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            ${deptMatrixRowsHtml}
+            <tr class="tot-row">
+                <td style="text-align:left;">Total</td>
+                ${contentTypes.map(ct => `<td>${data.column_totals[ct] || 0}</td>`).join('')}
+                <td style="color:#047857;">${data.grand_total || 0}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h2>2. Department &amp; Employee Performance Breakdown</h2>
+    <table>
+        <thead>
+            <tr>
+                <th style="text-align:left;">Department</th>
+                <th style="text-align:left;">Employee Name</th>
+                ${contentTypes.map(ct => `<th>${esc(ct)}</th>`).join('')}
+                <th style="background:#059669; color:#fff;">Sheet Total</th>
+                <th style="background:#1d4ed8; color:#fff;">Tasks Done</th>
+            </tr>
+        </thead>
+        <tbody>
+            ${empRowsHtml}
+            <tr class="tot-row">
+                <td colspan="2" style="text-align:left;">Total</td>
+                ${contentTypes.map(ct => `<td>${empColTotals[ct] || 0}</td>`).join('')}
+                <td style="color:#047857;">${empSheetTotal}</td>
+                <td style="color:#1d4ed8;">${empTDone} / ${empTAll}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h2>3. Tasks Report (${tasks.length} Total • ${ts.completed} Completed)</h2>
+    <table>
+        <thead>
+            <tr>
+                <th style="width:34px;">#</th>
+                <th style="width:88px;">Date</th>
+                ${isSingleEmp ? '' : '<th style="width:130px; text-align:left;">Employee</th>'}
+                <th style="text-align:left;">Task Title &amp; Details</th>
+                <th style="width:125px; text-align:left;">Dept / Type</th>
+                <th style="width:85px;">Status</th>
+            </tr>
+        </thead>
+        <tbody>${tasksRowsHtml}</tbody>
+    </table>
+
+    <h2>4. Daily WorkSheet Entries (${sheets.length} Entries)</h2>
+    <table>
+        <thead>
+            <tr>
+                <th style="width:34px;">#</th>
+                <th style="width:110px;">Date &amp; Slot</th>
+                ${isSingleEmp ? '' : '<th style="width:130px; text-align:left;">Employee</th>'}
+                <th style="text-align:left;">Work Title / Link</th>
+                <th style="width:125px; text-align:left;">Dept / Type</th>
+                <th style="width:52px;">Qty</th>
+            </tr>
+        </thead>
+        <tbody>${sheetsRowsHtml}</tbody>
+    </table>
+
+    <div class="footer">
+        <span>Discover Pakistan UHD TV — Automated Operations &amp; Performance Matrix</span>
+        <span>Verified By: ___________________________</span>
+    </div>
+
+    <script>window.onload = function() { setTimeout(function() { window.print(); }, 250); };</script>
+</body>
+</html>`);
+    win.document.close();
+}
+window.printMatrixReport = printMatrixReport;
 
 function renderDutyStats(summary) {
     if (!summary) return;
@@ -212,9 +837,10 @@ function renderDutyStats(summary) {
 // Export CSV trigger
 function exportReportCSV() {
     const deptVal = document.getElementById('matrix-dept-filter')?.value || 'all';
+    const empVal = document.getElementById('matrix-emp-filter')?.value || 'all';
     const startDate = document.getElementById('report-start-date')?.value || new Date(Date.now() - 7 * 86400000).toISOString().split('T')[0];
     const endDate = document.getElementById('report-end-date')?.value || new Date().toISOString().split('T')[0];
-    window.location.href = `api/reports.php?action=export_csv&department_id=${encodeURIComponent(deptVal)}&start_date=${startDate}&end_date=${endDate}`;
+    window.location.href = `api/reports.php?action=export_csv&department_id=${encodeURIComponent(deptVal)}&employee_id=${encodeURIComponent(empVal)}&start_date=${startDate}&end_date=${endDate}`;
 }
 
 // Live Attendance Board & Timesheet Analytics System
