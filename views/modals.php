@@ -288,7 +288,10 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                 </div>
             </div>
             <div class="modal-footer" style="justify-content: space-between;">
-                <button type="button" id="view-task-edit-btn" class="btn btn-outline" onclick="">✏️ Edit Task</button>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <button type="button" id="view-task-edit-btn" class="btn btn-outline" onclick="" style="font-weight: 700;">✏️ Edit Task</button>
+                    <button type="button" id="view-task-delete-btn" class="btn btn-outline" onclick="" style="color: #dc2626; border-color: rgba(220, 38, 38, 0.35); font-weight: 700;">🗑️ Delete</button>
+                </div>
                 <button type="button" class="btn btn-primary" onclick="closeModal('view-task-modal')">Close</button>
             </div>
         </div>

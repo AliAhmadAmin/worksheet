@@ -1005,6 +1005,7 @@ function openViewTaskModal(taskId) {
     const createdEl = document.getElementById('view-task-created-at');
     const completedEl = document.getElementById('view-task-completed-at');
     const editBtn = document.getElementById('view-task-edit-btn');
+    const deleteBtn = document.getElementById('view-task-delete-btn');
 
     if (titleEl) titleEl.textContent = task.title || '—';
     if (empEl) empEl.textContent = `${task.employee_name || 'Unassigned'} • ${task.employee_designation || 'Staff'}`;
@@ -1033,8 +1034,9 @@ function openViewTaskModal(taskId) {
         }
     }
 
+    const canEditTask = hasPermission('can_edit_tasks');
     if (editBtn) {
-        if (hasPermission('can_edit_tasks')) {
+        if (canEditTask) {
             editBtn.style.display = 'inline-flex';
             editBtn.onclick = () => {
                 closeModal('view-task-modal');
@@ -1042,6 +1044,17 @@ function openViewTaskModal(taskId) {
             };
         } else {
             editBtn.style.display = 'none';
+        }
+    }
+    if (deleteBtn) {
+        if (canEditTask) {
+            deleteBtn.style.display = 'inline-flex';
+            deleteBtn.onclick = async () => {
+                closeModal('view-task-modal');
+                await deleteTask(task.id);
+            };
+        } else {
+            deleteBtn.style.display = 'none';
         }
     }
 
@@ -1446,7 +1459,7 @@ function refreshPersonTasksModal(empId) {
                 `}
             </td>
             <td style="white-space: nowrap; vertical-align: middle; padding: 10px 8px;">
-                <select class="input-control" style="font-size: 12px; padding: 4px 28px 4px 9px; font-weight: 700; width: 152px; min-width: 152px; height: 32px; border-radius: 7px; cursor: pointer; ${statusSelectStyle}" onchange="updateTaskStatus(${t.id}, this.value)">
+                <select class="input-control" style="font-size: 12px; padding: 4px 6px 4px 8px; font-weight: 700; width: 130px; min-width: 130px; height: 32px; border-radius: 7px; cursor: pointer; ${statusSelectStyle}" onchange="updateTaskStatus(${t.id}, this.value)">
                     <option value="pending" ${t.status === 'pending' ? 'selected' : ''}>⏳ Pending</option>
                     <option value="in_progress" ${t.status === 'in_progress' ? 'selected' : ''}>⚡ In Progress</option>
                     <option value="completed" ${t.status === 'completed' ? 'selected' : ''}>✅ Completed</option>
@@ -1580,17 +1593,9 @@ function renderAdminTaskList(tasks) {
         ` : `
             <div style="display: flex; align-items: center; gap: 5px; justify-content: flex-end; white-space: nowrap;">
                 ${waBadge}
-                <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11.5px; border-radius: 6px;" onclick="openViewTaskModal(${t.id})" title="View Details">
+                <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11.5px; border-radius: 6px;" onclick="openViewTaskModal(${t.id})" title="View, Edit or Delete Task">
                     👁️
                 </button>
-                ${canEdit ? `
-                    <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11.5px; border-radius: 6px;" onclick="openEditTaskModal(${t.id})" title="Edit Task">
-                        ✏️
-                    </button>
-                    <button type="button" class="btn-icon-del" style="padding: 4px 7px; font-size: 11.5px; border-radius: 6px;" onclick="deleteTask(${t.id})" title="Delete Task">
-                        🗑️
-                    </button>
-                ` : ''}
             </div>
         `;
 
@@ -1627,7 +1632,7 @@ function renderAdminTaskList(tasks) {
                 `}
             </td>
             <td style="vertical-align: middle; white-space: nowrap;">
-                <select class="input-control" style="font-size: 12px; padding: 4px 28px 4px 9px; font-weight: 700; width: 152px; min-width: 152px; height: 32px; border-radius: 7px; cursor: pointer; ${statusSelectStyle}" onchange="updateTaskStatus(${t.id}, this.value)">
+                <select class="input-control" style="font-size: 12px; padding: 4px 6px 4px 8px; font-weight: 700; width: 130px; min-width: 130px; height: 32px; border-radius: 7px; cursor: pointer; ${statusSelectStyle}" onchange="updateTaskStatus(${t.id}, this.value)">
                     <option value="pending" ${t.status === 'pending' ? 'selected' : ''}>⏳ Pending</option>
                     <option value="in_progress" ${t.status === 'in_progress' ? 'selected' : ''}>⚡ In Progress</option>
                     <option value="completed" ${t.status === 'completed' ? 'selected' : ''}>✅ Completed</option>

@@ -101,14 +101,6 @@
                                 </button>
                             </div>
                         </div>
-
-                        <!-- Reset Button -->
-                        <div style="flex: 0 0 auto;">
-                            <label style="display: block; font-size: 11px; font-weight: 700; color: transparent; margin-bottom: 4px;">Reset</label>
-                            <button type="button" class="btn btn-outline" style="height: 38px; padding: 0 12px; font-size: 12.5px; font-weight: 600; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;" onclick="resetTaskFilters()" title="Reset all task filters">
-                                ↺ Reset
-                            </button>
-                        </div>
                     </div>
                 </div>
 
