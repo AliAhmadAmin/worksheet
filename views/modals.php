@@ -296,40 +296,47 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
 
     <!-- MODAL: PERSON'S TASKS LIST -->
     <div id="person-tasks-modal" class="modal-overlay">
-        <div class="modal-card modal-card-xl" style="max-width: 1050px; width: 95%;">
-            <div class="modal-header" style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-color); padding: 14px 20px; flex-wrap: wrap; gap: 10px;">
+        <div class="modal-card modal-card-xl" style="max-width: 1120px; width: 95%;">
+            <div class="modal-header" style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-color); padding: 14px 20px; flex-wrap: wrap; gap: 12px;">
                 <div style="display: flex; align-items: center; gap: 12px;">
-                    <div id="person-tasks-avatar" class="admin-inspector-avatar" style="width: 44px; height: 44px; font-size: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #3b82f6; color: #fff; font-weight: 700; flex-shrink: 0;">👤</div>
+                    <div id="person-tasks-avatar" class="admin-inspector-avatar" style="width: 44px; height: 44px; font-size: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #2563eb; color: #fff; font-weight: 800; flex-shrink: 0;">👤</div>
                     <div>
                         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                             <h3 id="person-tasks-name" style="margin: 0; font-size: 17px; font-weight: 800; color: var(--text-main);">Employee Name</h3>
-                            <span id="person-tasks-code-badge" style="background: rgba(59, 130, 246, 0.12); color: var(--primary); font-family: monospace; font-size: 11px; padding: 2px 7px; border-radius: 4px; font-weight: 700;">DP000</span>
-                            <span id="person-tasks-dept-badge" style="background: rgba(16, 185, 129, 0.12); color: #059669; font-size: 11px; padding: 2px 7px; border-radius: 4px; font-weight: 700;">Digital</span>
+                            <span id="person-tasks-code-badge" style="background: rgba(16, 185, 129, 0.12); color: #059669; font-family: monospace; font-size: 11px; padding: 2px 7px; border-radius: 5px; font-weight: 700;">DP000</span>
+                            <span id="person-tasks-dept-badge" style="background: rgba(37, 99, 235, 0.1); color: #2563eb; font-size: 11px; padding: 2px 8px; border-radius: 5px; font-weight: 700;">Digital</span>
                         </div>
                         <div id="person-tasks-designation" style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Designation</div>
                     </div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                    <div style="display: flex; align-items: center; gap: 6px;" id="person-tasks-kpi-pills">
-                        <!-- KPI pills dynamically populated -->
-                    </div>
-                    <button type="button" class="btn btn-primary" id="btn-person-assign-task" style="padding: 6px 14px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">
-                        ➕ Assign Task
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <button type="button" class="btn btn-primary" id="btn-person-assign-task" style="padding: 7px 14px; font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; border-radius: 8px;">
+                        <span>➕</span> <span>Assign Task</span>
                     </button>
                     <button type="button" class="btn-modal-close" onclick="closeModal('person-tasks-modal')">✕</button>
                 </div>
             </div>
-            <div class="modal-body" style="padding: 16px 20px;">
-                <div class="table-responsive">
-                    <table class="interactive-table">
+
+            <!-- Interactive Status Filter Strip & Search -->
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 10px 20px; background: var(--bg-card-elevated); border-bottom: 1px solid var(--border-color);">
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;" id="person-tasks-kpi-pills">
+                    <!-- Clickable status filter pills dynamically populated -->
+                </div>
+                <div style="position: relative; min-width: 210px; flex: 0 1 260px;">
+                    <input type="text" id="person-tasks-search-input" class="input-control" placeholder="🔍 Search tasks..." oninput="filterPersonTasksModal()" autocomplete="off" style="width: 100%; height: 32px; padding: 0 10px; font-size: 12px; background: var(--bg-card); border-radius: 7px;">
+                </div>
+            </div>
+
+            <div class="modal-body" style="padding: 0; max-height: 62vh; overflow-y: auto;">
+                <div class="table-responsive" style="margin: 0;">
+                    <table class="interactive-table" style="margin: 0; border-radius: 0;">
                         <thead>
                             <tr>
-                                <th style="width: 25%;">Task Title</th>
-                                <th style="width: 30%;">Description & Link</th>
-                                <th style="width: 12%;">Assigned</th>
-                                <th style="width: 12%;">Completed</th>
-                                <th style="width: 12%;">Status</th>
-                                <th style="width: 9%; text-align: center;">Actions</th>
+                                <th style="text-align: left; padding-left: 20px;">Task &amp; Details</th>
+                                <th style="width: 1%; white-space: nowrap;">Assigned</th>
+                                <th style="width: 1%; white-space: nowrap;">Completed</th>
+                                <th style="width: 1%; white-space: nowrap;">Status</th>
+                                <th style="width: 1%; white-space: nowrap; text-align: right; padding-right: 20px;">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="person-tasks-tbody">
@@ -338,8 +345,8 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                     </table>
                 </div>
             </div>
-            <div class="modal-footer" style="padding: 10px 20px; display: flex; justify-content: flex-end;">
-                <button type="button" class="btn btn-outline" onclick="closeModal('person-tasks-modal')">Close</button>
+            <div class="modal-footer" style="padding: 10px 20px; display: flex; justify-content: flex-end; border-top: 1px solid var(--border-color);">
+                <button type="button" class="btn btn-outline" onclick="closeModal('person-tasks-modal')" style="padding: 6px 16px; font-size: 12.5px; font-weight: 600;">Close</button>
             </div>
         </div>
     </div>
