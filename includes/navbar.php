@@ -97,53 +97,14 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
         $canViewManagement = $isGlobalAdmin || $isHrRole || in_array($userRole, ['hod', 'deputy_hod']) || !empty($authUser['can_view_reports']) || !empty($authUser['can_view_attendance']) || !empty($authUser['can_manage_employees']);
         $isHodNav = in_array($userRole, ['hod', 'deputy_hod']);
         ?>
-        <?php if ($canSwitchPortals): ?>
-        <div class="portal-switcher-wrapper admin-only" style="position: relative;">
-            <button type="button" class="portal-switcher-btn" onclick="togglePortalMenu()" id="portal-switcher-btn" title="Switch Department Workspace Portal">
-                <span class="portal-icon"><?= $currentPortal === 'hr' ? '💼' : ($currentPortal === 'newsroom' ? '📺' : ($currentPortal === 'programming' ? '📡' : '🎬')) ?></span>
+        <?php if ($isGlobalAdmin): ?>
+        <div class="portal-switcher-wrapper static-portal" style="position: relative;">
+            <div class="portal-switcher-btn" style="cursor: default; pointer-events: none;" title="Super Admin — Full Company-Wide Access">
+                <span class="portal-icon">👑</span>
                 <div class="portal-text-block">
-                    <span class="portal-eyebrow">PORTAL</span>
-                    <span class="portal-name"><?= $currentPortal === 'hr' ? 'HR & People' : ($currentPortal === 'newsroom' ? 'News Room' : ($currentPortal === 'programming' ? 'Programming' : 'Digital Media')) ?></span>
+                    <span class="portal-eyebrow">SUPER ADMIN</span>
+                    <span class="portal-name">All Modules</span>
                 </div>
-                <span class="portal-chevron">▾</span>
-            </button>
-
-            <div class="portal-dropdown-menu" id="portal-dropdown-menu" style="display: none;">
-                <div class="portal-dropdown-header">
-                    <span>🏢 Active Department Portals</span>
-                </div>
-                <a href="index.php?portal=digital" class="portal-menu-item <?= $currentPortal === 'digital' ? 'active' : '' ?>">
-                    <span class="item-icon">🎬</span>
-                    <div class="item-info">
-                        <div class="item-title">Digital Media Portal</div>
-                        <div class="item-desc">Hourly sheet, tasks & video links</div>
-                    </div>
-                    <?php if ($currentPortal === 'digital'): ?><span class="item-check">✓</span><?php endif; ?>
-                </a>
-                <a href="newsroom.php?portal=newsroom" class="portal-menu-item <?= $currentPortal === 'newsroom' ? 'active' : '' ?>">
-                    <span class="item-icon">📺</span>
-                    <div class="item-info">
-                        <div class="item-title">News Room Portal</div>
-                        <div class="item-desc">Bulletins, tickers & dispatch matrix</div>
-                    </div>
-                    <?php if ($currentPortal === 'newsroom'): ?><span class="item-check">✓</span><?php endif; ?>
-                </a>
-                <a href="programming.php?portal=programming" class="portal-menu-item <?= $currentPortal === 'programming' ? 'active' : '' ?>">
-                    <span class="item-icon">📡</span>
-                    <div class="item-info">
-                        <div class="item-title">Programming Portal</div>
-                        <div class="item-desc">Content handover & dispatch matrix</div>
-                    </div>
-                    <?php if ($currentPortal === 'programming'): ?><span class="item-check">✓</span><?php endif; ?>
-                </a>
-                <a href="hr.php?portal=hr" class="portal-menu-item <?= $currentPortal === 'hr' ? 'active' : '' ?>">
-                    <span class="item-icon">💼</span>
-                    <div class="item-info">
-                        <div class="item-title">HR & People Portal</div>
-                        <div class="item-desc">Leaves, staff records & payroll</div>
-                    </div>
-                    <?php if ($currentPortal === 'hr'): ?><span class="item-check">✓</span><?php endif; ?>
-                </a>
             </div>
         </div>
         <?php else: ?>
@@ -160,8 +121,109 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
     </div>
 
     <!-- Navigation Menu Scrollable Area -->
-    <nav class="sidebar-nav" id="app-sidebar-nav" data-portal="<?= htmlspecialchars($currentPortal) ?>">
-    <?php if ($currentPortal === 'digital'): ?>
+    <nav class="sidebar-nav" id="app-sidebar-nav" data-portal="<?= htmlspecialchars($isGlobalAdmin ? 'super_admin' : $currentPortal) ?>">
+    <?php if ($isGlobalAdmin): ?>
+        <?php $activeNavPage = $currentPage ?? 'hr'; ?>
+        <!-- Executive & HR Category -->
+        <div class="sidebar-nav-group">
+            <div class="sidebar-nav-title">EXECUTIVE &amp; HR</div>
+            <a href="hr.php" class="nav-btn <?= ($activeNavPage === 'hr') ? 'active' : '' ?>" data-tab="tab-hr" data-route="hr">
+                <span class="nav-icon">📊</span>
+                <span class="nav-label">HR Dashboard</span>
+            </a>
+            <a href="attendance.php" class="nav-btn <?= ($activeNavPage === 'attendance') ? 'active' : '' ?>" data-tab="tab-attendance" data-route="attendance">
+                <span class="nav-icon">👥</span>
+                <span class="nav-label">Staff Attendance</span>
+            </a>
+            <a href="roster.php" class="nav-btn <?= ($activeNavPage === 'roster') ? 'active' : '' ?>" data-tab="tab-roster" data-route="roster">
+                <span class="nav-icon">📅</span>
+                <span class="nav-label">Duty Roster</span>
+            </a>
+            <a href="payroll.php" class="nav-btn <?= ($activeNavPage === 'payroll') ? 'active' : '' ?>" data-tab="tab-hr-payroll" data-route="payroll">
+                <span class="nav-icon">💰</span>
+                <span class="nav-label">Payroll &amp; Salaries</span>
+            </a>
+            <a href="employees.php" class="nav-btn <?= ($activeNavPage === 'employees') ? 'active' : '' ?>" data-tab="tab-employees" data-route="employees">
+                <span class="nav-icon">📁</span>
+                <span class="nav-label">Staff Directory</span>
+            </a>
+        </div>
+
+        <!-- Workspace & Operations Category -->
+        <div class="sidebar-nav-group">
+            <div class="sidebar-nav-title">WORKSPACE &amp; OPS</div>
+            <a href="index.php?tab=worksheet" class="nav-btn <?= ($activeNavPage === 'worksheet') ? 'active' : '' ?>" data-tab="tab-worksheet" data-route="worksheet">
+                <span class="nav-icon" id="main-nav-tab-icon">📝</span>
+                <span class="nav-label" id="main-nav-tab-label">WorkSheets</span>
+            </a>
+            <a href="tasks.php" class="nav-btn <?= ($activeNavPage === 'tasks') ? 'active' : '' ?>" data-tab="tab-tasks" data-route="tasks">
+                <span class="nav-icon" id="tasks-nav-tab-icon">🎯</span>
+                <span class="nav-label" id="tasks-nav-tab-label">Assign Task</span>
+                <span id="pending-task-badge" class="nav-badge" style="display: none;">0</span>
+            </a>
+            <a href="reports.php" class="nav-btn <?= ($activeNavPage === 'reports') ? 'active' : '' ?>" data-tab="tab-reports" data-route="reports">
+                <span class="nav-icon">📈</span>
+                <span class="nav-label">Matrix Reports</span>
+            </a>
+        </div>
+
+        <!-- Media & Handovers Category -->
+        <div class="sidebar-nav-group">
+            <div class="sidebar-nav-title">MEDIA &amp; HANDOVERS</div>
+            <a href="newsroom.php" class="nav-btn <?= ($activeNavPage === 'newsroom') ? 'active' : '' ?>" data-tab="tab-newsroom" data-route="newsroom">
+                <span class="nav-icon">📺</span>
+                <span class="nav-label">Newsroom</span>
+                <span id="pending-news-badge" class="nav-badge badge-warning" style="display: none; background: #dc2626; color: #fff;">0</span>
+            </a>
+            <a href="programming.php" class="nav-btn <?= ($activeNavPage === 'programming') ? 'active' : '' ?>" data-tab="tab-programming" data-route="programming">
+                <span class="nav-icon">📡</span>
+                <span class="nav-label">Programming</span>
+                <span id="pending-programming-badge" class="nav-badge badge-warning" style="display: none; background: #d97706; color: #fff;">0</span>
+            </a>
+            <a href="fresh_programs.php" class="nav-btn <?= ($activeNavPage === 'fresh_programs') ? 'active' : '' ?>" data-tab="tab-fresh-programs" data-route="fresh_programs">
+                <span class="nav-icon">🎬</span>
+                <span class="nav-label">Fresh Programs</span>
+            </a>
+            <a href="documentaries.php" class="nav-btn <?= ($activeNavPage === 'documentaries') ? 'active' : '' ?>" data-tab="tab-documentaries" data-route="documentaries">
+                <span class="nav-icon">📽️</span>
+                <span class="nav-label">Documentaries</span>
+            </a>
+        </div>
+
+        <!-- Requests & Notices Category -->
+        <div class="sidebar-nav-group">
+            <div class="sidebar-nav-title">REQUESTS &amp; NOTICES</div>
+            <a href="leaves.php" class="nav-btn <?= ($activeNavPage === 'leaves') ? 'active' : '' ?>" data-tab="tab-hr-leaves" data-route="leaves">
+                <span class="nav-icon">🏖️</span>
+                <span class="nav-label">Leave Requests</span>
+                <span id="pending-leaves-badge" class="nav-badge badge-warning pending-leaves-badge" style="display: none; background: #ea580c; color: #fff;">0</span>
+            </a>
+            <a href="punch_corrections.php" class="nav-btn <?= ($activeNavPage === 'punch_corrections') ? 'active' : '' ?>" data-tab="tab-hr-punch-corrections" data-route="punch_corrections">
+                <span class="nav-icon">⏱️</span>
+                <span class="nav-label">Punch Corrections</span>
+                <span id="pending-punch-badge" class="nav-badge badge-warning pending-punch-badge" style="display: none; background: #d97706; color: #fff;">0</span>
+            </a>
+            <a href="loans.php" class="nav-btn <?= ($activeNavPage === 'loans') ? 'active' : '' ?>" data-tab="tab-hr-loans" data-route="loans">
+                <span class="nav-icon">💳</span>
+                <span class="nav-label">Advance Salary</span>
+                <span id="pending-loans-badge" class="nav-badge badge-info pending-loans-badge" style="display: none; background: #0284c7; color: #fff;">0</span>
+            </a>
+            <a href="claims.php" class="nav-btn <?= ($activeNavPage === 'claims') ? 'active' : '' ?>" data-tab="tab-hr-claims" data-route="claims">
+                <span class="nav-icon">⛽</span>
+                <span class="nav-label">Fuel, Travel &amp; Food</span>
+                <span id="pending-claims-badge" class="nav-badge badge-info" style="display: none;">0</span>
+            </a>
+            <a href="notices.php" class="nav-btn <?= ($activeNavPage === 'notices') ? 'active' : '' ?>" data-tab="tab-hr-notices" data-route="notices">
+                <span class="nav-icon">📢</span>
+                <span class="nav-label">Notice Board</span>
+            </a>
+            <a href="fines.php" class="nav-btn <?= ($activeNavPage === 'fines') ? 'active' : '' ?>" data-tab="tab-hr-fines" data-route="fines">
+                <span class="nav-icon">⚠️</span>
+                <span class="nav-label">Disciplinary &amp; Fines</span>
+            </a>
+        </div>
+
+    <?php elseif ($currentPortal === 'digital'): ?>
         <?php 
         $isHodNav = in_array($userRole, ['hod', 'deputy_hod']); 
         $activeNavPage = $currentPage ?? ($isHodNav ? 'attendance' : 'worksheet');
