@@ -1185,8 +1185,11 @@ function renderUserBar() {
     };
 
     const roleTitle = roleLabels[user.role] || (user.role ? user.role.toUpperCase() : 'STAFF MEMBER');
+    const isSuperAdminRole = (user.role === 'super_admin' || user.role === 'admin');
     document.getElementById('nav-user-name').textContent = user.name;
-    document.getElementById('nav-user-role').textContent = `${roleTitle} (${user.designation || 'Staff'})`;
+    document.getElementById('nav-user-role').textContent = isSuperAdminRole
+        ? 'Super Admin'
+        : `${roleTitle} (${user.designation || 'Staff'})`;
     document.getElementById('nav-user-role').className = `user-role-tag ${user.role}`;
 
     const navAvatar = document.getElementById('nav-user-avatar');

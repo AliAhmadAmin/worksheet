@@ -22,7 +22,8 @@ if (empty($currentPortal)) {
 
 $navUserName = htmlspecialchars($authUser['name'] ?? 'Employee');
 $navInitial = !empty($authUser['name']) ? strtoupper(mb_substr($authUser['name'], 0, 1)) : '👤';
-$navRoleTag = strtoupper($authUser['role'] ?? 'EMPLOYEE');
+$navRoleRaw = strtolower($authUser['role'] ?? 'employee');
+$navRoleTag = in_array($navRoleRaw, ['super_admin', 'admin']) ? 'Super Admin' : strtoupper($authUser['role'] ?? 'EMPLOYEE');
 $navDesig = htmlspecialchars($authUser['designation'] ?? ($authUser['role'] ?? 'Staff'));
 $navAvatar = $authUser['avatar'] ?? null;
 $navRoleClass = strtolower($authUser['role'] ?? 'employee');
@@ -107,17 +108,7 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
         $canViewManagement = $isGlobalAdmin || $isHrRole || in_array($userRole, ['hod', 'deputy_hod']) || !empty($authUser['can_view_reports']) || !empty($authUser['can_view_attendance']) || !empty($authUser['can_manage_employees']);
         $isHodNav = in_array($userRole, ['hod', 'deputy_hod']);
         ?>
-        <?php if ($isGlobalAdmin): ?>
-        <div class="portal-switcher-wrapper static-portal" style="position: relative;">
-            <div class="portal-switcher-btn" style="cursor: default; pointer-events: none;" title="Super Admin — Full Company-Wide Access">
-                <span class="portal-icon">👑</span>
-                <div class="portal-text-block">
-                    <span class="portal-eyebrow">SUPER ADMIN</span>
-                    <span class="portal-name">All Modules</span>
-                </div>
-            </div>
-        </div>
-        <?php else: ?>
+        <?php if (!$isGlobalAdmin): ?>
         <div class="portal-switcher-wrapper static-portal" style="position: relative;">
             <div class="portal-switcher-btn" style="cursor: default; pointer-events: none;" title="<?= htmlspecialchars($authUser['department_name'] ?? 'Department') ?> Workspace">
                 <span class="portal-icon"><?= $currentPortal === 'it' ? '🛠️' : ($currentPortal === 'hr' ? '💼' : ($currentPortal === 'newsroom' ? '📺' : ($currentPortal === 'programming' ? '📡' : '🎬'))) ?></span>
