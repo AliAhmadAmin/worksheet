@@ -1205,7 +1205,9 @@ function renderLiveAttendanceTable() {
         });
     }
 
+    const mobCards = document.getElementById('live-attendance-mobile-cards');
     tbody.innerHTML = '';
+    if (mobCards) mobCards.innerHTML = '';
     if (filteredEmployees.length === 0) {
         const colSpan = showHodCheck ? 8 : 7;
         const filterNames = {
@@ -1229,6 +1231,12 @@ function renderLiveAttendanceTable() {
             <div style="font-size: 14px; font-weight: 700; margin-bottom: 6px;">${msg}</div>
             <button type="button" class="btn btn-outline" style="font-size: 11px; padding: 4px 10px; margin-top: 6px;" onclick="${resetAction}">${resetLabel}</button>
         </td></tr>`;
+        if (mobCards) {
+            mobCards.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 28px 14px;">
+                <div style="font-size: 13px; font-weight: 700; margin-bottom: 6px;">${msg}</div>
+                <button type="button" class="btn btn-outline" style="font-size: 11.5px; padding: 5px 12px; margin-top: 4px;" onclick="${resetAction}">${resetLabel}</button>
+            </div>`;
+        }
         return;
     }
 
@@ -1367,6 +1375,24 @@ function renderLiveAttendanceTable() {
             ? `Click to view ${escapeHtml(emp.name)}'s Detailed Attendance & Timesheet`
             : (canInspect ? `Click to inspect ${escapeHtml(emp.name)}'s worksheet` : '');
 
+        const actionsBtnsHtml = `
+            ${canExcuseLate ? `
+                <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-color: rgba(239, 68, 68, 0.4); color: #ef4444; white-space: nowrap;" onclick="handleExcuseLate(${emp.employee_id}, '${targetDate}', '${escapeHtml(emp.name)}', ${emp.late_minutes})" title="Excuse late arrival for approved reason or shift swap">
+                    ⚡ Excuse
+                </button>
+            ` : ''}
+            ${canInspect ? `
+                <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-color: rgba(16, 185, 129, 0.4); color: #10b981; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;" onclick="inspectEmployeeWorksheet(${emp.employee_id}, '${targetDate}')" title="Inspect & Check Employee Worksheet">
+                    📝 Inspect
+                </button>
+            ` : ''}
+            ${canAdjustShift ? `
+                <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; ${isMissingOut ? 'border-color: #f59e0b; background: rgba(245, 158, 11, 0.12); color: #b45309; font-weight: 700;' : 'border-color: rgba(59,130,246,0.4); color: var(--primary); font-weight: 600;'} white-space: nowrap;" onclick="openAdminShiftModal(${emp.employee_id}, '${targetDate}', '${escapeHtml(emp.name)}', '${escapeHtml(emp.designation || 'Staff')}', '${escapeHtml(emp.department_name || 'Digital')}', '${emp.check_in_time || ''}', '${emp.check_out_time || ''}', ${emp.is_locked ? 1 : 0}, '${escapeHtml(emp.day_type || emp.partial_leave_type || (emp.status === 'swapped_off' ? 'swapped_off' : (emp.status === 'alt_off' ? 'alt_off' : '')))}', '${escapeHtml(emp.holiday_reason || emp.leave_reason || '')}', ${emp.status === 'swapped_off' ? 1 : 0}, '', ${emp.is_late || 0}, ${emp.late_minutes || 0}, ${emp.late_excused || 0}, '${escapeHtml(emp.late_excused_reason || '')}', '${escapeHtml(emp.effective_shift_timing || emp.shift_timing || '')}')" title="${isMissingOut ? 'Missing Checkout! Click to record employee departure time' : 'Adjust Check-In/Out Times & Day Status'}">
+                    ⏱️${isMissingOut ? ' Fix Out' : ''}
+                </button>
+            ` : ''}
+        `;
+
         tr.innerHTML = `
             <td>
                 <div style="display: flex; align-items: center; gap: 8px; ${nameClickAction ? 'cursor: pointer;' : ''}" ${nameClickAction ? `onclick="${nameClickAction}"` : ''} title="${nameClickTitle}">
@@ -1391,25 +1417,50 @@ function renderLiveAttendanceTable() {
             ${sheetStatusTd}
             <td style="text-align: right; white-space: nowrap;">
                 <div style="display: flex; align-items: center; justify-content: flex-end; gap: 5px;">
-                    ${canExcuseLate ? `
-                        <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-color: rgba(239, 68, 68, 0.4); color: #ef4444; white-space: nowrap;" onclick="handleExcuseLate(${emp.employee_id}, '${targetDate}', '${escapeHtml(emp.name)}', ${emp.late_minutes})" title="Excuse late arrival for approved reason or shift swap">
-                            ⚡ Excuse
-                        </button>
-                    ` : ''}
-                    ${canInspect ? `
-                        <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-color: rgba(16, 185, 129, 0.4); color: #10b981; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;" onclick="inspectEmployeeWorksheet(${emp.employee_id}, '${targetDate}')" title="Inspect & Check Employee Worksheet">
-                            📝 Inspect
-                        </button>
-                    ` : ''}
-                    ${canAdjustShift ? `
-                        <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; ${isMissingOut ? 'border-color: #f59e0b; background: rgba(245, 158, 11, 0.12); color: #b45309; font-weight: 700;' : 'border-color: rgba(59,130,246,0.4); color: var(--primary); font-weight: 600;'} white-space: nowrap;" onclick="openAdminShiftModal(${emp.employee_id}, '${targetDate}', '${escapeHtml(emp.name)}', '${escapeHtml(emp.designation || 'Staff')}', '${escapeHtml(emp.department_name || 'Digital')}', '${emp.check_in_time || ''}', '${emp.check_out_time || ''}', ${emp.is_locked ? 1 : 0}, '${escapeHtml(emp.day_type || emp.partial_leave_type || (emp.status === 'swapped_off' ? 'swapped_off' : (emp.status === 'alt_off' ? 'alt_off' : '')))}', '${escapeHtml(emp.holiday_reason || emp.leave_reason || '')}', ${emp.status === 'swapped_off' ? 1 : 0}, '', ${emp.is_late || 0}, ${emp.late_minutes || 0}, ${emp.late_excused || 0}, '${escapeHtml(emp.late_excused_reason || '')}', '${escapeHtml(emp.effective_shift_timing || emp.shift_timing || '')}')" title="${isMissingOut ? 'Missing Checkout! Click to record employee departure time' : 'Adjust Check-In/Out Times & Day Status'}">
-                            ⏱️${isMissingOut ? ' Fix Out' : ''}
-                        </button>
-                    ` : ''}
+                    ${actionsBtnsHtml}
                 </div>
             </td>
         `;
         tbody.appendChild(tr);
+
+        // Native Mobile Staff Attendance Card
+        if (mobCards) {
+            const mSub = [emp.designation || 'Staff', emp.department_name || ''].filter(Boolean).join(' · ');
+            const card = document.createElement('div');
+            card.className = 'att-mcard';
+            card.innerHTML = `
+                <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;">
+                    <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; ${nameClickAction ? 'cursor: pointer;' : ''}" ${nameClickAction ? `onclick="${nameClickAction}"` : ''}>
+                        ${avatarHtml}
+                        <div style="min-width: 0; flex: 1;">
+                            <div style="font-weight: 800; font-size: 13.5px; color: var(--text-main); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(emp.name)}</div>
+                            <div style="font-size: 11px; color: var(--text-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(mSub)}</div>
+                        </div>
+                    </div>
+                    <div style="flex-shrink: 0;">${statusBadge}</div>
+                </div>
+                <div class="att-mcard-times">
+                    <div class="att-mcard-tcol">
+                        <div class="att-mcard-tlbl">Check In</div>
+                        <div class="att-mcard-tval" style="color: ${emp.check_in_time ? '#059669' : 'var(--text-dim)'}; font-family: 'JetBrains Mono', monospace;">${escapeHtml(emp.check_in_time || '—')}</div>
+                    </div>
+                    <div class="att-mcard-tcol">
+                        <div class="att-mcard-tlbl">Check Out</div>
+                        <div class="att-mcard-tval" style="font-family: 'JetBrains Mono', monospace;">${outDisplay}</div>
+                    </div>
+                    <div class="att-mcard-tcol">
+                        <div class="att-mcard-tlbl">Hours</div>
+                        <div class="att-mcard-tval">${dutyDisplay}</div>
+                    </div>
+                </div>
+                ${(lateBadge || overnightBadge) ? `<div style="margin-top: 6px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">${lateBadge}${overnightBadge}</div>` : ''}
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-color);">
+                    <div>${showHodCheck ? sheetBadge : ''}</div>
+                    <div style="display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap;">${actionsBtnsHtml}</div>
+                </div>
+            `;
+            mobCards.appendChild(card);
+        }
     });
 }
 
@@ -1417,7 +1468,7 @@ async function refreshLiveAttendance() {
     const btn = document.getElementById('btn-refresh-live-roster');
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '⏳ Syncing...';
+        btn.innerHTML = '⏳<span class="att-refresh-txt"> Syncing...</span>';
     }
     try {
         await loadLiveAttendance(true);
@@ -1427,7 +1478,7 @@ async function refreshLiveAttendance() {
     } finally {
         if (btn) {
             btn.disabled = false;
-            btn.innerHTML = '🔄 Refresh Roster';
+            btn.innerHTML = '🔄<span class="att-refresh-txt"> Refresh Roster</span>';
         }
     }
 }
@@ -1989,6 +2040,20 @@ function clearRepAttDates() {
     loadAttendanceReport();
 }
 
+function toggleMobileRepAttRange() {
+    const el = document.getElementById('rep-att-range-pill');
+    if (el) el.classList.toggle('open');
+}
+window.toggleMobileRepAttRange = toggleMobileRepAttRange;
+
+function updateRepAttRangeIndicator() {
+    const btn = document.getElementById('btn-rep-att-range-toggle');
+    const s = document.getElementById('rep-att-start-date')?.value || '';
+    const e = document.getElementById('rep-att-end-date')?.value || '';
+    if (btn) btn.classList.toggle('has-range', Boolean(s || e));
+}
+window.updateRepAttRangeIndicator = updateRepAttRangeIndicator;
+
 // Render Single Employee Detailed Day-by-Day Timesheet (Clean & Executive UI)
 function renderSingleEmployeeTimesheet(item, globalData) {
     const container = document.getElementById('rep-att-table-container');
@@ -2030,6 +2095,7 @@ function renderSingleEmployeeTimesheet(item, globalData) {
 
     const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     let rowsHtml = '';
+    let mobileCardsHtml = '';
     records.forEach(r => {
         let fullDay = r.day;
         if (r.date) {
@@ -2104,6 +2170,16 @@ function renderSingleEmployeeTimesheet(item, globalData) {
                         </button>
                     </td>
                 </tr>
+            `;
+
+            mobileCardsHtml += `
+                <div class="att-mcard" style="padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                    <div style="min-width: 0; flex: 1;">
+                        <a href="javascript:void(0)" onclick="inspectEmployeeWorksheet(${emp.id}, '${r.date}')" style="font-size: 12.5px; font-weight: 800; color: var(--primary); text-decoration: none;">${r.date} <span style="font-size: 11px; color: ${r.is_weekend ? '#f59e0b' : 'var(--text-muted)'}; font-weight: 600;">(${escapeHtml(fullDay.slice(0, 3))})</span></a>
+                        <div style="margin-top: 4px;">${mergedContentHtml}</div>
+                    </div>
+                    <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 600; flex-shrink: 0;" onclick="openAdminShiftModal(${adjustArgs})">⏱️</button>
+                </div>
             `;
         } else {
             let cleanStatusText = (r.status_label || 'Scheduled').replace(/\s*\([^)]*\)/g, '').trim();
@@ -2185,6 +2261,39 @@ function renderSingleEmployeeTimesheet(item, globalData) {
                     </td>
                 </tr>
             `;
+
+            mobileCardsHtml += `
+                <div class="att-mcard">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                        <a href="javascript:void(0)" onclick="inspectEmployeeWorksheet(${emp.id}, '${r.date}')" style="font-size: 12.5px; font-weight: 800; color: var(--primary); text-decoration: none;">
+                            ${r.date} <span style="font-size: 11px; color: ${r.is_weekend ? '#f59e0b' : 'var(--text-muted)'}; font-weight: 600;">(${escapeHtml(fullDay.slice(0, 3))})</span>
+                        </a>
+                        <span style="padding: 3px 8px; border-radius: 99px; font-size: 10.5px; display: inline-flex; align-items: center; white-space: nowrap; ${badgeStyle}">${escapeHtml(cleanStatusText)}</span>
+                    </div>
+                    <div class="att-mcard-times">
+                        <div class="att-mcard-tcol">
+                            <div class="att-mcard-tlbl">In</div>
+                            <div class="att-mcard-tval" style="color: ${r.check_in ? '#059669' : 'var(--text-dim)'}; font-family: 'JetBrains Mono', monospace;">${r.check_in ? formatTimeTo12h(r.check_in) : '—'}</div>
+                        </div>
+                        <div class="att-mcard-tcol">
+                            <div class="att-mcard-tlbl">Out</div>
+                            <div class="att-mcard-tval" style="color: ${r.check_out ? '#2563eb' : 'var(--text-dim)'}; font-family: 'JetBrains Mono', monospace;">${r.check_out ? formatTimeTo12h(r.check_out) : '—'}</div>
+                        </div>
+                        <div class="att-mcard-tcol">
+                            <div class="att-mcard-tlbl">Hours</div>
+                            <div class="att-mcard-tval" style="color: ${r.duty_seconds > 0 ? 'var(--text-main)' : 'var(--text-dim)'}; font-family: monospace;">${r.duty_formatted}</div>
+                        </div>
+                    </div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--border-color);">
+                        <div style="display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">${latePillHtml}${offWorkedPill}${mistakesPill}</div>
+                        <div style="display: inline-flex; align-items: center; gap: 4px;">
+                            <button type="button" class="btn btn-outline" style="padding: 3px 7px; font-size: 11px; font-weight: 700; color: #dc2626; border-color: rgba(239, 68, 68, 0.35);" onclick="openAddMistakeModal(null, ${emp.id}, '${r.date}')" title="Log Mistake">⚠️</button>
+                            ${r.is_late && !r.late_excused ? `<button type="button" class="btn btn-outline" style="padding: 3px 7px; font-size: 10.5px; font-weight: 700; color: #059669; border-color: rgba(16, 185, 129, 0.4);" onclick="handleExcuseLateQuick(${emp.id}, '${r.date}')">🛡️ Excuse</button>` : ''}
+                            <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 600;" onclick="openAdminShiftModal(${adjustArgs})">⏱️ Adjust</button>
+                        </div>
+                    </div>
+                </div>
+            `;
         }
     });
 
@@ -2222,7 +2331,7 @@ function renderSingleEmployeeTimesheet(item, globalData) {
             </div>
 
             <!-- Key Metrics Toolbar (Clean & Streamlined) -->
-            <div style="padding: 10px 18px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: rgba(0,0,0,0.015);">
+            <div class="att-rep-metrics-strip" style="padding: 10px 18px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: rgba(0,0,0,0.015);">
                 <!-- Stat Pills -->
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <div style="padding: 4px 10px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 6px; font-size: 12px;">
@@ -2270,8 +2379,8 @@ function renderSingleEmployeeTimesheet(item, globalData) {
                 </div>
             </div>
 
-            <!-- Timesheet Table -->
-            <div class="table-responsive">
+            <!-- Timesheet Table (Desktop) + Native Mobile Cards -->
+            <div class="table-responsive att-rep-desktop-table">
                 <table class="interactive-table" style="margin-bottom: 0;">
                     <thead>
                         <tr>
@@ -2287,6 +2396,9 @@ function renderSingleEmployeeTimesheet(item, globalData) {
                         ${rowsHtml}
                     </tbody>
                 </table>
+            </div>
+            <div class="att-rep-mobile-cards">
+                ${mobileCardsHtml}
             </div>
         </div>
     `;
@@ -2326,6 +2438,7 @@ function renderMultiEmployeeAttendanceMatrix(data) {
     }
 
     let rowsHtml = '';
+    let mobileCardsHtml = '';
     list.forEach(item => {
         const emp = item.employee;
         const sum = item.summary;
@@ -2366,17 +2479,50 @@ function renderMultiEmployeeAttendanceMatrix(data) {
                 </td>
             </tr>
         `;
+
+        const mSub = [emp.designation || 'Staff', emp.department_name || ''].filter(Boolean).join(' · ');
+        const absCount = (sum.absences || 0) + (sum.incomplete || 0);
+        const balSign = sum.hour_balance >= 0 ? '+' : '';
+        const balCol = sum.hour_balance >= 0 ? '#059669' : '#dc2626';
+        mobileCardsHtml += `
+            <div class="att-mcard" onclick="selectEmployeeForReport(${emp.id})" style="cursor: pointer;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                    <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;">
+                        ${avatarHtml}
+                        <div style="min-width: 0; flex: 1;">
+                            <div style="font-weight: 800; font-size: 13.5px; color: var(--text-main); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(emp.name)}</div>
+                            <div style="font-size: 11px; color: var(--text-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(mSub)}</div>
+                        </div>
+                    </div>
+                    <div style="text-align: right; flex-shrink: 0; display: flex; align-items: center; gap: 7px;">
+                        <div>
+                            <div style="font-size: 13px; font-weight: 800; color: var(--primary); line-height: 1.15;">${sum.duty_formatted}</div>
+                            <div style="font-size: 10.5px; font-weight: 700; color: ${balCol};">${balSign}${sum.hour_balance}h</div>
+                        </div>
+                        <span style="font-size: 16px; color: var(--text-muted);">›</span>
+                    </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-color); font-size: 11px; font-weight: 700;">
+                    <span style="padding: 2px 7px; border-radius: 99px; background: rgba(16, 185, 129, 0.12); color: #059669;">✅ ${sum.full_days} Full</span>
+                    ${sum.short_leaves > 0 ? `<span style="padding: 2px 7px; border-radius: 99px; background: rgba(245, 158, 11, 0.14); color: #b45309;">⏳ ${sum.short_leaves} Short</span>` : ''}
+                    ${sum.half_leaves > 0 ? `<span style="padding: 2px 7px; border-radius: 99px; background: rgba(249, 115, 22, 0.14); color: #c2410c;">🌓 ${sum.half_leaves} Half</span>` : ''}
+                    ${sum.approved_leaves > 0 ? `<span style="padding: 2px 7px; border-radius: 99px; background: rgba(59, 130, 246, 0.12); color: #2563eb;">🌴 ${sum.approved_leaves} Leave</span>` : ''}
+                    ${absCount > 0 ? `<span style="padding: 2px 7px; border-radius: 99px; background: rgba(239, 68, 68, 0.12); color: #dc2626;">🔴 ${absCount} Abs</span>` : ''}
+                    ${(sum.late_days || 0) > 0 ? `<span style="padding: 2px 7px; border-radius: 99px; background: rgba(244, 63, 94, 0.12); color: #e11d48;">⏱️ ${sum.late_days} Late</span>` : ''}
+                </div>
+            </div>
+        `;
     });
 
     container.innerHTML = `
         <div style="background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); overflow: hidden;">
-            <div style="padding: 12px 18px; background: var(--bg-card-elevated); border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                <h4 style="margin: 0; font-size: 14px; font-weight: 800; color: var(--text-main);">
-                    🏢 Company-Wide Staff Attendance & Duty Summary (${list.length}${list.length !== data.report_data.length ? ' of ' + data.report_data.length : ''} Employees)
+            <div style="padding: 12px 14px; background: var(--bg-card-elevated); border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+                <h4 style="margin: 0; font-size: 13.5px; font-weight: 800; color: var(--text-main);">
+                    🏢 Staff Attendance Summary (${list.length}${list.length !== data.report_data.length ? ' / ' + data.report_data.length : ''})
                 </h4>
-                <small style="color: var(--primary); font-size: 11.5px; font-weight: 600;">👆 Click any employee row or "View" to open their full monthly timesheet</small>
+                <small class="att-rep-hint" style="color: var(--primary); font-size: 11.5px; font-weight: 600;">👆 Click any employee row or "View" to open their full monthly timesheet</small>
             </div>
-            <div class="table-responsive">
+            <div class="table-responsive att-rep-desktop-table">
                 <table class="interactive-table" style="margin-bottom: 0;">
                     <thead>
                         <tr>
@@ -2398,6 +2544,9 @@ function renderMultiEmployeeAttendanceMatrix(data) {
                         ${rowsHtml}
                     </tbody>
                 </table>
+            </div>
+            <div class="att-rep-mobile-cards">
+                ${mobileCardsHtml}
             </div>
         </div>
     `;

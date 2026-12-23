@@ -336,10 +336,12 @@ const ZKTecoAtt = {
 
     renderLogsTable() {
         const tbody = document.getElementById('zk-logs-tbody');
+        const mobEl = document.getElementById('zk-logs-mobile-cards');
         if (!tbody) return;
 
         if (!this.logs || this.logs.length === 0) {
             tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 40px; color: var(--text-muted);">No biometric punch activity logged for the selected criteria.</td></tr>`;
+            if (mobEl) mobEl.innerHTML = `<div style="text-align: center; padding: 28px 14px; color: var(--text-muted); font-size: 12.5px;">No biometric punch activity logged for the selected criteria.</div>`;
             return;
         }
 
@@ -367,6 +369,7 @@ const ZKTecoAtt = {
         };
 
         let html = '';
+        let mobHtml = '';
         this.logs.forEach(l => {
             const st = statusBadges[l.status] || statusBadges.applied;
             const stateObj = stateBadges[l.punch_state] || stateBadges.auto;
@@ -417,8 +420,30 @@ const ZKTecoAtt = {
                     </td>
                 </tr>
             `;
+
+            mobHtml += `
+                <div class="att-mcard">
+                    <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;">
+                        <div style="min-width: 0; flex: 1;">
+                            <div style="font-weight: 800; font-size: 13px; color: var(--text-main); line-height: 1.25;">${escapeHtml(l.employee_name || 'Unknown')}</div>
+                            <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px; font-family: monospace;">PIN: <b>${escapeHtml(l.device_user_id)}</b>${l.department_name ? ' · ' + escapeHtml(l.department_name) : ''}</div>
+                        </div>
+                        <span style="display: inline-block; padding: 3px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: ${stateObj.bg}; color: ${stateObj.color}; white-space: nowrap; flex-shrink: 0;">${stateObj.label}</span>
+                    </div>
+                    ${l.remarks ? `<div style="font-size: 11.5px; color: var(--text-muted); margin-top: 6px; line-height: 1.35;">${escapeHtml(l.remarks)}</div>` : ''}
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--border-color);">
+                        <div style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            <span style="font-family: monospace; font-weight: 700; color: var(--text-main);">🕒 ${escapeHtml(timeStr)}</span>
+                            ${dateStr ? `<span style="font-family: monospace;">${escapeHtml(dateStr)}</span>` : ''}
+                            <span>· ${vIcon}</span>
+                        </div>
+                        <span style="display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: ${st.bg}; color: ${st.color}; white-space: nowrap;">${st.label}</span>
+                    </div>
+                </div>
+            `;
         });
         tbody.innerHTML = html;
+        if (mobEl) mobEl.innerHTML = mobHtml;
     },
 
     renderSetupInfo(data) {

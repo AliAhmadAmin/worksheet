@@ -30,15 +30,462 @@ try {
         $isHodAttSection = in_array($userRoleAtt, ['hod', 'deputy_hod']);
         ?>
         <section id="tab-attendance" class="tab-section <?= (($currentPage ?? '') === 'attendance' || ($isHodAttSection && ($currentPortal ?? '') !== 'hr')) ? 'active' : '' ?>">
+            <style>
+                .att-tab-short { display: none; }
+                .att-live-mobile-cards { display: none; }
+                .att-mcard {
+                    background: var(--bg-card);
+                    border: 1px solid var(--border-color);
+                    border-radius: 12px;
+                    padding: 11px 12px;
+                    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+                }
+                .att-mcard-times {
+                    display: grid;
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                    gap: 6px;
+                    margin-top: 9px;
+                    padding: 7px 8px;
+                    background: var(--bg-card-elevated);
+                    border: 1px solid var(--border-color);
+                    border-radius: 9px;
+                }
+                .att-mcard-tcol { min-width: 0; }
+                .att-mcard-tlbl {
+                    font-size: 9.5px;
+                    font-weight: 800;
+                    color: var(--text-muted);
+                    text-transform: uppercase;
+                    letter-spacing: 0.04em;
+                }
+                .att-mcard-tval {
+                    font-size: 12px;
+                    font-weight: 700;
+                    margin-top: 2px;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+                @media (min-width: 769px) {
+                    .att-live-row1, .att-live-row2 { display: contents !important; }
+                    #btn-refresh-live-roster { order: 99; margin-left: auto; }
+                }
+                @media (max-width: 768px) {
+                    #tab-attendance .worksheet-card {
+                        padding: 12px 10px !important;
+                        overflow: hidden;
+                    }
+                    .att-header-bar {
+                        flex-direction: column !important;
+                        align-items: stretch !important;
+                        gap: 10px !important;
+                        padding-bottom: 10px !important;
+                        margin-bottom: 11px !important;
+                    }
+                    .att-header-sub { display: none !important; }
+                    .att-header-title { font-size: 16px !important; }
+                    .att-view-switcher {
+                        width: 100% !important;
+                        max-width: 100% !important;
+                        min-width: 0 !important;
+                        flex-wrap: nowrap !important;
+                        overflow-x: auto !important;
+                        overflow-y: hidden !important;
+                        -webkit-overflow-scrolling: touch;
+                        touch-action: pan-x;
+                        scrollbar-width: none;
+                        box-sizing: border-box;
+                    }
+                    .att-view-switcher::-webkit-scrollbar { display: none; }
+                    .att-view-switcher .btn {
+                        flex-shrink: 0;
+                        white-space: nowrap;
+                        padding: 6px 11px !important;
+                        font-size: 11.5px !important;
+                    }
+                    .att-tab-long { display: none; }
+                    .att-tab-short { display: inline; }
+
+                    /* Live Roster 2-Row Compact Filter Bar */
+                    .att-live-filter-bar {
+                        padding: 9px 10px !important;
+                        margin-bottom: 10px !important;
+                        gap: 8px !important;
+                        flex-direction: column !important;
+                        align-items: stretch !important;
+                    }
+                    .att-live-filter-left {
+                        display: grid !important;
+                        grid-template-columns: minmax(0, 1fr);
+                        gap: 8px !important;
+                        width: 100%;
+                    }
+                    .att-live-row1 {
+                        display: flex !important;
+                        align-items: center;
+                        gap: 6px;
+                        width: 100%;
+                    }
+                    .att-date-pill {
+                        flex: 1;
+                        min-width: 0;
+                        justify-content: space-between;
+                    }
+                    .att-date-pill input[type="date"] {
+                        width: 100% !important;
+                        min-width: 0 !important;
+                        text-align: center;
+                    }
+                    .att-refresh-txt { display: none; }
+                    #btn-refresh-live-roster {
+                        padding: 6px 10px !important;
+                        height: 34px;
+                        flex-shrink: 0;
+                    }
+                    .att-live-row2 {
+                        display: grid !important;
+                        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+                        gap: 7px;
+                        width: 100%;
+                    }
+                    #live-att-dept-filter {
+                        max-width: 100% !important;
+                        width: 100% !important;
+                        height: 34px;
+                        box-sizing: border-box;
+                    }
+                    .att-live-search-wrap {
+                        width: 100% !important;
+                        min-width: 0;
+                    }
+                    #live-att-search {
+                        width: 100% !important;
+                        height: 34px;
+                        box-sizing: border-box;
+                    }
+
+                    /* Horizontal Scrollable Compact KPI Strip */
+                    .att-kpi-grid {
+                        display: flex !important;
+                        flex-wrap: nowrap !important;
+                        overflow-x: auto !important;
+                        overflow-y: hidden !important;
+                        -webkit-overflow-scrolling: touch;
+                        touch-action: pan-x;
+                        scrollbar-width: none;
+                        gap: 7px !important;
+                        margin-bottom: 11px !important;
+                        width: 100%;
+                        max-width: 100%;
+                        min-width: 0;
+                        padding-bottom: 2px;
+                    }
+                    .att-kpi-grid::-webkit-scrollbar { display: none; }
+                    .att-kpi-grid .live-kpi-card {
+                        flex: 0 0 auto;
+                        min-width: 108px;
+                        padding: 7px 10px !important;
+                        gap: 8px;
+                    }
+                    .att-kpi-grid .live-kpi-card h3 {
+                        font-size: 16px !important;
+                    }
+                    .att-kpi-grid .live-kpi-card > span {
+                        font-size: 15px !important;
+                    }
+
+                    /* Swap Desktop Table for Native Mobile Cards */
+                    .att-live-desktop-table { display: none !important; }
+                    .att-live-mobile-cards {
+                        display: flex;
+                        flex-direction: column;
+                        gap: 9px;
+                    }
+
+                    /* Detailed Report Filter Bar on Mobile */
+                    .att-report-filter-bar {
+                        padding: 9px 10px !important;
+                        gap: 8px !important;
+                        flex-direction: column !important;
+                        align-items: stretch !important;
+                    }
+                    .att-rep-left {
+                        display: grid !important;
+                        grid-template-columns: minmax(0, 1fr);
+                        gap: 8px !important;
+                        width: 100%;
+                    }
+                    .att-rep-row1 {
+                        display: flex !important;
+                        align-items: center;
+                        gap: 6px;
+                        width: 100%;
+                    }
+                    .att-rep-month-pill {
+                        flex: 1;
+                        min-width: 0;
+                        justify-content: space-between;
+                    }
+                    .att-rep-month-pill input[type="month"] {
+                        width: 100% !important;
+                        min-width: 0 !important;
+                        text-align: center;
+                    }
+                    .att-rep-actions {
+                        display: inline-flex !important;
+                        gap: 5px !important;
+                        flex-shrink: 0;
+                    }
+                    .att-rep-act-txt { display: none; }
+                    .att-rep-actions .btn {
+                        padding: 6px 9px !important;
+                        height: 34px;
+                    }
+                    .att-rep-row2 {
+                        display: flex !important;
+                        align-items: center;
+                        gap: 6px;
+                        width: 100%;
+                    }
+                    #rep-att-emp-search-wrapper {
+                        flex: 1 !important;
+                        min-width: 0 !important;
+                        width: auto !important;
+                    }
+                    #rep-att-search-input {
+                        width: 100% !important;
+                        height: 34px;
+                        box-sizing: border-box;
+                    }
+                    .att-rep-range-toggle {
+                        display: inline-flex !important;
+                        align-items: center;
+                        gap: 4px;
+                        height: 34px;
+                        padding: 0 10px;
+                        border-radius: 8px;
+                        border: 1px solid var(--border-color);
+                        background: var(--bg-card);
+                        color: var(--text-main);
+                        font-size: 11.5px;
+                        font-weight: 700;
+                        cursor: pointer;
+                        white-space: nowrap;
+                        flex-shrink: 0;
+                    }
+                    .att-rep-range-toggle.has-range {
+                        border-color: #10b981;
+                        background: rgba(16, 185, 129, 0.1);
+                        color: #059669;
+                    }
+                    .att-rep-range-pill {
+                        display: none !important;
+                        width: 100%;
+                        box-sizing: border-box;
+                        padding: 6px 8px !important;
+                        justify-content: space-between;
+                    }
+                    .att-rep-range-pill.open {
+                        display: flex !important;
+                    }
+                    .att-rep-range-pill input[type="date"] {
+                        flex: 1;
+                        min-width: 0;
+                        width: auto !important;
+                    }
+                    #rep-att-kpis-grid {
+                        display: flex !important;
+                        flex-wrap: nowrap !important;
+                        overflow-x: auto !important;
+                        touch-action: pan-x;
+                        scrollbar-width: none;
+                        gap: 8px !important;
+                        margin-bottom: 12px !important;
+                    }
+                    #rep-att-kpis-grid::-webkit-scrollbar { display: none; }
+                    #rep-att-kpis-grid > div {
+                        flex: 0 0 auto;
+                        min-width: 128px;
+                        padding: 9px 11px !important;
+                    }
+                    .att-rep-desktop-table { display: none !important; }
+                    .att-rep-mobile-cards {
+                        display: flex !important;
+                        flex-direction: column;
+                        gap: 9px;
+                        padding: 10px !important;
+                        background: var(--bg-card-elevated);
+                    }
+                    .att-rep-hint { display: none !important; }
+                    .att-rep-metrics-strip {
+                        flex-wrap: nowrap !important;
+                        overflow-x: auto !important;
+                        touch-action: pan-x;
+                        scrollbar-width: none;
+                        padding: 9px 12px !important;
+                        gap: 6px !important;
+                    }
+                    .att-rep-metrics-strip::-webkit-scrollbar { display: none; }
+                    .att-rep-metrics-strip > div {
+                        flex-wrap: nowrap !important;
+                        flex-shrink: 0;
+                    }
+
+                    /* WhatsApp & ZKTeco Tabs Mobile Optimization */
+                    .att-stream-hdr {
+                        flex-direction: column !important;
+                        align-items: stretch !important;
+                        gap: 9px !important;
+                        margin-bottom: 10px !important;
+                    }
+                    .att-stream-hdr p { display: none !important; }
+                    .att-stream-hdr-btns {
+                        display: grid !important;
+                        grid-template-columns: repeat(3, minmax(0, 1fr));
+                        gap: 6px !important;
+                        width: 100%;
+                    }
+                    .att-stream-hdr-btns.zk-btns {
+                        grid-template-columns: repeat(2, minmax(0, 1fr));
+                    }
+                    .att-stream-hdr-btns .btn {
+                        width: 100%;
+                        justify-content: center;
+                        padding: 7px 6px !important;
+                        font-size: 11px !important;
+                        white-space: nowrap;
+                    }
+                    .att-stream-kpis {
+                        display: flex !important;
+                        flex-wrap: nowrap !important;
+                        overflow-x: auto !important;
+                        overflow-y: hidden !important;
+                        -webkit-overflow-scrolling: touch;
+                        touch-action: pan-x;
+                        scrollbar-width: none;
+                        gap: 7px !important;
+                        margin-bottom: 10px !important;
+                        width: 100%;
+                        max-width: 100%;
+                        min-width: 0;
+                        padding-bottom: 2px;
+                    }
+                    .att-stream-kpis::-webkit-scrollbar { display: none; }
+                    .att-stream-kpis > div {
+                        flex: 0 0 auto;
+                        min-width: 110px;
+                        padding: 7px 10px !important;
+                        gap: 8px;
+                    }
+                    .att-stream-filter {
+                        padding: 9px 10px !important;
+                        margin-bottom: 10px !important;
+                        flex-direction: column !important;
+                        align-items: stretch !important;
+                        gap: 8px !important;
+                    }
+                    .att-stream-filter-left {
+                        display: grid !important;
+                        grid-template-columns: minmax(0, 1fr);
+                        gap: 7px !important;
+                        width: 100%;
+                    }
+                    .att-stream-date-row {
+                        display: flex !important;
+                        align-items: center;
+                        gap: 5px;
+                        width: 100%;
+                    }
+                    .att-stream-date-pill {
+                        flex: 1;
+                        min-width: 0;
+                        justify-content: space-between;
+                    }
+                    .att-stream-date-pill input[type="date"] {
+                        width: 100% !important;
+                        min-width: 0 !important;
+                        text-align: center;
+                    }
+                    .att-stream-search-wrap {
+                        min-width: 0 !important;
+                        max-width: 100% !important;
+                        width: 100% !important;
+                    }
+                    .att-stream-select-row {
+                        display: grid !important;
+                        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                        gap: 7px;
+                        width: 100%;
+                    }
+                    .att-stream-select-row .input-control {
+                        max-width: 100% !important;
+                        width: 100% !important;
+                        height: 34px;
+                        box-sizing: border-box;
+                    }
+                    .att-stream-filter-right {
+                        width: 100%;
+                        justify-content: space-between !important;
+                        padding-top: 6px;
+                        border-top: 1px solid var(--border-color);
+                    }
+                    #zk-devices-list {
+                        grid-template-columns: minmax(0, 1fr) !important;
+                    }
+                    .att-stream-desktop-table { display: none !important; }
+                    .att-stream-mobile-cards {
+                        display: flex !important;
+                        flex-direction: column;
+                        gap: 9px;
+                    }
+
+                    /* Responsive Attendance Modals (WA & ZK) */
+                    #wa-settings-modal .modal-card,
+                    #wa-sim-modal .modal-card,
+                    #zk-setup-modal .modal-card,
+                    #zk-sim-modal .modal-card,
+                    #zk-mdb-modal .modal-card {
+                        width: 100% !important;
+                        max-width: calc(100vw - 20px) !important;
+                        max-height: calc(100dvh - 20px) !important;
+                        overflow-x: hidden !important;
+                    }
+                    #wa-settings-modal .modal-body,
+                    #wa-sim-modal .modal-body,
+                    #zk-setup-modal .modal-body,
+                    #zk-sim-modal .modal-body,
+                    #zk-mdb-modal .modal-body {
+                        padding: 14px !important;
+                        overflow-x: hidden !important;
+                    }
+                    #wa-settings-modal [style*="grid-template-columns"],
+                    #wa-sim-modal [style*="grid-template-columns"],
+                    #zk-setup-modal [style*="grid-template-columns"],
+                    #zk-sim-modal [style*="grid-template-columns"],
+                    #zk-mdb-modal [style*="grid-template-columns: 1fr 1fr"] {
+                        grid-template-columns: minmax(0, 1fr) !important;
+                    }
+                }
+                .att-stream-mobile-cards { display: none; }
+                @media (min-width: 769px) {
+                    .att-stream-date-row, .att-stream-select-row { display: contents !important; }
+                }
+                .att-rep-range-toggle { display: none; }
+                .att-rep-mobile-cards { display: none; }
+                @media (min-width: 769px) {
+                    .att-rep-row1, .att-rep-row2 { display: contents !important; }
+                    .att-rep-actions { order: 99; margin-left: auto; }
+                }
+            </style>
             <div class="worksheet-card">
                 <!-- Header with View Mode Switcher -->
-                <div class="card-header-flex" style="flex-wrap: wrap; gap: 12px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 16px;">
+                <div class="card-header-flex att-header-bar" style="flex-wrap: wrap; gap: 12px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 16px;">
                     <div class="card-title-group">
                         <div style="display: flex; align-items: center; gap: 8px;">
                             <span style="font-size: 20px;">👥</span>
                             <div>
-                                <h3 style="margin: 0; font-size: 17px; font-weight: 800;">Staff Attendance & Duty Timesheet Management</h3>
-                                <p style="margin: 2px 0 0; font-size: 12px; color: var(--text-muted);">
+                                <h3 class="att-header-title" style="margin: 0; font-size: 17px; font-weight: 800;">Staff Attendance &amp; Duty Timesheet</h3>
+                                <p class="att-header-sub" style="margin: 2px 0 0; font-size: 12px; color: var(--text-muted);">
                                     Track staff shifts, daily duty hours, leave records, and monthly timesheets.
                                 </p>
                             </div>
@@ -46,19 +493,19 @@ try {
                     </div>
 
                     <!-- View Mode Switcher Buttons -->
-                    <div style="display: flex; background: var(--bg-input); padding: 3px; border-radius: var(--radius-lg); border: 1px solid var(--border-color); gap: 4px; flex-wrap: wrap;">
+                    <div class="att-view-switcher" style="display: flex; background: var(--bg-input); padding: 3px; border-radius: var(--radius-lg); border: 1px solid var(--border-color); gap: 4px; flex-wrap: wrap;">
                         <button type="button" id="btn-att-view-live" class="btn btn-primary" style="padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: var(--radius-md); border: none;" onclick="switchAttendanceView('live')">
-                            🔴 Live Shift Roster
+                            🔴 <span class="att-tab-long">Live Shift Roster</span><span class="att-tab-short">Live Roster</span>
                         </button>
                         <button type="button" id="btn-att-view-report" class="btn btn-outline" style="padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: var(--radius-md); border: none;" onclick="switchAttendanceView('report')">
-                            📊 Detailed Attendance Report & Timesheet
+                            📊 <span class="att-tab-long">Detailed Attendance Report &amp; Timesheet</span><span class="att-tab-short">Timesheet</span>
                         </button>
                         <?php if ($canSeeTechTabsAtt): ?>
                         <button type="button" id="btn-att-view-whatsapp" class="btn btn-outline" style="padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: var(--radius-md); border: none;" onclick="switchAttendanceView('whatsapp')">
-                            💬 WhatsApp Group Attendance & OrbitSend
+                            💬 <span class="att-tab-long">WhatsApp Group Attendance &amp; OrbitSend</span><span class="att-tab-short">WhatsApp</span>
                         </button>
                         <button type="button" id="btn-att-view-zkteco" class="btn btn-outline" style="padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: var(--radius-md); border: none;" onclick="switchAttendanceView('zkteco')">
-                            📟 ZKTeco Biometric Devices
+                            📟 <span class="att-tab-long">ZKTeco Biometric Devices</span><span class="att-tab-short">ZKTeco</span>
                         </button>
                         <?php endif; ?>
                     </div>
@@ -67,42 +514,43 @@ try {
                 <!-- ================= VIEW 1: LIVE ATTENDANCE ROSTER ================= -->
                 <div id="att-view-live-section">
                     <!-- Compact Filter Bar for Live Roster -->
-                    <div style="background: var(--bg-card-elevated); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; box-shadow: var(--shadow-sm);">
-                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                            <!-- Date Stepper Widget -->
-                            <div style="display: inline-flex; align-items: center; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1px 3px;">
-                                <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="stepLiveDate(-1)" title="Previous Day">◀</button>
-                                <input type="date" id="attendance-board-date" class="input-control" value="<?= date('Y-m-d') ?>" onchange="loadLiveAttendance()" style="padding: 4px 6px; font-size: 11.5px; font-weight: 700; border: none; background: transparent; width: 125px;">
-                                <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="stepLiveDate(1)" title="Next Day">▶</button>
+                    <div class="att-live-filter-bar" style="background: var(--bg-card-elevated); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; box-shadow: var(--shadow-sm);">
+                        <div class="att-live-filter-left" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1;">
+                            <div class="att-live-row1" style="display: inline-flex; align-items: center; gap: 6px;">
+                                <!-- Date Stepper Widget -->
+                                <div class="att-date-pill" style="display: inline-flex; align-items: center; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1px 3px;">
+                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="stepLiveDate(-1)" title="Previous Day">◀</button>
+                                    <input type="date" id="attendance-board-date" class="input-control" value="<?= date('Y-m-d') ?>" onchange="loadLiveAttendance()" style="padding: 4px 6px; font-size: 11.5px; font-weight: 700; border: none; background: transparent; width: 125px;">
+                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="stepLiveDate(1)" title="Next Day">▶</button>
+                                </div>
+                                <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700; height: 32px; white-space: nowrap;" onclick="jumpLiveDateToday()" title="Jump to Today">⚡ Today</button>
+                                <button type="button" id="btn-refresh-live-roster" class="btn btn-primary" onclick="refreshLiveAttendance()" style="padding: 5px 12px; font-size: 11.5px; font-weight: 700; margin-left: auto;" title="Refresh & sync biometric punches">
+                                    🔄<span class="att-refresh-txt"> Refresh Roster</span>
+                                </button>
                             </div>
-                            <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700;" onclick="jumpLiveDateToday()" title="Jump to Today">⚡ Today</button>
 
-                            <!-- Dynamic Department Filter -->
-                            <select id="live-att-dept-filter" class="input-control" onchange="loadLiveAttendance()" style="padding: 4px 8px; font-size: 11.5px; max-width: 180px; border-radius: var(--radius-md);" <?= (!$canSeeAllDeptsAtt && count($deptList) <= 1) ? 'disabled title="Restricted to your department"' : '' ?>>
-                                <?php if ($canSeeAllDeptsAtt || count($deptList) > 1): ?>
-                                    <option value="all">🏢 All <?= $canSeeAllDeptsAtt ? 'Departments' : 'My Units' ?></option>
-                                <?php endif; ?>
-                                <?php foreach ($deptList as $d): ?>
-                                    <option value="<?= htmlspecialchars($d['id']) ?>">🏢 <?= htmlspecialchars($d['name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
+                            <div class="att-live-row2" style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                <!-- Live Roster Employee & Code Search Box -->
+                                <div class="att-live-search-wrap" style="position: relative; display: inline-flex; align-items: center;">
+                                    <input type="text" id="live-att-search" class="input-control" placeholder="🔍 Search name, code..." style="padding: 4px 26px 4px 9px; font-size: 11.5px; width: 220px; border-radius: var(--radius-md);" oninput="renderLiveAttendanceTable()" autocomplete="off">
+                                    <button type="button" id="live-att-search-clear" onclick="clearLiveRosterSearch()" style="display: none; position: absolute; right: 7px; background: transparent; border: none; font-size: 11px; cursor: pointer; color: var(--text-muted); line-height: 1;" title="Clear search">✕</button>
+                                </div>
 
-                            <!-- Live Roster Employee & Code Search Box -->
-                            <div style="position: relative; display: inline-flex; align-items: center;">
-                                <input type="text" id="live-att-search" class="input-control" placeholder="🔍 Search name, code (DP-025)..." style="padding: 4px 26px 4px 9px; font-size: 11.5px; width: 230px; border-radius: var(--radius-md);" oninput="renderLiveAttendanceTable()" autocomplete="off">
-                                <button type="button" id="live-att-search-clear" onclick="clearLiveRosterSearch()" style="display: none; position: absolute; right: 7px; background: transparent; border: none; font-size: 11px; cursor: pointer; color: var(--text-muted); line-height: 1;" title="Clear search">✕</button>
+                                <!-- Dynamic Department Filter -->
+                                <select id="live-att-dept-filter" class="input-control" onchange="loadLiveAttendance()" style="padding: 4px 8px; font-size: 11.5px; max-width: 180px; border-radius: var(--radius-md);" <?= (!$canSeeAllDeptsAtt && count($deptList) <= 1) ? 'disabled title="Restricted to your department"' : '' ?>>
+                                    <?php if ($canSeeAllDeptsAtt || count($deptList) > 1): ?>
+                                        <option value="all">🏢 All <?= $canSeeAllDeptsAtt ? 'Departments' : 'My Units' ?></option>
+                                    <?php endif; ?>
+                                    <?php foreach ($deptList as $d): ?>
+                                        <option value="<?= htmlspecialchars($d['id']) ?>">🏢 <?= htmlspecialchars($d['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
                             </div>
-                        </div>
-
-                        <div>
-                            <button type="button" id="btn-refresh-live-roster" class="btn btn-primary" onclick="refreshLiveAttendance()" style="padding: 5px 12px; font-size: 11.5px; font-weight: 700;">
-                                🔄 Refresh Roster
-                            </button>
                         </div>
                     </div>
 
                     <!-- Live KPI Badges -->
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 14px;">
+                    <div class="att-kpi-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 14px;">
                         <div id="card-stat-total" class="live-kpi-card" onclick="filterLiveRosterCards('all')" style="background: var(--bg-card-elevated); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: all 0.2s ease;" title="Click to show all staff">
                             <div>
                                 <span style="font-size: 9.5px; color: var(--text-muted); font-weight: 800; text-transform: uppercase;">TOTAL STAFF</span>
@@ -161,8 +609,8 @@ try {
                         </div>
                     </div>
 
-                    <!-- Live Roster Table -->
-                    <div class="table-responsive">
+                    <!-- Live Roster Table (Desktop) + Native Mobile Cards -->
+                    <div class="table-responsive att-live-desktop-table">
                         <table class="interactive-table">
                             <thead>
                                 <tr>
@@ -181,55 +629,66 @@ try {
                             </tbody>
                         </table>
                     </div>
+                    <div id="live-attendance-mobile-cards" class="att-live-mobile-cards">
+                        <!-- Native Mobile Staff Attendance Cards populated via reports.js -->
+                    </div>
                 </div>
 
                 <!-- ================= VIEW 2: DETAILED ATTENDANCE TIMESHEET & REPORTS ================= -->
                 <div id="att-view-report-section" style="display: none;">
                     <!-- Unified Filter Bar (Matching Live Shift Roster Style) -->
                     <div class="att-report-filter-bar" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; background: var(--bg-card-elevated); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
-                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                            <!-- Month Stepper Pill -->
-                            <div style="display: inline-flex; align-items: center; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1px 3px;">
-                                <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="stepRepAttMonth(-1)" title="Previous Month">◀</button>
-                                <input type="month" id="rep-att-month-select" class="input-control" value="<?= date('Y-m') ?>" onchange="handleRepAttMonthChange()" style="padding: 4px 6px; font-size: 11.5px; font-weight: 700; border: none; background: transparent; width: 132px;" title="Select Month">
-                                <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="stepRepAttMonth(1)" title="Next Month">▶</button>
-                            </div>
+                        <div class="att-rep-left" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1;">
+                            <div class="att-rep-row1" style="display: inline-flex; align-items: center; gap: 8px;">
+                                <!-- Month Stepper Pill -->
+                                <div class="att-rep-month-pill" style="display: inline-flex; align-items: center; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1px 3px;">
+                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="stepRepAttMonth(-1)" title="Previous Month">◀</button>
+                                    <input type="month" id="rep-att-month-select" class="input-control" value="<?= date('Y-m') ?>" onchange="handleRepAttMonthChange()" style="padding: 4px 6px; font-size: 11.5px; font-weight: 700; border: none; background: transparent; width: 132px;" title="Select Month">
+                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="stepRepAttMonth(1)" title="Next Month">▶</button>
+                                </div>
 
-                            <!-- Employee & Code Search Box (Matches Live Shift Roster + Quick Picker) -->
-                            <div class="searchable-dropdown-wrapper" id="rep-att-emp-search-wrapper" style="position: relative; display: inline-flex; align-items: center;">
-                                <input type="text" id="rep-att-search-input" class="input-control" placeholder="🔍 Search name, dept, code..." style="padding: 4px 26px 4px 9px; font-size: 11.5px; width: 230px; border-radius: var(--radius-md);" onfocus="openRepAttEmpDropdown()" oninput="handleRepAttSearchInput(this.value)" autocomplete="off">
-                                <button type="button" id="rep-att-search-clear" onclick="clearRepAttSearch()" style="display: none; position: absolute; right: 7px; background: transparent; border: none; font-size: 11px; cursor: pointer; color: var(--text-muted); line-height: 1;" title="Clear search & show all staff">✕</button>
-
-                                <select id="rep-att-emp-select" style="display: none;" onchange="loadAttendanceReport()">
-                                    <option value="all">👥 All Employees Summary</option>
-                                </select>
-
-                                <!-- Floating Employee Quick-Select Menu -->
-                                <div id="rep-att-emp-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; min-width: 280px; width: 100%; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); z-index: 1050; padding: 6px; text-align: left;">
-                                    <div id="rep-att-emp-dropdown-list" style="max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;">
-                                        <!-- Populated dynamically via reports.js -->
-                                    </div>
+                                <!-- Action Buttons (Right on Desktop, Row 1 on Mobile) -->
+                                <div class="att-rep-actions" style="display: flex; gap: 6px; align-items: center; flex-shrink: 0;">
+                                    <button type="button" class="btn btn-outline" onclick="exportAttendanceReportCsv()" style="padding: 5px 11px; font-size: 11.5px; font-weight: 700; border-color: rgba(16, 185, 129, 0.4); color: #10b981; display: inline-flex; align-items: center; gap: 5px;" title="Export Current Report to CSV">
+                                        <span>📥</span><span class="att-rep-act-txt"> CSV</span>
+                                    </button>
+                                    <button type="button" class="btn btn-primary" onclick="printAttendanceReport()" style="padding: 5px 12px; font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;" title="Print Formatted Monthly Timesheet">
+                                        <span>🖨️</span><span class="att-rep-act-txt"> Print</span>
+                                    </button>
                                 </div>
                             </div>
 
-                            <!-- Compact Custom Date Range Filter -->
-                            <div style="display: inline-flex; align-items: center; gap: 4px; background: var(--bg-card); border: 1px solid var(--border-color); padding: 1px 7px; border-radius: var(--radius-md);">
-                                <span style="font-size: 11px; font-weight: 700; color: var(--text-muted);" title="Filter by custom date range">📅 Range:</span>
-                                <input type="date" id="rep-att-start-date" class="input-control" style="padding: 3px 4px; font-size: 11px; border: none; background: transparent; width: 114px;" title="From Date" onchange="handleRepAttCustomDateChange()">
-                                <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">to</span>
-                                <input type="date" id="rep-att-end-date" class="input-control" style="padding: 3px 4px; font-size: 11px; border: none; background: transparent; width: 114px;" title="To Date" onchange="handleRepAttCustomDateChange()">
-                                <button type="button" id="rep-att-clear-dates-btn" style="background: none; border: none; color: #ef4444; cursor: pointer; font-size: 11.5px; padding: 0 3px; display: none; line-height: 1; font-weight: 800;" onclick="clearRepAttDates()" title="Clear custom dates and show full month">✕</button>
-                            </div>
-                        </div>
+                            <div class="att-rep-row2" style="display: inline-flex; align-items: center; gap: 8px;">
+                                <!-- Employee & Code Search Box (Matches Live Shift Roster + Quick Picker) -->
+                                <div class="searchable-dropdown-wrapper" id="rep-att-emp-search-wrapper" style="position: relative; display: inline-flex; align-items: center;">
+                                    <input type="text" id="rep-att-search-input" class="input-control" placeholder="🔍 Search name, dept, code..." style="padding: 4px 26px 4px 9px; font-size: 11.5px; width: 230px; border-radius: var(--radius-md);" onfocus="openRepAttEmpDropdown()" oninput="handleRepAttSearchInput(this.value)" autocomplete="off">
+                                    <button type="button" id="rep-att-search-clear" onclick="clearRepAttSearch()" style="display: none; position: absolute; right: 7px; background: transparent; border: none; font-size: 11px; cursor: pointer; color: var(--text-muted); line-height: 1;" title="Clear search & show all staff">✕</button>
 
-                        <!-- Right Group: Action Buttons -->
-                        <div style="display: flex; gap: 6px; align-items: center; flex-shrink: 0;">
-                            <button type="button" class="btn btn-outline" onclick="exportAttendanceReportCsv()" style="padding: 5px 11px; font-size: 11.5px; font-weight: 700; border-color: rgba(16, 185, 129, 0.4); color: #10b981; display: inline-flex; align-items: center; gap: 5px;" title="Export Current Report to CSV">
-                                <span>📥</span> <span>CSV</span>
-                            </button>
-                            <button type="button" class="btn btn-primary" onclick="printAttendanceReport()" style="padding: 5px 12px; font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;" title="Print Formatted Monthly Timesheet">
-                                <span>🖨️</span> <span>Print</span>
-                            </button>
+                                    <select id="rep-att-emp-select" style="display: none;" onchange="loadAttendanceReport()">
+                                        <option value="all">👥 All Employees Summary</option>
+                                    </select>
+
+                                    <!-- Floating Employee Quick-Select Menu -->
+                                    <div id="rep-att-emp-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; min-width: 260px; width: 100%; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); z-index: 1050; padding: 6px; text-align: left;">
+                                        <div id="rep-att-emp-dropdown-list" style="max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;">
+                                            <!-- Populated dynamically via reports.js -->
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button type="button" id="btn-rep-att-range-toggle" class="att-rep-range-toggle" onclick="toggleMobileRepAttRange()" title="Filter custom date range">
+                                    <span>📅</span><span>Range</span>
+                                </button>
+                            </div>
+
+                            <!-- Compact Custom Date Range Filter (Inline on Desktop, Collapsible on Mobile) -->
+                            <div id="rep-att-range-pill" class="att-rep-range-pill" style="display: inline-flex; align-items: center; gap: 4px; background: var(--bg-card); border: 1px solid var(--border-color); padding: 1px 7px; border-radius: var(--radius-md);">
+                                <span style="font-size: 11px; font-weight: 700; color: var(--text-muted);" title="Filter by custom date range">📅</span>
+                                <input type="date" id="rep-att-start-date" class="input-control" style="padding: 3px 4px; font-size: 11px; border: none; background: transparent; width: 114px;" title="From Date" onchange="updateRepAttRangeIndicator(); handleRepAttCustomDateChange();">
+                                <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">to</span>
+                                <input type="date" id="rep-att-end-date" class="input-control" style="padding: 3px 4px; font-size: 11px; border: none; background: transparent; width: 114px;" title="To Date" onchange="updateRepAttRangeIndicator(); handleRepAttCustomDateChange();">
+                                <button type="button" id="rep-att-clear-dates-btn" style="background: none; border: none; color: #ef4444; cursor: pointer; font-size: 11.5px; padding: 0 3px; display: none; line-height: 1; font-weight: 800;" onclick="clearRepAttDates(); updateRepAttRangeIndicator();" title="Clear custom dates and show full month">✕</button>
+                            </div>
                         </div>
                     </div>
 
@@ -252,7 +711,7 @@ try {
                 <div id="att-view-whatsapp-section" style="display: none;">
                     
                     <!-- Compact Top Action Bar -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+                    <div class="att-stream-hdr" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
                         <div>
                             <h4 style="margin: 0; font-size: 15px; font-weight: 800; color: var(--text-main); display: flex; align-items: center; gap: 8px;">
                                 <span style="display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #10b981; box-shadow: 0 0 8px #10b981;"></span>
@@ -263,12 +722,12 @@ try {
                             </p>
                         </div>
 
-                        <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                        <div class="att-stream-hdr-btns" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                             <button type="button" class="btn btn-outline" style="border-color: #8b5cf6; color: #8b5cf6; font-weight: 700; font-size: 11.5px; padding: 5px 10px;" onclick="openModal('wa-sim-modal')">
-                                🧪 Test Simulator
+                                🧪 Simulator
                             </button>
                             <button type="button" class="btn btn-outline" style="border-color: #10b981; color: #10b981; font-weight: 700; font-size: 11.5px; padding: 5px 10px;" onclick="openModal('wa-settings-modal')">
-                                ⚙️ OrbitSend Setup
+                                ⚙️ Setup
                             </button>
                             <button type="button" class="btn btn-primary" style="font-weight: 700; font-size: 11.5px; padding: 5px 12px;" onclick="WhatsAppAtt.loadLogs()">
                                 🔄 Refresh
@@ -277,7 +736,7 @@ try {
                     </div>
 
                     <!-- Smart Compact KPI Pills -->
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 14px;">
+                    <div class="att-stream-kpis" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 14px;">
                         <div style="background: var(--bg-card-elevated); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between;">
                             <div>
                                 <div style="font-size: 9.5px; color: var(--text-muted); font-weight: 800; text-transform: uppercase;">MESSAGES</div>
@@ -316,62 +775,65 @@ try {
                     </div>
 
                     <!-- Smart Single-Line Compact Filter Bar -->
-                    <div style="background: var(--bg-card-elevated); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; box-shadow: var(--shadow-sm);">
+                    <div class="att-stream-filter" style="background: var(--bg-card-elevated); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; box-shadow: var(--shadow-sm);">
                         
                         <!-- Left Group: Date & Filters -->
-                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1;">
-                            
-                            <!-- Date Stepper Widget -->
-                            <div style="display: inline-flex; align-items: center; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1px 3px;">
-                                <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="WhatsAppAtt.stepDate(-1)" title="Previous Day">
-                                    ◀
+                        <div class="att-stream-filter-left" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1;">
+                            <div class="att-stream-date-row" style="display: inline-flex; align-items: center; gap: 6px;">
+                                <!-- Date Stepper Widget -->
+                                <div class="att-stream-date-pill" style="display: inline-flex; align-items: center; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1px 3px;">
+                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="WhatsAppAtt.stepDate(-1)" title="Previous Day">
+                                        ◀
+                                    </button>
+                                    <input type="date" id="wa-logs-date-filter" class="input-control" value="<?= date('Y-m-d') ?>" style="padding: 4px 6px; font-size: 11.5px; font-weight: 700; border: none; background: transparent; width: 122px;" onchange="WhatsAppAtt.onDateChange()">
+                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="WhatsAppAtt.stepDate(1)" title="Next Day">
+                                        ▶
+                                    </button>
+                                </div>
+
+                                <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700; height: 32px; white-space: nowrap;" onclick="WhatsAppAtt.jumpToday()" title="Jump to Today">
+                                    ⚡ Today
                                 </button>
-                                <input type="date" id="wa-logs-date-filter" class="input-control" value="<?= date('Y-m-d') ?>" style="padding: 4px 6px; font-size: 11.5px; font-weight: 700; border: none; background: transparent; width: 122px;" onchange="WhatsAppAtt.onDateChange()">
-                                <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="WhatsAppAtt.stepDate(1)" title="Next Day">
-                                    ▶
+
+                                <button type="button" id="wa-btn-all-dates" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700; height: 32px; white-space: nowrap;" onclick="WhatsAppAtt.toggleAllDates()" title="Show all dates">
+                                    🌐 All
                                 </button>
                             </div>
 
-                            <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700;" onclick="WhatsAppAtt.jumpToday()" title="Jump to Today">
-                                ⚡ Today
-                            </button>
-
-                            <button type="button" id="wa-btn-all-dates" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700;" onclick="WhatsAppAtt.toggleAllDates()" title="Show all dates">
-                                🌐 All
-                            </button>
-
                             <!-- Instant Search Box (with inline clear) -->
-                            <div style="position: relative; display: inline-flex; align-items: center; min-width: 185px; max-width: 235px; flex: 1;">
-                                <input type="text" id="wa-logs-search-filter" class="input-control" placeholder="🔍 Search name, code, msg..." style="padding: 4px 24px 4px 9px; font-size: 11.5px; width: 100%; border-radius: var(--radius-md);" oninput="WhatsAppAtt.onSearchInput(this.value)" autocomplete="off">
+                            <div class="att-stream-search-wrap" style="position: relative; display: inline-flex; align-items: center; min-width: 185px; max-width: 235px; flex: 1;">
+                                <input type="text" id="wa-logs-search-filter" class="input-control" placeholder="🔍 Search name, code, msg..." style="padding: 4px 24px 4px 9px; font-size: 11.5px; width: 100%; height: 34px; border-radius: var(--radius-md);" oninput="WhatsAppAtt.onSearchInput(this.value)" autocomplete="off">
                                 <button type="button" id="wa-logs-search-clear" onclick="WhatsAppAtt.clearSearch()" style="display: none; position: absolute; right: 7px; background: transparent; border: none; font-size: 11px; cursor: pointer; color: var(--text-muted); line-height: 1;" title="Clear search">✕</button>
                             </div>
 
-                            <!-- Action Filter Dropdown -->
-                            <select id="wa-logs-action-filter" class="input-control" style="padding: 4px 8px; font-size: 11.5px; max-width: 140px; border-radius: var(--radius-md);" onchange="WhatsAppAtt.loadLogs()">
-                                <option value="all">⚡ All Actions</option>
-                                <option value="check_in">🟢 Check In</option>
-                                <option value="check_out">🔵 Check Out</option>
-                                <option value="task_assigned">🎯 Task Assigned</option>
-                                <option value="field_visit">🚗 Field Visit</option>
-                                <option value="back_in_office">🏢 Back in Office</option>
-                                <option value="leave_notice">🌴 Leave Notice</option>
-                                <option value="leaving_early">⚠️ Early Leave</option>
-                                <option value="short_leave">⏱️ Short Leave</option>
-                                <option value="unknown">⚪ Chat / Noise</option>
-                            </select>
+                            <div class="att-stream-select-row" style="display: inline-flex; align-items: center; gap: 6px;">
+                                <!-- Action Filter Dropdown -->
+                                <select id="wa-logs-action-filter" class="input-control" style="padding: 4px 8px; font-size: 11.5px; max-width: 140px; border-radius: var(--radius-md);" onchange="WhatsAppAtt.loadLogs()">
+                                    <option value="all">⚡ All Actions</option>
+                                    <option value="check_in">🟢 Check In</option>
+                                    <option value="check_out">🔵 Check Out</option>
+                                    <option value="task_assigned">🎯 Task Assigned</option>
+                                    <option value="field_visit">🚗 Field Visit</option>
+                                    <option value="back_in_office">🏢 Back in Office</option>
+                                    <option value="leave_notice">🌴 Leave Notice</option>
+                                    <option value="leaving_early">⚠️ Early Leave</option>
+                                    <option value="short_leave">⏱️ Short Leave</option>
+                                    <option value="unknown">⚪ Chat / Noise</option>
+                                </select>
 
-                            <!-- Status Filter Dropdown -->
-                            <select id="wa-logs-status-filter" class="input-control" style="padding: 4px 8px; font-size: 11.5px; max-width: 125px; border-radius: var(--radius-md);" onchange="WhatsAppAtt.loadLogs()">
-                                <option value="all">📋 All Statuses</option>
-                                <option value="applied">Applied ✅</option>
-                                <option value="unmatched">Unmatched ⚠️</option>
-                                <option value="ignored">Ignored ⚪</option>
-                            </select>
+                                <!-- Status Filter Dropdown -->
+                                <select id="wa-logs-status-filter" class="input-control" style="padding: 4px 8px; font-size: 11.5px; max-width: 125px; border-radius: var(--radius-md);" onchange="WhatsAppAtt.loadLogs()">
+                                    <option value="all">📋 All Statuses</option>
+                                    <option value="applied">Applied ✅</option>
+                                    <option value="unmatched">Unmatched ⚠️</option>
+                                    <option value="ignored">Ignored ⚪</option>
+                                </select>
+                            </div>
 
                         </div>
 
                         <!-- Right Group: Counter & Reset -->
-                        <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                        <div class="att-stream-filter-right" style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
                             <span id="wa-filter-count-badge" style="font-size: 11px; color: var(--text-muted); font-weight: 600; white-space: nowrap;">
                                 Loading...
                             </span>
@@ -382,8 +844,8 @@ try {
 
                     </div>
 
-                    <!-- Live Stream Table -->
-                    <div class="table-responsive">
+                    <!-- Live Stream Table (Desktop) + Native Mobile Cards -->
+                    <div class="table-responsive att-stream-desktop-table">
                         <table class="interactive-table">
                             <thead>
                                 <tr>
@@ -400,13 +862,16 @@ try {
                             </tbody>
                         </table>
                     </div>
+                    <div id="wa-logs-mobile-cards" class="att-stream-mobile-cards">
+                        <!-- Native Mobile WhatsApp Log Cards populated via whatsapp_attendance.js -->
+                    </div>
 
                 </div>
 
                 <!-- ================= VIEW 4: ZKTECO BIOMETRIC ATTENDANCE STREAM ================= -->
                 <div id="att-view-zkteco-section" style="display: none;">
                     <!-- Connected Devices Banner & Action Bar -->
-                    <div style="background: var(--bg-card-elevated); padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; box-shadow: var(--shadow-sm);">
+                    <div class="att-stream-hdr" style="background: var(--bg-card-elevated); padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; box-shadow: var(--shadow-sm);">
                         <div>
                             <h4 style="margin: 0; font-size: 14px; font-weight: 800; color: var(--text-main); display: flex; align-items: center; gap: 6px;">
                                 <span style="color: #059669;">●</span> ZKTeco Biometric Real-Time Stream
@@ -415,18 +880,18 @@ try {
                                 Instant Fingerprint & Face Recognition punches via ADMS Cloud Push Protocol.
                             </p>
                         </div>
-                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        <div class="att-stream-hdr-btns zk-btns" style="display: flex; gap: 6px; flex-wrap: wrap;">
                             <button type="button" class="btn btn-outline" style="padding: 5px 12px; font-size: 11.5px; font-weight: 700;" onclick="ZKTecoAtt.openMdbModal()">
-                                📂 Import from .MDB
+                                📂 .MDB Import
                             </button>
                             <button type="button" class="btn btn-outline" style="padding: 5px 12px; font-size: 11.5px; font-weight: 700;" onclick="ZKTecoAtt.openSimModal()">
-                                🧪 Test Simulator
+                                🧪 Simulator
                             </button>
                             <button type="button" class="btn btn-outline" style="padding: 5px 12px; font-size: 11.5px; font-weight: 700;" onclick="ZKTecoAtt.openSetupModal()">
-                                ⚙️ ADMS Machine Setup
+                                ⚙️ ADMS Setup
                             </button>
                             <button type="button" id="zk-btn-refresh-stream" class="btn btn-primary" style="padding: 5px 12px; font-size: 11.5px; font-weight: 700;" onclick="ZKTecoAtt.refreshStream()">
-                                🔄 Refresh Stream
+                                🔄 Refresh
                             </button>
                         </div>
                     </div>
@@ -437,7 +902,7 @@ try {
                     </div>
 
                     <!-- Biometric Punch Stats KPI Badges -->
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 14px;">
+                    <div class="att-stream-kpis" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 14px;">
                         <div style="background: var(--bg-card-elevated); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between;">
                             <div>
                                 <div style="font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Total Punches</div>
@@ -469,38 +934,42 @@ try {
                     </div>
 
                     <!-- Filter Controls Bar -->
-                    <div style="background: var(--bg-card-elevated); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; box-shadow: var(--shadow-sm);">
-                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                            <!-- Date Stepper -->
-                            <div style="display: inline-flex; align-items: center; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1px 3px;">
-                                <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="ZKTecoAtt.stepDate(-1)" title="Previous Day">◀</button>
-                                <input type="date" id="zk-logs-date-filter" class="input-control" value="<?= date('Y-m-d') ?>" onchange="ZKTecoAtt.onDateChange()" style="padding: 4px 6px; font-size: 11.5px; font-weight: 700; border: none; background: transparent; width: 125px;">
-                                <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="ZKTecoAtt.stepDate(1)" title="Next Day">▶</button>
+                    <div class="att-stream-filter" style="background: var(--bg-card-elevated); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; box-shadow: var(--shadow-sm);">
+                        <div class="att-stream-filter-left" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1;">
+                            <div class="att-stream-date-row" style="display: inline-flex; align-items: center; gap: 6px;">
+                                <!-- Date Stepper -->
+                                <div class="att-stream-date-pill" style="display: inline-flex; align-items: center; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1px 3px;">
+                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="ZKTecoAtt.stepDate(-1)" title="Previous Day">◀</button>
+                                    <input type="date" id="zk-logs-date-filter" class="input-control" value="<?= date('Y-m-d') ?>" onchange="ZKTecoAtt.onDateChange()" style="padding: 4px 6px; font-size: 11.5px; font-weight: 700; border: none; background: transparent; width: 125px;">
+                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="ZKTecoAtt.stepDate(1)" title="Next Day">▶</button>
+                                </div>
+
+                                <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700; height: 32px; white-space: nowrap;" onclick="ZKTecoAtt.jumpToday()" title="Jump to Today">⚡ Today</button>
+                                <button type="button" id="zk-btn-all-dates" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700; height: 32px; white-space: nowrap;" onclick="ZKTecoAtt.toggleAllDates()" title="Show All Dates">🌐 All</button>
                             </div>
 
-                            <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700;" onclick="ZKTecoAtt.jumpToday()" title="Jump to Today">⚡ Today</button>
-                            <button type="button" id="zk-btn-all-dates" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700;" onclick="ZKTecoAtt.toggleAllDates()" title="Show All Dates">🌐 All</button>
+                            <div class="att-stream-select-row" style="display: inline-flex; align-items: center; gap: 6px;">
+                                <!-- Search Input -->
+                                <input type="text" id="zk-logs-search-filter" class="input-control" placeholder="🔍 PIN, name, code..." oninput="ZKTecoAtt.onSearchInput()" style="padding: 4px 8px; font-size: 11.5px; width: 170px;">
 
-                            <!-- Search Input -->
-                            <input type="text" id="zk-logs-search-filter" class="input-control" placeholder="🔍 Search PIN, name, code..." oninput="ZKTecoAtt.onSearchInput()" style="padding: 4px 8px; font-size: 11.5px; width: 170px;">
-
-                            <!-- Status Filter -->
-                            <select id="zk-logs-status-filter" class="input-control" onchange="ZKTecoAtt.loadLogs()" style="padding: 4px 8px; font-size: 11.5px; max-width: 130px;">
-                                <option value="all">📋 All Statuses</option>
-                                <option value="applied">Applied ✅</option>
-                                <option value="unmatched">Unmatched ⚠️</option>
-                                <option value="duplicate">Duplicates ⚪</option>
-                            </select>
+                                <!-- Status Filter -->
+                                <select id="zk-logs-status-filter" class="input-control" onchange="ZKTecoAtt.loadLogs()" style="padding: 4px 8px; font-size: 11.5px; max-width: 130px;">
+                                    <option value="all">📋 All Statuses</option>
+                                    <option value="applied">Applied ✅</option>
+                                    <option value="unmatched">Unmatched ⚠️</option>
+                                    <option value="duplicate">Duplicates ⚪</option>
+                                </select>
+                            </div>
                         </div>
 
-                        <div style="display: flex; align-items: center; gap: 8px;">
+                        <div class="att-stream-filter-right" style="display: flex; align-items: center; gap: 8px;">
                             <span id="zk-logs-count-badge" style="font-size: 11.5px; color: var(--text-muted);">Showing activity logs</span>
-                            <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700;" onclick="ZKTecoAtt.resetFilters()">🔄 Reset</button>
+                            <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700;" onclick="ZKTecoAtt.resetFilters()">↺ Reset</button>
                         </div>
                     </div>
 
-                    <!-- Biometric Logs Table -->
-                    <div class="table-responsive" style="border-radius: var(--radius-md); border: 1px solid var(--border-color); background: var(--bg-card);">
+                    <!-- Biometric Logs Table (Desktop) + Native Mobile Cards -->
+                    <div class="table-responsive att-stream-desktop-table" style="border-radius: var(--radius-md); border: 1px solid var(--border-color); background: var(--bg-card);">
                         <table class="data-table" style="width: 100%; border-collapse: collapse; font-size: 12px;">
                             <thead>
                                 <tr style="background: var(--bg-header); border-bottom: 2px solid var(--border-color); text-align: left;">
@@ -516,6 +985,9 @@ try {
                                 <!-- Populated dynamically by ZKTecoAtt.renderLogsTable() -->
                             </tbody>
                         </table>
+                    </div>
+                    <div id="zk-logs-mobile-cards" class="att-stream-mobile-cards">
+                        <!-- Native Mobile Biometric Punch Cards populated dynamically by ZKTecoAtt.renderLogsTable() -->
                     </div>
                 </div>
 

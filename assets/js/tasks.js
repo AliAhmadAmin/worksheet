@@ -496,6 +496,10 @@ async function updateTaskStatus(taskId, newStatus) {
         if (data.success) {
             showToast(data.message, 'success');
             await loadAssignedTasks();
+            const vtm = document.getElementById('view-task-modal');
+            if (vtm && vtm.classList.contains('active')) {
+                openViewTaskModal(taskId);
+            }
         } else {
             showToast(data.message, 'error');
         }
@@ -1041,8 +1045,10 @@ function openViewTaskModal(taskId) {
     const titleEl = document.getElementById('view-task-title');
     const empEl = document.getElementById('view-task-emp-name');
     const statusBadgeEl = document.getElementById('view-task-status-badge');
+    const waWrapEl = document.getElementById('view-task-wa-wrap');
     const descEl = document.getElementById('view-task-desc');
     const linkEl = document.getElementById('view-task-link');
+    const linkSectionEl = document.getElementById('view-task-link-section');
     const startEl = document.getElementById('view-task-start-date');
     const createdEl = document.getElementById('view-task-created-at');
     const completedEl = document.getElementById('view-task-completed-at');
@@ -1050,17 +1056,37 @@ function openViewTaskModal(taskId) {
     const deleteBtn = document.getElementById('view-task-delete-btn');
 
     if (titleEl) titleEl.textContent = task.title || '—';
-    if (empEl) empEl.textContent = `${task.employee_name || 'Unassigned'} • ${task.employee_designation || 'Staff'}`;
+    const empSub = [task.employee_designation || 'Staff', task.employee_dept_name || ''].filter(Boolean).join(' · ');
+    if (empEl) empEl.innerHTML = `${escapeHtml(task.employee_name || 'Unassigned')}<div style="font-size: 11px; font-weight: 500; color: var(--text-muted); margin-top: 1px;">${escapeHtml(empSub)}</div>`;
 
     const statusBadges = {
-        'pending': '<span class="status-badge pending" style="background: rgba(234, 179, 8, 0.15); color: #ca8a04; border: 1px solid rgba(234, 179, 8, 0.3); padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: 11.5px;">⏳ Pending</span>',
-        'in_progress': '<span class="status-badge progress" style="background: rgba(59, 130, 246, 0.15); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.3); padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: 11.5px;">⚡ In Progress</span>',
-        'completed': '<span class="status-badge completed" style="background: rgba(16, 185, 129, 0.15); color: #059669; border: 1px solid rgba(16, 185, 129, 0.3); padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: 11.5px;">✅ Completed</span>'
+        'pending': '<span class="status-badge pending" style="display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; background: rgba(234, 179, 8, 0.15); color: #ca8a04; border: 1px solid rgba(234, 179, 8, 0.35); padding: 4px 9px; border-radius: 99px; font-weight: 700; font-size: 11.5px;">⏳ Pending</span>',
+        'in_progress': '<span class="status-badge progress" style="display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; background: rgba(59, 130, 246, 0.15); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.35); padding: 4px 9px; border-radius: 99px; font-weight: 700; font-size: 11.5px;">⚡ In Progress</span>',
+        'completed': '<span class="status-badge completed" style="display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; background: rgba(16, 185, 129, 0.15); color: #059669; border: 1px solid rgba(16, 185, 129, 0.35); padding: 4px 9px; border-radius: 99px; font-weight: 700; font-size: 11.5px;">✅ Completed</span>'
     };
-    if (statusBadgeEl) statusBadgeEl.innerHTML = statusBadges[task.status] || task.status;
+    if (statusBadgeEl) statusBadgeEl.innerHTML = statusBadges[task.status] || escapeHtml(task.status);
+
+    const canAssignTask = hasPermission('can_assign_tasks') || (AppState.currentUser && ['admin', 'super_admin', 'hod'].includes(AppState.currentUser.role));
+    if (waWrapEl) {
+        if (canAssignTask) {
+            waWrapEl.innerHTML = (task.whatsapp_sent == 1)
+                ? `<button type="button" onclick="resendTaskWhatsApp(${task.id})" class="btn btn-outline" style="padding: 5px 10px; font-size: 11.5px; font-weight: 700; background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.35); color: #059669; border-radius: 8px; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;" title="${escapeHtml(task.whatsapp_status || 'Sent via WhatsApp — click to resend')}">💬 WA Sent</button>`
+                : `<button type="button" onclick="resendTaskWhatsApp(${task.id})" class="btn btn-outline" style="padding: 5px 10px; font-size: 11.5px; font-weight: 700; border-color: rgba(16, 185, 129, 0.45); color: #059669; border-radius: 8px; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;" title="Send WhatsApp notification now">💬 Send WA</button>`;
+        } else {
+            waWrapEl.innerHTML = '';
+        }
+    }
 
     if (descEl) descEl.textContent = task.description ? task.description : 'No description provided.';
-    if (linkEl) linkEl.innerHTML = task.link ? renderPathLinkHtml(task.link, false) : '<span style="color: var(--text-dim); font-size: 12px;">No path or link attached</span>';
+    if (linkEl) {
+        if (task.link) {
+            linkEl.innerHTML = renderPathLinkHtml(task.link, false);
+            if (linkSectionEl) linkSectionEl.style.display = 'block';
+        } else {
+            linkEl.innerHTML = '<span style="color: var(--text-dim); font-size: 12px;">No path or link attached</span>';
+            if (linkSectionEl) linkSectionEl.style.display = 'none';
+        }
+    }
 
     const shortStart = formatTaskDateTimeShort(task.start_date || task.created_at);
     const shortCreated = formatTaskDateTimeShort(task.created_at);
@@ -1073,7 +1099,7 @@ function openViewTaskModal(taskId) {
             completedEl.textContent = shortCompleted.full;
             completedEl.style.color = '#10b981';
         } else {
-            completedEl.textContent = '— Not Completed (Pending)';
+            completedEl.textContent = 'Not yet';
             completedEl.style.color = 'var(--text-dim)';
         }
     }
@@ -1104,6 +1130,20 @@ function openViewTaskModal(taskId) {
 
     openModal('view-task-modal');
 }
+
+function toggleMobileTaskDateFilters() {
+    const wrap = document.getElementById('tasks-filter-dates-wrap');
+    if (wrap) wrap.classList.toggle('open');
+}
+window.toggleMobileTaskDateFilters = toggleMobileTaskDateFilters;
+
+function updateTaskDatesBtnIndicator() {
+    const btn = document.getElementById('btn-mobile-task-dates');
+    const fromVal = document.getElementById('task-filter-from')?.value || '';
+    const toVal = document.getElementById('task-filter-to')?.value || '';
+    if (btn) btn.classList.toggle('has-dates', Boolean(fromVal || toVal));
+}
+window.updateTaskDatesBtnIndicator = updateTaskDatesBtnIndicator;
 
 function switchTasksView(view) {
     TaskState.currentView = view;
@@ -1245,8 +1285,12 @@ function renderTeamTaskDashboard(tasks) {
         return (a.name || '').localeCompare(b.name || '');
     });
 
+    const mobTeam = document.getElementById('tasks-team-mobile-cards');
+    if (mobTeam) mobTeam.innerHTML = '';
+
     if (empList.length === 0) {
         tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-dim); padding: 35px 20px;">No team members found matching your search or filters.</td></tr>';
+        if (mobTeam) mobTeam.innerHTML = '<div style="text-align: center; color: var(--text-dim); padding: 30px 14px; font-size: 13px;">No team members found matching your search or filters.</div>';
         return;
     }
 
@@ -1279,9 +1323,8 @@ function renderTeamTaskDashboard(tasks) {
                 <div style="display: flex; align-items: center; gap: 10px;">
                     ${avatarHtml}
                     <div>
-                        <div style="display: flex; align-items: center; gap: 6px;">
+                        <div>
                             <strong style="color: var(--text-main); font-size: 13.5px;">${escapeHtml(emp.name)}</strong>
-                            ${empCodeBadge}
                         </div>
                         <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
                             <span>${escapeHtml(emp.designation || 'Staff Member')}</span>
@@ -1323,6 +1366,37 @@ function renderTeamTaskDashboard(tasks) {
             </td>
         `;
         tbody.appendChild(tr);
+
+        // Native Mobile Member Card
+        if (mobTeam) {
+            const card = document.createElement('div');
+            card.className = 'tasks-mcard';
+            card.style.cursor = 'pointer';
+            card.onclick = () => openPersonTasksModal(emp.id);
+            const metaLine = [emp.designation || 'Staff Member', emp.department_name || ''].filter(Boolean).join(' · ');
+            card.innerHTML = `
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    ${avatarHtml}
+                    <div style="flex: 1; min-width: 0;">
+                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            <strong style="color: var(--text-main); font-size: 14px; line-height: 1.2;">${escapeHtml(emp.name)}</strong>
+                            ${isInternee ? `<span style="background: rgba(147, 51, 234, 0.12); color: #9333ea; font-size: 9.5px; padding: 1px 5px; border-radius: 4px; font-weight: 700;">🎓 Internee</span>` : ''}
+                        </div>
+                        <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            ${escapeHtml(metaLine)}
+                        </div>
+                    </div>
+                    <span style="font-size: 18px; color: var(--text-muted); flex-shrink: 0;">›</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border-color);">
+                    <span class="tasks-mcard-stat" style="background: var(--bg-card-elevated); color: var(--text-main); border: 1px solid var(--border-color);">📋 ${emp.totalCount} Total</span>
+                    ${emp.pendingCount > 0 ? `<span class="tasks-mcard-stat" style="background: rgba(234, 179, 8, 0.14); color: #ca8a04; border: 1px solid rgba(234, 179, 8, 0.3);">⏳ ${emp.pendingCount} Pending</span>` : ''}
+                    ${emp.progressCount > 0 ? `<span class="tasks-mcard-stat" style="background: rgba(59, 130, 246, 0.14); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.3);">⚡ ${emp.progressCount} Active</span>` : ''}
+                    ${emp.completedCount > 0 ? `<span class="tasks-mcard-stat" style="background: rgba(16, 185, 129, 0.14); color: #059669; border: 1px solid rgba(16, 185, 129, 0.3);">✅ ${emp.completedCount} Done</span>` : ''}
+                </div>
+            `;
+            mobTeam.appendChild(card);
+        }
     });
 }
 
@@ -1356,14 +1430,12 @@ function refreshPersonTasksModal(empId) {
     };
 
     if (nameEl) nameEl.textContent = emp.name || 'Employee';
-    if (desigEl) desigEl.textContent = emp.designation || 'Staff Member';
-    if (codeEl) {
-        codeEl.textContent = emp.emp_code || `DP-${emp.id}`;
-        codeEl.style.display = emp.emp_code ? 'inline-block' : 'none';
+    if (desigEl) {
+        const subParts = [emp.designation || 'Staff Member', emp.department_name || ''].filter(Boolean);
+        desigEl.textContent = subParts.join(' · ');
     }
-    if (deptEl) {
-        deptEl.textContent = emp.department_name || 'Production';
-    }
+    if (codeEl) codeEl.style.display = 'none';
+    if (deptEl) deptEl.style.display = 'none';
     if (avatarEl) {
         const initial = emp.name ? emp.name.charAt(0).toUpperCase() : '👤';
         if (emp.avatar) {
@@ -1425,15 +1497,19 @@ function refreshPersonTasksModal(empId) {
     }
 
     const canEdit = hasPermission('can_edit_tasks');
+    const mobPerson = document.getElementById('person-tasks-mobile-cards');
     tbody.innerHTML = '';
+    if (mobPerson) mobPerson.innerHTML = '';
 
     if (allEmpTasks.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-dim); padding: 44px 20px;">No tasks assigned to <strong>${escapeHtml(emp.name)}</strong> currently. Click <strong>➕ Assign Task</strong> above to assign one.</td></tr>`;
+        if (mobPerson) mobPerson.innerHTML = `<div style="text-align: center; color: var(--text-dim); padding: 36px 14px; font-size: 13px;">No tasks assigned to <strong>${escapeHtml(emp.name)}</strong> currently.</div>`;
         return;
     }
 
     if (visibleTasks.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-dim); padding: 36px 20px;">No tasks match the current filter.</td></tr>`;
+        if (mobPerson) mobPerson.innerHTML = `<div style="text-align: center; color: var(--text-dim); padding: 30px 14px; font-size: 13px;">No tasks match the current filter.</div>`;
         return;
     }
 
@@ -1531,6 +1607,40 @@ function refreshPersonTasksModal(empId) {
             </td>
         `;
         tbody.appendChild(tr);
+
+        // Native Mobile Card for Person's Tasks Modal
+        if (mobPerson) {
+            const card = document.createElement('div');
+            card.className = 'tasks-mcard';
+            if (isCompleted) card.style.background = 'rgba(16, 185, 129, 0.035)';
+            card.innerHTML = `
+                <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;">
+                    <div style="flex: 1; min-width: 0; cursor: pointer;" onclick="openViewTaskModal(${t.id})">
+                        <div style="font-weight: 800; font-size: 13.5px; color: ${isCompleted ? '#64748b' : 'var(--text-main)'}; line-height: 1.35; ${isCompleted ? 'text-decoration: line-through;' : ''}">${escapeHtml(t.title)}</div>
+                        ${t.description ? `<div style="font-size: 12px; color: var(--text-muted); margin-top: 3px; line-height: 1.38; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${escapeHtml(t.description)}</div>` : ''}
+                    </div>
+                    <select class="input-control" style="font-size: 11.5px; padding: 3px 6px; font-weight: 700; width: 112px; height: 30px; border-radius: 7px; cursor: pointer; flex-shrink: 0; ${statusSelectStyle}" onchange="updateTaskStatus(${t.id}, this.value)">
+                        <option value="pending" ${t.status === 'pending' ? 'selected' : ''}>⏳ Pending</option>
+                        <option value="in_progress" ${t.status === 'in_progress' ? 'selected' : ''}>⚡ Active</option>
+                        <option value="completed" ${t.status === 'completed' ? 'selected' : ''}>✅ Done</option>
+                    </select>
+                </div>
+                ${t.link ? `<div style="margin-top: 6px;">${renderPathLinkHtml(t.link, false)}</div>` : ''}
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--border-color);">
+                    <div style="font-size: 11px; color: var(--text-muted); display: flex; flex-direction: column; gap: 2px;">
+                        <span>By <strong style="color: var(--text-main);">${escapeHtml(assignerName)}</strong>${assignerDept ? ` · ${escapeHtml(assignerDept)}` : ''}</span>
+                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            ${startShort ? `<span style="color: ${hasCustomStart ? '#059669' : 'var(--text-muted)'}; font-weight: 700;">📅 ${escapeHtml(startShort.date)} · ${escapeHtml(startShort.time)}</span>` : ''}
+                            ${isCompleted && durationStr ? `<span style="background: rgba(16, 185, 129, 0.12); color: #047857; font-weight: 700; padding: 1px 6px; border-radius: 4px;">⏱️ ${escapeHtml(durationStr)}</span>` : ''}
+                        </div>
+                    </div>
+                    <div style="display: inline-flex; align-items: center; gap: 5px;">
+                        <button type="button" class="btn btn-outline" style="padding: 4px 10px; font-size: 11.5px; font-weight: 700; border-radius: 7px;" onclick="openViewTaskModal(${t.id})" title="View Details">👁️ Details</button>
+                    </div>
+                </div>
+            `;
+            mobPerson.appendChild(card);
+        }
     });
 }
 
@@ -1575,9 +1685,12 @@ function renderAdminTaskList(tasks) {
         );
     }
 
+    const mobList = document.getElementById('tasks-list-mobile-cards');
     tbody.innerHTML = '';
+    if (mobList) mobList.innerHTML = '';
     if (filteredTasks.length === 0) {
         tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-dim); padding: 34px;">No assigned tasks matching your filters.</td></tr>';
+        if (mobList) mobList.innerHTML = '<div style="text-align: center; color: var(--text-dim); padding: 30px 14px; font-size: 13px;">No assigned tasks matching your filters.</div>';
         return;
     }
 
@@ -1615,21 +1728,19 @@ function renderAdminTaskList(tasks) {
             : `<button type="button" onclick="event.stopPropagation(); resendTaskWhatsApp(${t.id})" class="btn btn-outline" style="padding: 3px 8px; font-size: 10.5px; font-weight: 700; border-color: rgba(16, 185, 129, 0.4); color: #059669; border-radius: 6px; white-space: nowrap;" title="Send WhatsApp notification now">💬 WA</button>`;
 
         const empDeptBadge = t.employee_dept_name
-            ? `<span style="display: inline-block; background: rgba(16, 185, 129, 0.1); color: #059669; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; text-transform: uppercase;">${escapeHtml(t.employee_dept_name)}</span>`
+            ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 1px; white-space: nowrap;">${escapeHtml(t.employee_dept_name)}</div>`
             : '';
 
         const assignerBadge = t.assigner_name
-            ? `<div style="font-size: 10.5px; color: var(--text-muted); margin-top: 3px; white-space: nowrap;">By: <strong style="color: var(--text-main);">${escapeHtml(t.assigner_name)}</strong></div>`
+            ? `<div style="font-size: 10.5px; color: var(--text-muted); margin-top: 2px; white-space: nowrap;">By: <strong style="color: var(--text-main);">${escapeHtml(t.assigner_name)}</strong></div>`
             : '';
 
         const personColHtml = !canAssign ? `
             <div style="font-weight: 700; color: var(--text-main); font-size: 12.5px; white-space: nowrap;">${escapeHtml(t.assigner_name || 'Management')}</div>
-            <div style="margin-top: 3px;">
-                <span style="display: inline-block; background: rgba(16, 185, 129, 0.1); color: #059669; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px;">${escapeHtml(t.assigner_dept_name || t.department_name || 'Management')}</span>
-            </div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 1px; white-space: nowrap;">${escapeHtml(t.assigner_dept_name || t.department_name || 'Management')}</div>
         ` : `
             <div style="font-weight: 700; color: var(--text-main); font-size: 12.5px; white-space: nowrap;">${escapeHtml(t.employee_name || 'Unassigned')}</div>
-            ${empDeptBadge ? `<div style="margin-top: 3px;">${empDeptBadge}</div>` : ''}
+            ${empDeptBadge}
             ${assignerBadge}
         `;
 
@@ -1699,6 +1810,44 @@ function renderAdminTaskList(tasks) {
             <td style="vertical-align: middle; white-space: nowrap;">${actionsHtml}</td>
         `;
         tbody.appendChild(tr);
+
+        // Native Mobile Task Card
+        if (mobList) {
+            const card = document.createElement('div');
+            card.className = 'tasks-mcard';
+            if (isCompleted) card.style.background = 'rgba(16, 185, 129, 0.03)';
+            const personLabel = !canAssign
+                ? `By <strong>${escapeHtml(t.assigner_name || 'Management')}</strong>`
+                : `<strong>${escapeHtml(t.employee_name || 'Unassigned')}</strong>`;
+            const deptLabel = !canAssign
+                ? (t.assigner_dept_name || t.department_name || '')
+                : (t.employee_dept_name || '');
+            card.innerHTML = `
+                <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;">
+                    <div style="flex: 1; min-width: 0; cursor: pointer;" onclick="openViewTaskModal(${t.id})">
+                        <div style="font-weight: 800; font-size: 13.5px; color: ${isCompleted ? '#64748b' : 'var(--text-main)'}; line-height: 1.35; ${isCompleted ? 'text-decoration: line-through;' : ''}">${escapeHtml(t.title)}</div>
+                        <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            ${personLabel}${deptLabel ? ` · ${escapeHtml(deptLabel)}` : ''}
+                        </div>
+                    </div>
+                    <select class="input-control" style="font-size: 11.5px; padding: 3px 6px; font-weight: 700; width: 116px; height: 30px; border-radius: 7px; cursor: pointer; flex-shrink: 0; ${statusSelectStyle}" onchange="updateTaskStatus(${t.id}, this.value)">
+                        <option value="pending" ${t.status === 'pending' ? 'selected' : ''}>⏳ Pending</option>
+                        <option value="in_progress" ${t.status === 'in_progress' ? 'selected' : ''}>⚡ Active</option>
+                        <option value="completed" ${t.status === 'completed' ? 'selected' : ''}>✅ Done</option>
+                    </select>
+                </div>
+                ${t.description ? `<div style="font-size: 12px; color: var(--text-muted); margin-top: 6px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;" onclick="openViewTaskModal(${t.id})">${escapeHtml(t.description)}</div>` : ''}
+                ${t.link ? `<div style="margin-top: 6px;">${renderPathLinkHtml(t.link, false)}</div>` : ''}
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--border-color);">
+                    <div style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        ${startShort ? `<span style="color: ${hasCustomStart ? '#059669' : 'var(--text-main)'}; font-weight: 700;">📅 ${escapeHtml(startShort.date)} · ${escapeHtml(startShort.time)}</span>` : ''}
+                        ${isCompleted && durationStr ? `<span style="background: rgba(16, 185, 129, 0.12); color: #047857; font-weight: 700; padding: 1px 6px; border-radius: 4px;">⏱️ ${escapeHtml(durationStr)}</span>` : ''}
+                    </div>
+                    ${actionsHtml}
+                </div>
+            `;
+            mobList.appendChild(card);
+        }
     });
 }
 
@@ -2206,6 +2355,10 @@ async function resendTaskWhatsApp(taskId) {
         if (data.success) {
             showToast(data.message, 'success');
             await loadAssignedTasks();
+            const vtm = document.getElementById('view-task-modal');
+            if (vtm && vtm.classList.contains('active')) {
+                openViewTaskModal(taskId);
+            }
         } else {
             showToast(data.message, 'error');
         }

@@ -94,90 +94,213 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
 
     <!-- MODAL: HOD WHATSAPP & AI SETTINGS -->
     <div id="hod-whatsapp-modal" class="modal-overlay">
-        <div class="modal-card modal-card-lg" style="max-width: 660px;">
-            <div class="modal-header">
-                <div>
-                    <h3 style="display: flex; align-items: center; gap: 8px;">💬 HOD WhatsApp & AI Gateway</h3>
-                    <p style="font-size: 12px; color: var(--text-muted); margin: 2px 0 0 0;">Connect your personal OrbitSend WhatsApp account & AI Vision to automate employee task dispatch.</p>
+        <style>
+            #hod-whatsapp-modal .hwa-card {
+                width: 100%;
+                max-width: 600px;
+                max-height: calc(100dvh - 28px);
+                display: flex;
+                flex-direction: column;
+                border-radius: 16px;
+                overflow: hidden;
+            }
+            #hod-whatsapp-modal .hwa-form {
+                display: flex;
+                flex-direction: column;
+                flex: 1;
+                min-height: 0;
+                overflow: hidden;
+            }
+            #hod-whatsapp-modal .hwa-body {
+                padding: 16px 20px;
+                display: flex;
+                flex-direction: column;
+                gap: 13px;
+                overflow-y: auto;
+                overflow-x: hidden;
+                flex: 1;
+                min-height: 0;
+                scrollbar-width: thin;
+            }
+            #hod-whatsapp-modal .hwa-section {
+                padding: 13px 14px;
+                background: var(--bg-card-elevated);
+                border: 1px solid var(--border-color);
+                border-radius: 12px;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                min-width: 0;
+            }
+            #hod-whatsapp-modal .hwa-sec-title {
+                font-size: 11.5px;
+                font-weight: 800;
+                color: #059669;
+                letter-spacing: 0.03em;
+                text-transform: uppercase;
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+            #hod-whatsapp-modal .hwa-grid-2 {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                gap: 10px;
+            }
+            #hod-whatsapp-modal .hwa-field {
+                margin: 0;
+                min-width: 0;
+            }
+            #hod-whatsapp-modal .hwa-field .form-label {
+                font-size: 10.5px;
+                font-weight: 800;
+                letter-spacing: 0.03em;
+                margin-bottom: 4px;
+                display: block;
+            }
+            #hod-whatsapp-modal .hwa-field .input-control {
+                width: 100%;
+                min-width: 0;
+                box-sizing: border-box;
+                height: 36px;
+                padding: 0 10px;
+                border-radius: 8px;
+                font-size: 12.5px;
+            }
+            #hod-whatsapp-modal .hwa-inline-row {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                min-width: 0;
+            }
+            #hod-whatsapp-modal .hwa-test-row {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto;
+                gap: 8px;
+                align-items: end;
+            }
+            #hod-whatsapp-modal .hwa-footer {
+                padding: 13px 20px;
+                background: var(--bg-card-elevated);
+                border-top: 1px solid var(--border-color);
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
+                gap: 8px;
+                flex-shrink: 0;
+            }
+            @media (max-width: 560px) {
+                #hod-whatsapp-modal {
+                    padding: 10px !important;
+                    align-items: center !important;
+                }
+                #hod-whatsapp-modal .hwa-card {
+                    max-height: calc(100dvh - 20px);
+                    border-radius: 14px;
+                }
+                #hod-whatsapp-modal .hwa-body {
+                    padding: 12px;
+                    gap: 11px;
+                }
+                #hod-whatsapp-modal .hwa-section {
+                    padding: 11px 12px;
+                }
+                #hod-whatsapp-modal .hwa-grid-2,
+                #hod-whatsapp-modal .hwa-test-row {
+                    grid-template-columns: minmax(0, 1fr);
+                    gap: 9px;
+                }
+                #hod-whatsapp-modal #hod-wa-test-btn {
+                    width: 100%;
+                    justify-content: center;
+                }
+                #hod-whatsapp-modal .hwa-footer {
+                    padding: 11px 12px;
+                }
+                #hod-whatsapp-modal .hwa-footer .btn-primary {
+                    flex: 1;
+                }
+            }
+        </style>
+        <div class="modal-card hwa-card">
+            <div class="modal-header" style="padding: 14px 18px; background: var(--bg-card-elevated); border-bottom: 1px solid var(--border-color); flex-shrink: 0;">
+                <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                    <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(16, 185, 129, 0.14); color: #059669; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0;">💬</div>
+                    <div style="min-width: 0;">
+                        <h3 style="margin: 0; font-size: 15.5px; font-weight: 800; color: var(--text-main); line-height: 1.2;">WhatsApp &amp; AI Gateway</h3>
+                        <p style="margin: 2px 0 0 0; font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">OrbitSend task alerts &amp; AI vision config</p>
+                    </div>
                 </div>
                 <button type="button" class="btn-modal-close" onclick="closeModal('hod-whatsapp-modal')">✕</button>
             </div>
-            <form id="hod-whatsapp-form" autocomplete="off" onsubmit="handleHodWhatsAppSettingsSubmit(event)">
-                <div class="modal-body" style="gap: 16px;">
+            <form id="hod-whatsapp-form" class="hwa-form" autocomplete="off" onsubmit="handleHodWhatsAppSettingsSubmit(event)">
+                <div class="modal-body hwa-body">
                     <!-- Section 1: OrbitSend WhatsApp Credentials -->
-                    <div class="modal-section">
-                        <div class="modal-section-title">📡 OrbitSend WhatsApp Gateway</div>
-                        <p style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 10px;">
-                            Each HOD can attach their own OrbitSend credentials so tasks are dispatched directly from your own WhatsApp.
-                        </p>
-                        <div class="form-group">
-                            <label class="form-label">OrbitSend API URL</label>
-                            <input type="text" id="hod-wa-api-url" class="input-control" value="https://app.orbitsend.com/api/send/whatsapp" style="font-family: monospace; font-size: 12px;" autocomplete="off">
+                    <div class="hwa-section">
+                        <div class="hwa-sec-title"><span>📡</span> OrbitSend Gateway</div>
+                        <div class="form-group hwa-field">
+                            <label for="hod-wa-api-url" class="form-label">API URL</label>
+                            <input type="text" id="hod-wa-api-url" class="input-control" value="https://app.orbitsend.com/api/send/whatsapp" style="font-family: monospace; font-size: 11.5px;" autocomplete="off">
                         </div>
-                        <div class="form-grid-2">
-                            <div class="form-group">
-                                <label class="form-label">OrbitSend Secret Key *</label>
-                                <input type="password" id="hod-wa-api-secret" class="input-control" placeholder="Enter OrbitSend Secret Key" style="font-family: monospace;" autocomplete="off">
+                        <div class="hwa-grid-2">
+                            <div class="form-group hwa-field">
+                                <label for="hod-wa-api-secret" class="form-label">SECRET KEY *</label>
+                                <input type="password" id="hod-wa-api-secret" class="input-control" placeholder="OrbitSend Secret Key" style="font-family: monospace;" autocomplete="off">
                             </div>
-                            <div class="form-group">
-                                <label class="form-label">Account / Unique ID *</label>
+                            <div class="form-group hwa-field">
+                                <label for="hod-wa-unique-id" class="form-label">ACCOUNT / UNIQUE ID *</label>
                                 <input type="text" id="hod-wa-unique-id" class="input-control" placeholder="e.g. 1784542798c74d..." style="font-family: monospace;">
                             </div>
                         </div>
-                        <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 8px; background: var(--bg-card-elevated); padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
-                            <label for="hod-wa-auto-send" style="font-size: 12px; font-weight: 600; cursor: pointer; margin: 0; display: flex; align-items: center; gap: 6px;">
-                                ⚡ Auto-send WhatsApp message whenever a new task is assigned
-                            </label>
-                            <input type="checkbox" id="hod-wa-auto-send" checked style="width: 17px; height: 17px; cursor: pointer; accent-color: var(--primary);">
-                        </div>
+                        <label for="hod-wa-auto-send" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--bg-card); padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border-color); cursor: pointer; margin: 0;">
+                            <span style="font-size: 12px; font-weight: 700; color: var(--text-main); line-height: 1.3;">⚡ Auto-send WhatsApp on new tasks</span>
+                            <input type="checkbox" id="hod-wa-auto-send" checked style="width: 17px; height: 17px; cursor: pointer; accent-color: var(--primary); flex-shrink: 0;">
+                        </label>
                     </div>
 
-                    <!-- Section 2: AI Vision & Text Parsing (Gemini / OpenAI) -->
-                    <div class="modal-section">
-                        <div class="modal-section-title">✨ AI Multimodal Vision (Image & Path Reader)</div>
-                        <p style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 10px;">
-                            Used by the Task Scanner to automatically read file paths (e.g. C:\..., D:\Footage), employee codes, and instructions from screenshots or photos.
-                        </p>
-                        <div class="form-grid-2">
-                            <div class="form-group">
-                                <label class="form-label">AI Engine Provider</label>
+                    <!-- Section 2: AI Vision & Text Parsing -->
+                    <div class="hwa-section">
+                        <div class="hwa-sec-title"><span>✨</span> AI Vision (Task Scanner)</div>
+                        <div class="hwa-grid-2">
+                            <div class="form-group hwa-field">
+                                <label for="hod-ai-provider" class="form-label">AI PROVIDER</label>
                                 <select id="hod-ai-provider" class="input-control">
                                     <option value="auto">Auto Detect (Gemini / OpenAI)</option>
-                                    <option value="gemini">Google Gemini Flash (Recommended)</option>
+                                    <option value="gemini">Google Gemini Flash</option>
                                     <option value="openai">OpenAI GPT-4o-mini</option>
                                 </select>
                             </div>
-                            <div class="form-group">
-                                <label class="form-label">AI API Key</label>
-                                <input type="password" id="hod-ai-api-key" class="input-control" placeholder="AI API Key (or leave empty for company key)" style="font-family: monospace;" autocomplete="off">
+                            <div class="form-group hwa-field">
+                                <label for="hod-ai-api-key" class="form-label">AI API KEY</label>
+                                <input type="password" id="hod-ai-api-key" class="input-control" placeholder="Optional (uses company key)" style="font-family: monospace;" autocomplete="off">
                             </div>
                         </div>
                     </div>
 
                     <!-- Section 3: Connection Test & Webhook URL -->
-                    <div class="modal-section">
-                        <div class="modal-section-title">🧪 Connection Test & Incoming Webhook</div>
-                        <div class="form-group">
-                            <label class="form-label">OrbitSend Webhook URL (Optional: Paste into OrbitSend Webhooks)</label>
-                            <div style="display: flex; gap: 8px;">
-                                <input type="text" id="hod-wa-webhook-url" class="input-control" readonly style="font-family: monospace; font-size: 11.5px; background: var(--bg-card-elevated);">
-                                <button type="button" class="btn btn-outline" onclick="copyHodWebhookUrl()" style="white-space: nowrap; font-size: 11.5px;">📋 Copy</button>
+                    <div class="hwa-section">
+                        <div class="hwa-sec-title"><span>🧪</span> Webhook &amp; Connection Test</div>
+                        <div class="form-group hwa-field">
+                            <label for="hod-wa-webhook-url" class="form-label">ORBITSEND WEBHOOK URL <span style="font-weight: 500; opacity: 0.7; text-transform: none;">(optional)</span></label>
+                            <div class="hwa-inline-row">
+                                <input type="text" id="hod-wa-webhook-url" class="input-control" readonly style="flex: 1; min-width: 0; font-family: monospace; font-size: 11px; background: var(--bg-card);">
+                                <button type="button" class="btn btn-outline" onclick="copyHodWebhookUrl()" style="height: 36px; padding: 0 11px; border-radius: 8px; white-space: nowrap; font-size: 11.5px; font-weight: 700; flex-shrink: 0;">📋 Copy</button>
                             </div>
                         </div>
-                        <div style="display: flex; gap: 10px; align-items: flex-end; margin-top: 10px;">
-                            <div class="form-group" style="flex: 1; margin: 0;">
-                                <label class="form-label" style="font-size: 11px;">Test Phone Number</label>
+                        <div class="hwa-test-row">
+                            <div class="form-group hwa-field">
+                                <label for="hod-wa-test-phone" class="form-label">TEST PHONE NUMBER</label>
                                 <input type="text" id="hod-wa-test-phone" class="input-control" placeholder="e.g. 03001234567">
                             </div>
-                            <button type="button" class="btn btn-outline" id="hod-wa-test-btn" onclick="testHodWhatsAppConnection()" style="height: 38px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
-                                📱 Send Test WhatsApp
+                            <button type="button" class="btn btn-outline" id="hod-wa-test-btn" onclick="testHodWhatsAppConnection()" style="height: 36px; padding: 0 13px; border-radius: 8px; font-weight: 700; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;">
+                                📱 Send Test
                             </button>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline" onclick="closeModal('hod-whatsapp-modal')">Cancel</button>
-                    <button type="submit" class="btn btn-primary" style="font-weight: 700; padding: 8px 20px;">💾 Save WhatsApp & AI Settings</button>
+                <div class="modal-footer hwa-footer">
+                    <button type="button" class="btn btn-outline" style="border-radius: 9px; padding: 8px 15px;" onclick="closeModal('hod-whatsapp-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary" style="border-radius: 9px; font-weight: 700; padding: 8px 18px;">💾 Save Settings</button>
                 </div>
             </form>
         </div>
@@ -270,98 +393,348 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
 
     <!-- MODAL: VIEW FULL TASK DETAILS -->
     <div id="view-task-modal" class="modal-overlay">
-        <div class="modal-card" style="max-width: 540px;">
-            <div class="modal-header">
-                <h3>📌 Task Details</h3>
+        <style>
+            #view-task-modal .vtm-card {
+                width: 100%;
+                max-width: 540px;
+                max-height: calc(100dvh - 28px);
+                display: flex;
+                flex-direction: column;
+                border-radius: 16px;
+                overflow: hidden;
+            }
+            #view-task-modal .vtm-body {
+                padding: 16px 20px;
+                display: flex;
+                flex-direction: column;
+                gap: 13px;
+                overflow-y: auto;
+                overflow-x: hidden;
+                flex: 1;
+                min-height: 0;
+                scrollbar-width: thin;
+            }
+            #view-task-modal .vtm-lbl {
+                font-size: 10.5px;
+                font-weight: 800;
+                color: var(--text-muted);
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                margin-bottom: 4px;
+            }
+            #view-task-modal .vtm-meta-card {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                padding: 11px 13px;
+                background: var(--bg-card-elevated);
+                border: 1px solid var(--border-color);
+                border-radius: 11px;
+            }
+            #view-task-modal .vtm-times-grid {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 8px;
+            }
+            #view-task-modal .vtm-time-box {
+                padding: 9px 11px;
+                background: var(--bg-card-elevated);
+                border: 1px solid var(--border-color);
+                border-radius: 10px;
+                min-width: 0;
+            }
+            #view-task-modal .vtm-footer {
+                padding: 12px 18px;
+                background: var(--bg-card-elevated);
+                border-top: 1px solid var(--border-color);
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                flex-shrink: 0;
+            }
+            @media (max-width: 520px) {
+                #view-task-modal {
+                    padding: 10px !important;
+                    align-items: center !important;
+                }
+                #view-task-modal .vtm-card {
+                    max-height: calc(100dvh - 20px);
+                    border-radius: 14px;
+                }
+                #view-task-modal .vtm-body {
+                    padding: 14px;
+                    gap: 11px;
+                }
+                #view-task-modal .vtm-times-grid {
+                    grid-template-columns: 1fr;
+                    gap: 7px;
+                }
+                #view-task-modal .vtm-time-box {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                    padding: 8px 11px;
+                }
+                #view-task-modal .vtm-footer {
+                    padding: 10px 14px;
+                }
+            }
+        </style>
+        <div class="modal-card vtm-card">
+            <div class="modal-header" style="padding: 14px 18px; background: var(--bg-card-elevated); border-bottom: 1px solid var(--border-color); flex-shrink: 0;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="width: 34px; height: 34px; border-radius: 9px; background: rgba(16, 185, 129, 0.14); color: #059669; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0;">📌</div>
+                    <h3 style="margin: 0; font-size: 15.5px; font-weight: 800; color: var(--text-main);">Task Details</h3>
+                </div>
                 <button type="button" class="btn-modal-close" onclick="closeModal('view-task-modal')">✕</button>
             </div>
-            <div class="modal-body" style="display: flex; flex-direction: column; gap: 14px;">
+            <div class="modal-body vtm-body">
+                <!-- Title + Single-Line Status -->
+                <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;">
+                    <div style="min-width: 0; flex: 1;">
+                        <div class="vtm-lbl">Task Title</div>
+                        <div id="view-task-title" style="font-size: 16px; font-weight: 800; color: var(--text-main); line-height: 1.3; word-break: break-word;">—</div>
+                    </div>
+                    <div id="view-task-status-badge" style="flex-shrink: 0; margin-top: 2px;">—</div>
+                </div>
+
+                <!-- Assignee + WhatsApp Quick Action -->
+                <div class="vtm-meta-card">
+                    <div style="min-width: 0; flex: 1;">
+                        <div style="font-size: 10.5px; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;">Assigned To</div>
+                        <div id="view-task-emp-name" style="font-weight: 700; color: var(--text-main); font-size: 13px; margin-top: 2px; line-height: 1.3;">—</div>
+                    </div>
+                    <div id="view-task-wa-wrap" style="flex-shrink: 0;"></div>
+                </div>
+
+                <!-- Instructions -->
                 <div>
-                    <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Task Title</div>
-                    <div id="view-task-title" style="font-size: 16px; font-weight: 800; color: var(--text-main); margin-top: 3px;">—</div>
+                    <div class="vtm-lbl">Instructions / Notes</div>
+                    <div id="view-task-desc" style="padding: 10px 12px; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: 10px; font-size: 13px; color: var(--text-main); white-space: pre-wrap; line-height: 1.5; word-break: break-word;">—</div>
                 </div>
 
-                <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md);">
-                    <div>
-                        <div style="font-size: 11px; color: var(--text-muted); font-weight: 600;">Assigned To</div>
-                        <div id="view-task-emp-name" style="font-weight: 700; color: var(--text-main); font-size: 13.5px;">—</div>
-                    </div>
-                    <div>
-                        <div style="font-size: 11px; color: var(--text-muted); font-weight: 600;">Status</div>
-                        <div id="view-task-status-badge">—</div>
-                    </div>
+                <!-- Path / Link -->
+                <div id="view-task-link-section">
+                    <div class="vtm-lbl">Path / Link</div>
+                    <div id="view-task-link">—</div>
                 </div>
 
-                <div>
-                    <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Instructions / Description</div>
-                    <div id="view-task-desc" style="margin-top: 4px; padding: 10px 12px; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 13px; color: var(--text-main); white-space: pre-wrap; line-height: 1.5; min-height: 48px;">—</div>
-                </div>
-
-                <div>
-                    <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Path / Link</div>
-                    <div id="view-task-link" style="margin-top: 4px;">—</div>
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; font-size: 12px; padding: 10px 12px; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md);">
-                    <div>
-                        <span style="color: var(--text-muted); font-weight: 600;">📅 Start Date:</span>
-                        <div id="view-task-start-date" style="font-weight: 700; color: #059669; font-family: 'JetBrains Mono', monospace; margin-top: 2px;">—</div>
+                <!-- Dates Grid -->
+                <div class="vtm-times-grid">
+                    <div class="vtm-time-box">
+                        <span style="font-size: 11px; color: var(--text-muted); font-weight: 700;">📅 Start</span>
+                        <div id="view-task-start-date" style="font-size: 12px; font-weight: 700; color: #059669; font-family: 'JetBrains Mono', monospace; margin-top: 2px;">—</div>
                     </div>
-                    <div>
-                        <span style="color: var(--text-muted); font-weight: 600;">🕒 Assigned:</span>
-                        <div id="view-task-created-at" style="font-weight: 700; color: var(--text-main); font-family: 'JetBrains Mono', monospace; margin-top: 2px;">—</div>
+                    <div class="vtm-time-box">
+                        <span style="font-size: 11px; color: var(--text-muted); font-weight: 700;">🕒 Assigned</span>
+                        <div id="view-task-created-at" style="font-size: 12px; font-weight: 700; color: var(--text-main); font-family: 'JetBrains Mono', monospace; margin-top: 2px;">—</div>
                     </div>
-                    <div>
-                        <span style="color: var(--text-muted); font-weight: 600;">✅ Completed:</span>
-                        <div id="view-task-completed-at" style="font-weight: 700; color: #10b981; font-family: 'JetBrains Mono', monospace; margin-top: 2px;">—</div>
+                    <div class="vtm-time-box">
+                        <span style="font-size: 11px; color: var(--text-muted); font-weight: 700;">✅ Completed</span>
+                        <div id="view-task-completed-at" style="font-size: 12px; font-weight: 700; color: #10b981; font-family: 'JetBrains Mono', monospace; margin-top: 2px;">—</div>
                     </div>
                 </div>
             </div>
-            <div class="modal-footer" style="justify-content: space-between;">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <button type="button" id="view-task-edit-btn" class="btn btn-outline" onclick="" style="font-weight: 700;">✏️ Edit Task</button>
-                    <button type="button" id="view-task-delete-btn" class="btn btn-outline" onclick="" style="color: #dc2626; border-color: rgba(220, 38, 38, 0.35); font-weight: 700;">🗑️ Delete</button>
+            <div class="modal-footer vtm-footer">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <button type="button" id="view-task-edit-btn" class="btn btn-outline" onclick="" style="padding: 7px 12px; font-size: 12.5px; font-weight: 700; border-radius: 8px;">✏️ Edit</button>
+                    <button type="button" id="view-task-delete-btn" class="btn btn-outline" onclick="" style="padding: 7px 12px; font-size: 12.5px; color: #dc2626; border-color: rgba(220, 38, 38, 0.35); font-weight: 700; border-radius: 8px;">🗑️ Delete</button>
                 </div>
-                <button type="button" class="btn btn-primary" onclick="closeModal('view-task-modal')">Close</button>
+                <button type="button" class="btn btn-primary" onclick="closeModal('view-task-modal')" style="padding: 7px 18px; font-size: 12.5px; font-weight: 700; border-radius: 8px;">Close</button>
             </div>
         </div>
     </div>
 
     <!-- MODAL: PERSON'S TASKS LIST -->
     <div id="person-tasks-modal" class="modal-overlay">
-        <div class="modal-card modal-card-xl" style="max-width: 980px; width: 95%;">
-            <div class="modal-header" style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border-color); padding: 14px 20px; flex-wrap: wrap; gap: 12px;">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <div id="person-tasks-avatar" class="admin-inspector-avatar" style="width: 44px; height: 44px; font-size: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #2563eb; color: #fff; font-weight: 800; flex-shrink: 0;">👤</div>
-                    <div>
-                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                            <h3 id="person-tasks-name" style="margin: 0; font-size: 17px; font-weight: 800; color: var(--text-main);">Employee Name</h3>
-                            <span id="person-tasks-code-badge" style="background: rgba(16, 185, 129, 0.12); color: #059669; font-family: monospace; font-size: 11px; padding: 2px 7px; border-radius: 5px; font-weight: 700;">DP000</span>
-                            <span id="person-tasks-dept-badge" style="background: rgba(37, 99, 235, 0.1); color: #2563eb; font-size: 11px; padding: 2px 8px; border-radius: 5px; font-weight: 700;">Digital</span>
-                        </div>
-                        <div id="person-tasks-designation" style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Designation</div>
+        <style>
+            #person-tasks-modal .ptm-card {
+                max-width: 980px;
+                width: 95%;
+                max-height: calc(100dvh - 28px);
+                display: flex;
+                flex-direction: column;
+                border-radius: 16px;
+                overflow: hidden;
+            }
+            #person-tasks-modal .ptm-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                border-bottom: 1px solid var(--border-color);
+                padding: 14px 20px;
+                gap: 12px;
+                background: var(--bg-card);
+                flex-shrink: 0;
+            }
+            #person-tasks-modal .ptm-person {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                min-width: 0;
+                flex: 1;
+            }
+            #person-tasks-modal .ptm-hdr-actions {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                flex-shrink: 0;
+            }
+            #person-tasks-modal .ptm-filter-bar {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 10px;
+                padding: 10px 20px;
+                background: var(--bg-card-elevated);
+                border-bottom: 1px solid var(--border-color);
+                flex-shrink: 0;
+            }
+            #person-tasks-modal .ptm-pills {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                flex-wrap: wrap;
+            }
+            #person-tasks-modal .ptm-search-wrap {
+                position: relative;
+                min-width: 210px;
+                flex: 0 1 250px;
+            }
+            #person-tasks-modal .ptm-body {
+                padding: 0;
+                flex: 1;
+                min-height: 360px;
+                max-height: 62vh;
+                overflow-y: auto;
+                overflow-x: hidden;
+                scrollbar-width: thin;
+            }
+            #person-tasks-modal .ptm-mobile-cards {
+                display: none;
+            }
+            @media (max-width: 768px) {
+                #person-tasks-modal {
+                    padding: 10px !important;
+                    align-items: center !important;
+                }
+                #person-tasks-modal .ptm-card {
+                    width: 100%;
+                    max-height: calc(100dvh - 20px);
+                    border-radius: 14px;
+                }
+                #person-tasks-modal .ptm-header {
+                    padding: 12px 14px;
+                    flex-wrap: wrap;
+                    align-items: flex-start;
+                    position: relative;
+                }
+                #person-tasks-modal .ptm-person {
+                    padding-right: 36px;
+                }
+                #person-tasks-modal .ptm-close-btn {
+                    position: absolute;
+                    top: 10px;
+                    right: 10px;
+                }
+                #person-tasks-modal .ptm-hdr-actions {
+                    width: 100%;
+                    margin-top: 2px;
+                }
+                #person-tasks-modal #btn-person-assign-task {
+                    width: 100%;
+                    justify-content: center;
+                    padding: 8px 14px !important;
+                }
+                #person-tasks-modal .ptm-filter-bar {
+                    padding: 10px 12px;
+                    gap: 8px;
+                    flex-direction: column;
+                    align-items: stretch;
+                    width: 100%;
+                    max-width: 100%;
+                    min-width: 0;
+                    box-sizing: border-box;
+                    overflow: hidden;
+                }
+                #person-tasks-modal .ptm-pills {
+                    display: flex;
+                    flex-wrap: nowrap;
+                    width: 100%;
+                    max-width: 100%;
+                    min-width: 0;
+                    overflow-x: auto;
+                    overflow-y: hidden;
+                    -webkit-overflow-scrolling: touch;
+                    touch-action: pan-x;
+                    scrollbar-width: none;
+                    padding-bottom: 2px;
+                }
+                #person-tasks-modal .ptm-pills::-webkit-scrollbar {
+                    display: none;
+                }
+                #person-tasks-modal .ptm-pills button {
+                    flex-shrink: 0;
+                    white-space: nowrap;
+                }
+                #person-tasks-modal .ptm-search-wrap {
+                    min-width: 0;
+                    flex: unset;
+                    width: 100%;
+                }
+                #person-tasks-modal .ptm-search-wrap .input-control {
+                    height: 36px !important;
+                    border-radius: 9px !important;
+                }
+                #person-tasks-modal .ptm-body {
+                    min-height: 220px;
+                    max-height: none;
+                    padding: 10px 12px;
+                    background: var(--bg-card-elevated);
+                }
+                #person-tasks-modal .ptm-desktop-table {
+                    display: none !important;
+                }
+                #person-tasks-modal .ptm-mobile-cards {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 9px;
+                }
+            }
+        </style>
+        <div class="modal-card modal-card-xl ptm-card">
+            <div class="modal-header ptm-header">
+                <div class="ptm-person">
+                    <div id="person-tasks-avatar" class="admin-inspector-avatar" style="width: 42px; height: 42px; font-size: 17px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #2563eb; color: #fff; font-weight: 800; flex-shrink: 0;">👤</div>
+                    <div style="min-width: 0;">
+                        <h3 id="person-tasks-name" style="margin: 0; font-size: 16px; font-weight: 800; color: var(--text-main); line-height: 1.2;">Employee Name</h3>
+                        <div id="person-tasks-designation" style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Designation · Department</div>
                     </div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 10px;">
+                <div class="ptm-hdr-actions">
                     <button type="button" class="btn btn-primary" id="btn-person-assign-task" style="padding: 7px 14px; font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; border-radius: 8px;">
                         <span>➕</span> <span>Assign Task</span>
                     </button>
-                    <button type="button" class="btn-modal-close" onclick="closeModal('person-tasks-modal')">✕</button>
+                    <button type="button" class="btn-modal-close ptm-close-btn" onclick="closeModal('person-tasks-modal')">✕</button>
                 </div>
             </div>
 
             <!-- Interactive Status Filter Strip & Search -->
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 10px 20px; background: var(--bg-card-elevated); border-bottom: 1px solid var(--border-color);">
-                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;" id="person-tasks-kpi-pills">
+            <div class="ptm-filter-bar">
+                <div class="ptm-pills" id="person-tasks-kpi-pills">
                     <!-- Clickable status filter pills dynamically populated -->
                 </div>
-                <div style="position: relative; min-width: 210px; flex: 0 1 250px;">
+                <div class="ptm-search-wrap">
                     <input type="text" id="person-tasks-search-input" class="input-control" placeholder="🔍 Search tasks..." oninput="filterPersonTasksModal()" autocomplete="off" style="width: 100%; height: 32px; padding: 0 10px; font-size: 12px; background: var(--bg-card); border-radius: 7px;">
                 </div>
             </div>
 
-            <div class="modal-body" style="padding: 0; height: 62vh; min-height: 420px; max-height: 62vh; overflow-y: auto;">
-                <div class="table-responsive" style="margin: 0;">
+            <div class="modal-body ptm-body">
+                <div class="table-responsive ptm-desktop-table" style="margin: 0;">
                     <table class="interactive-table" style="margin: 0; border-radius: 0;">
                         <thead style="position: sticky; top: 0; z-index: 2;">
                             <tr>
@@ -378,9 +751,12 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                         </tbody>
                     </table>
                 </div>
+                <div id="person-tasks-mobile-cards" class="ptm-mobile-cards">
+                    <!-- Native Mobile Task Cards populated dynamically -->
+                </div>
             </div>
-            <div class="modal-footer" style="padding: 10px 20px; display: flex; justify-content: flex-end; border-top: 1px solid var(--border-color);">
-                <button type="button" class="btn btn-outline" onclick="closeModal('person-tasks-modal')" style="padding: 6px 16px; font-size: 12.5px; font-weight: 600;">Close</button>
+            <div class="modal-footer" style="padding: 10px 16px; display: flex; justify-content: flex-end; border-top: 1px solid var(--border-color); flex-shrink: 0;">
+                <button type="button" class="btn btn-outline" onclick="closeModal('person-tasks-modal')" style="padding: 6px 16px; font-size: 12.5px; font-weight: 600; border-radius: 8px;">Close</button>
             </div>
         </div>
     </div>
@@ -1211,28 +1587,139 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
 
     <!-- MODAL: EMPLOYEE MY PROFILE & ACCOUNT SETTINGS -->
     <div id="my-profile-modal" class="modal-overlay">
-        <div class="modal-card" style="max-width: 520px;">
-            <div class="modal-header">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="font-size: 20px;">👤</span>
-                    <h3 style="font-size: 17px; font-weight: 800;">My Profile & Settings</h3>
+        <style>
+            #my-profile-modal .mp-card {
+                width: 100%;
+                max-width: 520px;
+                max-height: calc(100dvh - 28px);
+                display: flex;
+                flex-direction: column;
+                border-radius: 16px;
+                overflow: hidden;
+            }
+            #my-profile-modal .mp-form {
+                display: flex;
+                flex-direction: column;
+                flex: 1;
+                min-height: 0;
+                overflow: hidden;
+            }
+            #my-profile-modal .mp-body {
+                padding: 18px 20px;
+                display: flex;
+                flex-direction: column;
+                gap: 14px;
+                overflow-y: auto;
+                overflow-x: hidden;
+                flex: 1;
+                min-height: 0;
+                scrollbar-width: thin;
+            }
+            #my-profile-modal .mp-avatar-card {
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                padding: 13px 14px;
+                background: var(--bg-card-elevated);
+                border: 1px solid var(--border-color);
+                border-radius: 12px;
+                min-width: 0;
+            }
+            #my-profile-modal .mp-grid-2 {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                gap: 12px;
+            }
+            #my-profile-modal .mp-field {
+                margin: 0;
+                min-width: 0;
+            }
+            #my-profile-modal .mp-field .form-label {
+                font-size: 11px;
+                font-weight: 800;
+                letter-spacing: 0.03em;
+                margin-bottom: 5px;
+                display: block;
+            }
+            #my-profile-modal .mp-field .input-control {
+                width: 100%;
+                min-width: 0;
+                box-sizing: border-box;
+                height: 38px;
+                padding: 0 11px;
+                border-radius: 9px;
+                font-size: 13px;
+            }
+            #my-profile-modal .mp-sec-box {
+                padding: 13px 14px;
+                background: var(--bg-card-elevated);
+                border: 1px solid var(--border-color);
+                border-radius: 12px;
+            }
+            #my-profile-modal .mp-footer {
+                padding: 13px 20px;
+                background: var(--bg-card-elevated);
+                border-top: 1px solid var(--border-color);
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
+                gap: 8px;
+                flex-shrink: 0;
+            }
+            @media (max-width: 560px) {
+                #my-profile-modal {
+                    padding: 10px !important;
+                    align-items: center !important;
+                }
+                #my-profile-modal .mp-card {
+                    max-height: calc(100dvh - 20px);
+                    border-radius: 14px;
+                }
+                #my-profile-modal .mp-body {
+                    padding: 14px;
+                    gap: 12px;
+                }
+                #my-profile-modal .mp-grid-2 {
+                    grid-template-columns: minmax(0, 1fr);
+                    gap: 10px;
+                }
+                #my-profile-modal .mp-avatar-card {
+                    padding: 11px 12px;
+                    gap: 12px;
+                }
+                #my-profile-modal .mp-footer {
+                    padding: 11px 14px;
+                }
+                #my-profile-modal .mp-footer .btn-primary {
+                    flex: 1;
+                }
+            }
+        </style>
+        <div class="modal-card mp-card">
+            <div class="modal-header" style="padding: 15px 18px; background: var(--bg-card-elevated); border-bottom: 1px solid var(--border-color); flex-shrink: 0;">
+                <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                    <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(16, 185, 129, 0.14); color: #059669; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0;">👤</div>
+                    <div style="min-width: 0;">
+                        <h3 style="margin: 0; font-size: 15.5px; font-weight: 800; color: var(--text-main); line-height: 1.2;">My Profile &amp; Settings</h3>
+                        <p style="margin: 2px 0 0 0; font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Account details, photo &amp; password</p>
+                    </div>
                 </div>
                 <button type="button" class="btn-modal-close" onclick="closeModal('my-profile-modal')">✕</button>
             </div>
-            <form id="my-profile-form" onsubmit="handleMyProfileSubmit(event)">
-                <div class="modal-body" style="padding: 20px; display: flex; flex-direction: column; gap: 16px;">
+            <form id="my-profile-form" class="mp-form" onsubmit="handleMyProfileSubmit(event)">
+                <div class="modal-body mp-body">
                     <!-- Avatar Upload & Live Preview Section -->
-                    <div style="display: flex; align-items: center; gap: 18px; padding: 14px; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-lg);">
-                        <div id="my-profile-avatar-preview" class="user-avatar" style="width: 68px; height: 68px; font-size: 26px; flex-shrink: 0; background-size: cover; background-position: center; border: 3px solid var(--primary); box-shadow: 0 4px 12px rgba(0,0,0,0.1);">👤</div>
-                        <div style="flex: 1;">
-                            <label class="form-label" style="font-size: 13px; font-weight: 700; margin-bottom: 4px;">Profile Photo</label>
-                            <p style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 8px;">Upload your official profile photo (JPG/PNG)</p>
-                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                                <label class="btn btn-outline" style="padding: 5px 12px; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-                                    📷 Change Photo
+                    <div class="mp-avatar-card">
+                        <div id="my-profile-avatar-preview" class="user-avatar" style="width: 58px; height: 58px; font-size: 22px; flex-shrink: 0; background-size: cover; background-position: center; border: 2.5px solid var(--primary); box-shadow: 0 3px 10px rgba(0,0,0,0.08);">👤</div>
+                        <div style="flex: 1; min-width: 0;">
+                            <div style="font-size: 12.5px; font-weight: 800; color: var(--text-main); line-height: 1.2;">Profile Photo</div>
+                            <div style="font-size: 11px; color: var(--text-muted); margin: 2px 0 8px;">JPG or PNG, under 5 MB</div>
+                            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                <label class="btn btn-outline" style="padding: 4px 10px; font-size: 11.5px; font-weight: 700; border-radius: 7px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; margin: 0;">
+                                    📷 Change
                                     <input type="file" id="my-profile-avatar-file" accept="image/*" style="display: none;" onchange="handleMyProfilePhotoSelect(this)">
                                 </label>
-                                <button type="button" class="btn btn-outline" style="padding: 5px 10px; font-size: 12px; color: #ef4444; border-color: rgba(239, 68, 68, 0.3);" onclick="handleRemoveMyProfilePhoto()">
+                                <button type="button" class="btn btn-outline" style="padding: 4px 9px; font-size: 11.5px; font-weight: 700; border-radius: 7px; color: #ef4444; border-color: rgba(239, 68, 68, 0.3);" onclick="handleRemoveMyProfilePhoto()">
                                     🗑️ Remove
                                 </button>
                             </div>
@@ -1242,46 +1729,47 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                     </div>
 
                     <!-- Personal Information -->
-                    <div class="form-group">
-                        <label class="form-label">Full Name *</label>
+                    <div class="form-group mp-field">
+                        <label for="my-profile-name" class="form-label">FULL NAME *</label>
                         <input type="text" id="my-profile-name" class="input-control" required placeholder="Your full name">
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label">Official Email Address *</label>
+                    <div class="form-group mp-field">
+                        <label for="my-profile-email" class="form-label">OFFICIAL EMAIL ADDRESS *</label>
                         <input type="email" id="my-profile-email" class="input-control" required placeholder="your.email@discoverpakistan.tv" autocomplete="username">
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                        <div class="form-group">
-                            <label class="form-label">Designation / Title</label>
-                            <input type="text" id="my-profile-designation" class="input-control" placeholder="e.g. Social Lead, Video Editor" autocomplete="organization-title">
+                    <div class="mp-grid-2">
+                        <div class="form-group mp-field">
+                            <label for="my-profile-designation" class="form-label">DESIGNATION / TITLE</label>
+                            <input type="text" id="my-profile-designation" class="input-control" placeholder="e.g. Video Editor" autocomplete="organization-title">
                         </div>
-                        <div class="form-group">
-                            <label class="form-label">Department & Team</label>
+                        <div class="form-group mp-field">
+                            <label for="my-profile-dept-team" class="form-label">DEPARTMENT &amp; TEAM</label>
                             <input type="text" id="my-profile-dept-team" class="input-control" readonly disabled style="background: var(--bg-hover); opacity: 0.85; font-size: 12px;" autocomplete="off">
                         </div>
                     </div>
 
                     <!-- Optional Password Update -->
-                    <div style="border-top: 1px solid var(--border-color); padding-top: 14px; margin-top: 4px;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-                            <label class="form-label" style="font-weight: 700; margin: 0;">Change Login Password <span style="font-weight: normal; color: var(--text-dim); font-size: 11.5px;">(Optional)</span></label>
+                    <div class="mp-sec-box">
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 9px;">
+                            <span style="font-size: 11.5px; font-weight: 800; color: var(--text-main); letter-spacing: 0.02em;">🔒 CHANGE PASSWORD</span>
+                            <span style="font-size: 10.5px; color: var(--text-muted); font-weight: 600;">Optional</span>
                         </div>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                            <div class="form-group" style="margin-bottom: 0;">
-                                <input type="password" id="my-profile-new-password" class="input-control" placeholder="New Password" autocomplete="new-password">
+                        <div class="mp-grid-2">
+                            <div class="form-group mp-field">
+                                <input type="password" id="my-profile-new-password" class="input-control" placeholder="New password" autocomplete="new-password">
                             </div>
-                            <div class="form-group" style="margin-bottom: 0;">
-                                <input type="password" id="my-profile-confirm-password" class="input-control" placeholder="Confirm Password" autocomplete="new-password">
+                            <div class="form-group mp-field">
+                                <input type="password" id="my-profile-confirm-password" class="input-control" placeholder="Confirm password" autocomplete="new-password">
                             </div>
                         </div>
-                        <small style="font-size: 11px; color: var(--text-dim); display: block; margin-top: 4px;">Leave blank to keep your existing password.</small>
+                        <small style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 7px;">Leave blank to keep your current password.</small>
                     </div>
                 </div>
-                <div class="modal-footer" style="padding: 14px 20px;">
-                    <button type="button" class="btn btn-outline" onclick="closeModal('my-profile-modal')">Cancel</button>
-                    <button type="submit" class="btn btn-primary" style="padding: 8px 18px;">💾 Save Profile Changes</button>
+                <div class="modal-footer mp-footer">
+                    <button type="button" class="btn btn-outline" style="border-radius: 9px; padding: 8px 15px;" onclick="closeModal('my-profile-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary" style="border-radius: 9px; padding: 8px 18px; font-weight: 700;">💾 Save Changes</button>
                 </div>
             </form>
         </div>
