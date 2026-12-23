@@ -710,7 +710,7 @@ function migratePermissionsSchema($pdo) {
         $pdo->exec("
         CREATE TABLE IF NOT EXISTS whatsapp_attendance_settings (
             id INT PRIMARY KEY,
-            api_url VARCHAR(255) DEFAULT 'https://wapilogic.com/api/send/whatsapp',
+            api_url VARCHAR(255) DEFAULT 'https://app.orbitsend.com/api/send/whatsapp',
             api_secret VARCHAR(255) NULL,
             unique_id VARCHAR(255) NULL,
             group_jid VARCHAR(255) NULL,
@@ -724,16 +724,16 @@ function migratePermissionsSchema($pdo) {
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-        try { $pdo->exec("ALTER TABLE whatsapp_attendance_settings ADD COLUMN api_url VARCHAR(255) DEFAULT 'https://wapilogic.com/api/send/whatsapp'"); } catch (Exception $e) {}
-        try { $pdo->exec("UPDATE whatsapp_attendance_settings SET api_url = REPLACE(REPLACE(api_url, 'app.orbitsend.com', 'wapilogic.com'), 'orbitsend.com', 'wapilogic.com') WHERE api_url LIKE '%orbitsend.com%'"); } catch (Exception $e) {}
+        try { $pdo->exec("ALTER TABLE whatsapp_attendance_settings ADD COLUMN api_url VARCHAR(255) DEFAULT 'https://app.orbitsend.com/api/send/whatsapp'"); } catch (Exception $e) {}
+        try { $pdo->exec("UPDATE whatsapp_attendance_settings SET api_url = REPLACE(api_url, 'wapilogic.com', 'app.orbitsend.com') WHERE api_url LIKE '%wapilogic.com%'"); } catch (Exception $e) {}
         try { $pdo->exec("ALTER TABLE whatsapp_attendance_settings ADD COLUMN ai_provider VARCHAR(50) DEFAULT 'auto'"); } catch (Exception $e) {}
         try { $pdo->exec("ALTER TABLE whatsapp_attendance_settings ADD COLUMN ai_api_key VARCHAR(255) NULL"); } catch (Exception $e) {}
 
         // Seed default settings row if not present
-        $defaultApiUrl = str_ireplace(['app.orbitsend.com', 'orbitsend.com'], 'wapilogic.com', getenv('WAPILOGIC_API_URL') ?: (getenv('ORBITSEND_API_URL') ?: 'https://wapilogic.com/api/send/whatsapp'));
-        $defaultSecret = getenv('WAPILOGIC_SECRET') ?: (getenv('ORBITSEND_SECRET') ?: '');
-        $defaultWebhook = getenv('WAPILOGIC_WEBHOOK_SECRET') ?: (getenv('ORBITSEND_WEBHOOK_SECRET') ?: '');
-        $defaultUnique = getenv('WAPILOGIC_ACCOUNT') ?: (getenv('ORBITSEND_ACCOUNT') ?: '');
+        $defaultApiUrl = str_ireplace('wapilogic.com', 'app.orbitsend.com', getenv('ORBITSEND_API_URL') ?: (getenv('WAPILOGIC_API_URL') ?: 'https://app.orbitsend.com/api/send/whatsapp'));
+        $defaultSecret = getenv('ORBITSEND_SECRET') ?: (getenv('WAPILOGIC_SECRET') ?: '');
+        $defaultWebhook = getenv('ORBITSEND_WEBHOOK_SECRET') ?: (getenv('WAPILOGIC_WEBHOOK_SECRET') ?: '');
+        $defaultUnique = getenv('ORBITSEND_ACCOUNT') ?: (getenv('WAPILOGIC_ACCOUNT') ?: '');
 
         $stmtSeed = $pdo->prepare("
             INSERT INTO whatsapp_attendance_settings 
@@ -785,7 +785,7 @@ function migratePermissionsSchema($pdo) {
             id INT AUTO_INCREMENT PRIMARY KEY,
             hod_id INT NOT NULL UNIQUE,
             department_id INT NULL,
-            api_url VARCHAR(255) DEFAULT 'https://wapilogic.com/api/send/whatsapp',
+            api_url VARCHAR(255) DEFAULT 'https://app.orbitsend.com/api/send/whatsapp',
             api_secret VARCHAR(255) NULL,
             unique_id VARCHAR(255) NULL,
             webhook_token VARCHAR(255) NULL,
@@ -799,7 +799,7 @@ function migratePermissionsSchema($pdo) {
             INDEX idx_dept (department_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-        try { $pdo->exec("UPDATE hod_whatsapp_settings SET api_url = REPLACE(REPLACE(api_url, 'app.orbitsend.com', 'wapilogic.com'), 'orbitsend.com', 'wapilogic.com') WHERE api_url LIKE '%orbitsend.com%'"); } catch (Exception $e) {}
+        try { $pdo->exec("UPDATE hod_whatsapp_settings SET api_url = REPLACE(api_url, 'wapilogic.com', 'app.orbitsend.com') WHERE api_url LIKE '%wapilogic.com%'"); } catch (Exception $e) {}
 
         try { $pdo->exec("ALTER TABLE tasks ADD COLUMN whatsapp_sent TINYINT DEFAULT 0"); } catch (Exception $e) {}
         try { $pdo->exec("ALTER TABLE tasks ADD COLUMN whatsapp_status VARCHAR(100) NULL"); } catch (Exception $e) {}

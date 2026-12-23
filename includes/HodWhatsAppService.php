@@ -1,7 +1,7 @@
 <?php
 /**
  * HodWhatsAppService: Dedicated WhatsApp & AI Integration for HODs & Task Assigner
- * Powers per-HOD WapiLogic WhatsApp credentials, AI image vision parsing,
+ * Powers per-HOD OrbitSend WhatsApp credentials, AI image vision parsing,
  * and automated employee task notifications.
  */
 
@@ -42,7 +42,7 @@ class HodWhatsAppService {
                 'id' => null,
                 'hod_id' => (int)$hodId,
                 'department_id' => $deptId,
-                'api_url' => 'https://wapilogic.com/api/send/whatsapp',
+                'api_url' => 'https://app.orbitsend.com/api/send/whatsapp',
                 'api_secret' => '',
                 'masked_secret' => '',
                 'unique_id' => '',
@@ -70,7 +70,7 @@ class HodWhatsAppService {
             'id' => (int)$row['id'],
             'hod_id' => (int)$row['hod_id'],
             'department_id' => $row['department_id'] ?: $deptId,
-            'api_url' => str_ireplace(['app.orbitsend.com', 'orbitsend.com'], 'wapilogic.com', $row['api_url'] ?: 'https://wapilogic.com/api/send/whatsapp'),
+            'api_url' => str_ireplace('wapilogic.com', 'app.orbitsend.com', $row['api_url'] ?: 'https://app.orbitsend.com/api/send/whatsapp'),
             'api_secret' => $secret,
             'masked_secret' => $maskedSecret,
             'unique_id' => $row['unique_id'] ?? '',
@@ -91,8 +91,8 @@ class HodWhatsAppService {
         $hodId = (int)$hodId;
         $existing = $this->getSettings($hodId);
 
-        $apiUrl = trim($data['api_url'] ?? 'https://wapilogic.com/api/send/whatsapp');
-        if (empty($apiUrl)) $apiUrl = 'https://wapilogic.com/api/send/whatsapp';
+        $apiUrl = trim($data['api_url'] ?? 'https://app.orbitsend.com/api/send/whatsapp');
+        if (empty($apiUrl)) $apiUrl = 'https://app.orbitsend.com/api/send/whatsapp';
 
         $apiSecret = trim($data['api_secret'] ?? '');
         // Keep existing secret if sent placeholder or empty
@@ -169,7 +169,7 @@ class HodWhatsAppService {
     }
 
     /**
-     * Send Task Notification to Employee via HOD's WapiLogic WhatsApp Gateway
+     * Send Task Notification to Employee via HOD's OrbitSend WhatsApp Gateway
      */
     public function sendTaskWhatsAppNotification($taskId, $senderUserId = null) {
         $taskId = (int)$taskId;
@@ -209,10 +209,10 @@ class HodWhatsAppService {
         }
 
         if (empty($settings['api_secret']) || empty($settings['unique_id'])) {
-            $this->updateTaskWhatsAppStatus($taskId, 0, 'WapiLogic credentials not configured for HOD');
+            $this->updateTaskWhatsAppStatus($taskId, 0, 'OrbitSend credentials not configured for HOD');
             return [
                 'success' => false,
-                'message' => 'WapiLogic credentials (API Secret / Unique ID) not configured.'
+                'message' => 'OrbitSend credentials (API Secret / Unique ID) not configured.'
             ];
         }
 
@@ -258,8 +258,8 @@ class HodWhatsAppService {
 
         $messageText = implode("\n", $msgLines);
 
-        // Send via WapiLogic API
-        $apiUrl = str_ireplace(['app.orbitsend.com', 'orbitsend.com'], 'wapilogic.com', $settings['api_url'] ?: 'https://wapilogic.com/api/send/whatsapp');
+        // Send via OrbitSend API
+        $apiUrl = str_ireplace('wapilogic.com', 'app.orbitsend.com', $settings['api_url'] ?: 'https://app.orbitsend.com/api/send/whatsapp');
         $postData = [
             'secret' => $settings['api_secret'],
             'unique' => $settings['unique_id'],
@@ -286,15 +286,15 @@ class HodWhatsAppService {
         if ($response && ($httpCode === 200 || $httpCode === 201)) {
             if (isset($resJson['status']) && ($resJson['status'] == 200 || $resJson['status'] == 'success' || $resJson['status'] == true)) {
                 $isSent = true;
-                $statusMsg = "Sent to {$cleanPhone} via WapiLogic";
+                $statusMsg = "Sent to {$cleanPhone} via OrbitSend";
             } elseif (isset($resJson['message']) && stripos($resJson['message'], 'success') !== false) {
                 $isSent = true;
-                $statusMsg = "Sent to {$cleanPhone} via WapiLogic";
+                $statusMsg = "Sent to {$cleanPhone} via OrbitSend";
             } else {
-                $statusMsg = $resJson['message'] ?? 'WapiLogic returned non-success response';
+                $statusMsg = $resJson['message'] ?? 'OrbitSend returned non-success response';
             }
         } else {
-            $statusMsg = $curlError ? "cURL error: {$curlError}" : "HTTP {$httpCode} from WapiLogic";
+            $statusMsg = $curlError ? "cURL error: {$curlError}" : "HTTP {$httpCode} from OrbitSend";
         }
 
         $this->updateTaskWhatsAppStatus($taskId, $isSent ? 1 : 0, $statusMsg);

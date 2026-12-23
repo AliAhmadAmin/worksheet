@@ -2025,10 +2025,10 @@ async function openHodWhatsAppModal() {
             const webhookInput = document.getElementById('hod-wa-webhook-url');
             const testPhoneInput = document.getElementById('hod-wa-test-phone');
 
-            if (urlInput) urlInput.value = s.api_url || 'https://wapilogic.com/api/send/whatsapp';
+            if (urlInput) urlInput.value = s.api_url || 'https://app.orbitsend.com/api/send/whatsapp';
             if (secretInput) {
                 secretInput.value = '';
-                secretInput.placeholder = s.masked_secret || 'Enter WapiLogic Secret Key';
+                secretInput.placeholder = s.masked_secret || 'Enter OrbitSend Secret Key';
             }
             if (uniqueInput) uniqueInput.value = s.unique_id || '';
             if (autoSendCheckbox) autoSendCheckbox.checked = s.auto_send_on_assign != 0;
@@ -2094,7 +2094,7 @@ async function testHodWhatsAppConnection() {
     }
 
     if (btn) btn.disabled = true;
-    showToast('Sending test WhatsApp message via WapiLogic...', 'info');
+    showToast('Sending test WhatsApp message via OrbitSend...', 'info');
 
     try {
         const res = await fetch('api/hod_tasks_whatsapp.php?action=test_connection', {
@@ -2123,7 +2123,7 @@ function copyHodWebhookUrl() {
     const input = document.getElementById('hod-wa-webhook-url');
     if (!input || !input.value) return;
     navigator.clipboard.writeText(input.value).then(() => {
-        showToast('WapiLogic Webhook URL copied to clipboard!', 'success');
+        showToast('OrbitSend Webhook URL copied to clipboard!', 'success');
     }).catch(() => {
         input.select();
         document.execCommand('copy');

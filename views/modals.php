@@ -59,7 +59,7 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                     <!-- WhatsApp Notification Toggle -->
                     <div style="display: flex; align-items: center; justify-content: space-between; background: var(--bg-card-elevated); padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
                         <label for="assign-task-send-wa" style="font-size: 12.5px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 8px; cursor: pointer; margin: 0;">
-                            <span>💬</span> <span>Notify Employee via WhatsApp (WapiLogic)</span>
+                            <span>💬</span> <span>Notify Employee via WhatsApp (OrbitSend)</span>
                         </label>
                         <input type="checkbox" id="assign-task-send-wa" checked style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--primary);">
                     </div>
@@ -78,26 +78,26 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
             <div class="modal-header">
                 <div>
                     <h3 style="display: flex; align-items: center; gap: 8px;">💬 HOD WhatsApp & AI Gateway</h3>
-                    <p style="font-size: 12px; color: var(--text-muted); margin: 2px 0 0 0;">Connect your personal WapiLogic WhatsApp account & AI Vision to automate employee task dispatch.</p>
+                    <p style="font-size: 12px; color: var(--text-muted); margin: 2px 0 0 0;">Connect your personal OrbitSend WhatsApp account & AI Vision to automate employee task dispatch.</p>
                 </div>
                 <button type="button" class="btn-modal-close" onclick="closeModal('hod-whatsapp-modal')">✕</button>
             </div>
             <form id="hod-whatsapp-form" autocomplete="off" onsubmit="handleHodWhatsAppSettingsSubmit(event)">
                 <div class="modal-body" style="gap: 16px;">
-                    <!-- Section 1: WapiLogic WhatsApp Credentials -->
+                    <!-- Section 1: OrbitSend WhatsApp Credentials -->
                     <div class="modal-section">
-                        <div class="modal-section-title">📡 WapiLogic WhatsApp Gateway</div>
+                        <div class="modal-section-title">📡 OrbitSend WhatsApp Gateway</div>
                         <p style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 10px;">
-                            Each HOD can attach their own WapiLogic credentials so tasks are dispatched directly from your own WhatsApp.
+                            Each HOD can attach their own OrbitSend credentials so tasks are dispatched directly from your own WhatsApp.
                         </p>
                         <div class="form-group">
-                            <label class="form-label">WapiLogic API URL</label>
-                            <input type="text" id="hod-wa-api-url" class="input-control" value="https://wapilogic.com/api/send/whatsapp" style="font-family: monospace; font-size: 12px;" autocomplete="off">
+                            <label class="form-label">OrbitSend API URL</label>
+                            <input type="text" id="hod-wa-api-url" class="input-control" value="https://app.orbitsend.com/api/send/whatsapp" style="font-family: monospace; font-size: 12px;" autocomplete="off">
                         </div>
                         <div class="form-grid-2">
                             <div class="form-group">
-                                <label class="form-label">WapiLogic Secret Key *</label>
-                                <input type="password" id="hod-wa-api-secret" class="input-control" placeholder="Enter WapiLogic Secret Key" style="font-family: monospace;" autocomplete="off">
+                                <label class="form-label">OrbitSend Secret Key *</label>
+                                <input type="password" id="hod-wa-api-secret" class="input-control" placeholder="Enter OrbitSend Secret Key" style="font-family: monospace;" autocomplete="off">
                             </div>
                             <div class="form-group">
                                 <label class="form-label">Account / Unique ID *</label>
@@ -138,7 +138,7 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                     <div class="modal-section">
                         <div class="modal-section-title">🧪 Connection Test & Incoming Webhook</div>
                         <div class="form-group">
-                            <label class="form-label">WapiLogic Webhook URL (Optional: Paste into WapiLogic Webhooks)</label>
+                            <label class="form-label">OrbitSend Webhook URL (Optional: Paste into OrbitSend Webhooks)</label>
                             <div style="display: flex; gap: 8px;">
                                 <input type="text" id="hod-wa-webhook-url" class="input-control" readonly style="font-family: monospace; font-size: 11.5px; background: var(--bg-card-elevated);">
                                 <button type="button" class="btn btn-outline" onclick="copyHodWebhookUrl()" style="white-space: nowrap; font-size: 11.5px;">📋 Copy</button>
@@ -1285,7 +1285,7 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                         <select id="perm-role-select" class="input-control" onchange="applyRolePreset(this.value)" style="font-weight: 600; font-size: 13px;">
                             <option value="super_admin">👑 Super Admin (Full Company-Wide Control)</option>
                             <option value="hr">👥 HR Manager (Manage HR, Staff Directory & Attendance)</option>
-                            <option value="it_admin">🛠️ IT &amp; Systems Admin (ZKTeco, WapiLogic, Live Attendance &amp; Staff Accounts)</option>
+                            <option value="it_admin">🛠️ IT &amp; Systems Admin (ZKTeco, OrbitSend, Live Attendance &amp; Staff Accounts)</option>
                             <option value="hod">🏢 Head of Department / HOD (Manage Tasks, Sheets & Reports)</option>
                             <option value="deputy_hod">📋 Deputy HOD / Asst. Manager (Assign Tasks, Unlock Sheets & Reports)</option>
                             <option value="shift_supervisor">🛡️ Shift Supervisor (Live Roster Ops, Assign Tasks & Unlock Sheets)</option>
