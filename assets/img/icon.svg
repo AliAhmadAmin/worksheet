@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="dpBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#dpBg)"/>
+  <rect x="78" y="132" width="44" height="248" rx="10" fill="#ffffff"/>
+  <text x="150" y="294" font-family="'Segoe UI', Arial, sans-serif" font-weight="900" font-size="182" fill="#ffffff" letter-spacing="-4">DP</text>
+  <text x="156" y="366" font-family="'Segoe UI', Arial, sans-serif" font-weight="800" font-size="44" fill="#d1fae5" letter-spacing="4">PORTAL</text>
+</svg>

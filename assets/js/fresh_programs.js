@@ -46,6 +46,15 @@
     let wsActiveStageKey = 'topic';
     let wsActiveView = 'stages'; // 'stages' | 'timeline'
     let wsBriefExpanded = false;
+    let wsReplyToMsg = null;
+    let wsPendingFile = null;
+    let wsPendingThumbUrl = null;
+    let wsLastMessageId = 0;
+    let wsPollTimer = null;
+    let wsPollBusy = false;
+    let wsMentionMatches = [];
+    let wsMentionIdx = 0;
+    let wsMentionStartPos = -1;
 
     // Live Voice Recorder State
     let mediaRecorder = null;
@@ -232,12 +241,22 @@
         }
     };
 
-    // Initialize on DOM Ready
+    // Initialize on DOM Ready (+ handle deep-links from notifications e.g. ?open_prog=7&stage=research)
     document.addEventListener('DOMContentLoaded', async () => {
         await loadStaffAndEditors();
         renderWeekSelectorBar();
         await loadCalendarMonthData();
         await loadFreshPrograms();
+
+        const params = new URLSearchParams(window.location.search);
+        const openProgId = parseInt(params.get('open_prog') || '0', 10);
+        const openStageKey = params.get('stage') || null;
+        if (openProgId > 0) {
+            openProgramWorkspace(openProgId, openStageKey);
+            if (window.history && window.history.replaceState) {
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+        }
     });
 
     // 1. Fetch Digital Editors & All Staff (for Anchor/Producer)
@@ -260,6 +279,7 @@
         // Rendered dynamically in searchable dropdown menus when opened/filtered
         renderStaffPickerMenu('anchor', '');
         renderStaffPickerMenu('producer', '');
+        renderStaffPickerMenu('cameraman', '');
     }
 
     function renderStaffPickerMenu(role, query) {
@@ -321,9 +341,12 @@
     window.openStaffPicker = function (role) {
         const progMenu = document.getElementById('assign-prog-name-menu');
         if (progMenu) progMenu.style.display = 'none';
-        const other = role === 'anchor' ? 'producer' : 'anchor';
-        const otherMenu = document.getElementById(`assign-prog-${other}-menu`);
-        if (otherMenu) otherMenu.style.display = 'none';
+        ['anchor', 'producer', 'cameraman'].forEach(r => {
+            if (r !== role) {
+                const m = document.getElementById(`assign-prog-${r}-menu`);
+                if (m) m.style.display = 'none';
+            }
+        });
 
         const menu = document.getElementById(`assign-prog-${role}-menu`);
         const searchEl = document.getElementById(`assign-prog-${role}-search`);
@@ -423,7 +446,7 @@
     }
 
     window.openProgramPicker = function () {
-        ['anchor', 'producer'].forEach(r => {
+        ['anchor', 'producer', 'cameraman'].forEach(r => {
             const m = document.getElementById(`assign-prog-${r}-menu`);
             if (m) m.style.display = 'none';
         });
@@ -536,14 +559,27 @@
             html += `<option value="date_${selectedDate}" selected>📍 Date: ${selectedDate}</option>`;
         }
         html += `<option value="month" ${(!selectedDate && isViewMonth) ? 'selected' : ''}>📆 Month (${monthShort})</option>`;
+        let isCurrentWeekSelected = false;
         for (let w = 1; w <= maxWeeks; w++) {
             const range = getWeekDateRange(currentMonth, w);
-            const curLabel = (isCurrentMonth && curWeek === w) ? ' (Current)' : '';
+            const isCur = (isCurrentMonth && curWeek === w);
             const isSel = (!selectedDate && !isViewMonth && !isViewAll && selectedWeek === w);
-            html += `<option value="week_${w}" ${isSel ? 'selected' : ''}>📅 Week ${w} (${monthShort} ${range.startDay}–${range.endDay})${curLabel}</option>`;
+            if (isCur && isSel) isCurrentWeekSelected = true;
+            const curStyle = isCur ? ' style="color: #059669; font-weight: 700; background: #ecfdf5;"' : '';
+            html += `<option value="week_${w}"${curStyle} ${isSel ? 'selected' : ''}>${isCur ? '🟢' : '📅'} Week ${w} (${monthShort} ${range.startDay}–${range.endDay})</option>`;
         }
         html += `<option value="all" ${(!selectedDate && isViewAll) ? 'selected' : ''}>⭐ All Time</option>`;
         select.innerHTML = html;
+
+        if (isCurrentWeekSelected) {
+            select.style.borderColor = '#10b981';
+            select.style.background = 'rgba(16, 185, 129, 0.1)';
+            select.style.color = '#059669';
+        } else {
+            select.style.borderColor = '';
+            select.style.background = 'var(--bg-card)';
+            select.style.color = 'var(--text-main)';
+        }
     }
 
     window.handleWeekDropdownChange = function (val) {
@@ -622,16 +658,19 @@
 
     window.selectCalendarDate = function (dateStr) {
         selectedDate = dateStr; selectedWeek = null; isViewMonth = false; isViewAll = false;
+        closeMobileCalendar();
         renderWeekSelectorBar(); renderCalendar(); loadFreshPrograms();
     };
 
     window.selectCalendarMonth = function () {
         isViewMonth = true; isViewAll = false; selectedDate = null; selectedWeek = null;
+        closeMobileCalendar();
         renderWeekSelectorBar(); renderCalendar(); loadFreshPrograms();
     };
 
     window.selectAllPrograms = function () {
         isViewAll = true; isViewMonth = false; selectedDate = null; selectedWeek = null;
+        closeMobileCalendar();
         renderWeekSelectorBar(); renderCalendar(); loadFreshPrograms();
     };
 
@@ -735,9 +774,45 @@
         document.getElementById(map[selectedPhase] || 'card-kpi-total')?.classList.add('active-card');
     }
 
-    // 4. Render Executive Pipeline Table (Viewport Priority + Sticky Program + Smooth Scroll Columns)
+    window.closeMobileCalendar = function () {
+        const cal = document.getElementById('fp-calendar-sidebar');
+        const btn = document.getElementById('btn-fp-toggle-cal');
+        if (cal) cal.classList.remove('cal-open-mobile');
+        if (btn) {
+            btn.style.background = '';
+            btn.style.borderColor = '';
+            btn.style.color = '';
+        }
+    };
+
+    window.toggleMobileCalendar = function () {
+        const cal = document.getElementById('fp-calendar-sidebar');
+        const btn = document.getElementById('btn-fp-toggle-cal');
+        if (!cal) return;
+        const isOpen = cal.classList.toggle('cal-open-mobile');
+        if (btn) {
+            btn.style.background = isOpen ? 'rgba(16, 185, 129, 0.14)' : '';
+            btn.style.borderColor = isOpen ? '#10b981' : '';
+            btn.style.color = isOpen ? '#059669' : '';
+        }
+    };
+
+    window.setWorkspaceMobilePane = function (pane) {
+        const el = document.getElementById('ws-view-stages');
+        if (!el) return;
+        if (pane === 'stages') {
+            el.classList.remove('ws-mob-chat');
+            el.classList.add('ws-mob-stages');
+        } else {
+            el.classList.remove('ws-mob-stages');
+            el.classList.add('ws-mob-chat');
+        }
+    };
+
+    // 4. Render Executive Pipeline Table (Desktop) + Native Episode Cards (Mobile)
     function renderProgramsTable(programs) {
         const tbody = document.getElementById('fresh-programs-tbody');
+        const mobileBox = document.getElementById('fresh-programs-mobile-cards');
         if (!tbody) return;
 
         if (programs.length === 0) {
@@ -750,6 +825,14 @@
                     </td>
                 </tr>
             `;
+            if (mobileBox) {
+                mobileBox.innerHTML = `
+                    <div style="text-align: center; padding: 36px 14px; color: var(--text-muted);">
+                        <div style="font-size: 28px; margin-bottom: 6px;">🎬</div>
+                        <div style="font-size: 13.5px; font-weight: 700; color: var(--text-main);">No fresh programs found</div>
+                    </div>
+                `;
+            }
             return;
         }
 
@@ -762,6 +845,7 @@
 
         const sortedDates = Object.keys(groups).sort();
         let html = '';
+        let mobHtml = '';
 
         sortedDates.forEach(dateStr => {
             const dayProgs = groups[dateStr];
@@ -776,6 +860,7 @@
                     <td colspan="5" class="day-section-header-rest"></td>
                 </tr>
             `;
+            mobHtml += `<div class="fp-mob-day-hdr">📅 ${escapeHtml(dayName)} (${dayProgs.length})</div>`;
 
             dayProgs.forEach(prog => {
                 const region = prog.region || 'LHR';
@@ -824,6 +909,9 @@
                 }
                 if (prog.producer_name) {
                     teamLines.push(`<div style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--text-muted); margin-top: 2px;"><span style="opacity: 0.75;">🎬</span><span>${escapeHtml(prog.producer_name)}</span></div>`);
+                }
+                if (prog.cameraman_name) {
+                    teamLines.push(`<div style="display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-muted); margin-top: 2px;"><span style="opacity: 0.75;">🎥</span><span>${escapeHtml(prog.cameraman_name)}</span></div>`);
                 }
                 const teamHtml = teamLines.length
                     ? teamLines.join('')
@@ -926,10 +1014,52 @@
                         </td>
                     </tr>
                 `;
+
+                // Mobile Native Card HTML
+                mobHtml += `
+                    <div class="fp-mob-card">
+                        <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;">
+                            <div style="min-width: 0;">
+                                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                    <a href="javascript:void(0)" onclick="openProgramWorkspace(${prog.id}, '${escapeHtml(prog.next_stage_key || 'topic')}')" style="font-weight: 800; font-size: 14px; color: var(--text-main); text-decoration: none;">${escapeHtml(prog.program_name)}</a>
+                                    <span style="font-size: 10.5px; font-weight: 700; background: rgba(59, 130, 246, 0.12); color: #2563eb; padding: 1px 7px; border-radius: 5px;">${escapeHtml(prog.episode_no)}</span>
+                                    ${prog.is_locked ? '<span style="font-size: 11px;">🔒</span>' : ''}
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap;">
+                                    <span class="region-badge region-${escapeHtml(region)}">${escapeHtml(region)}</span>
+                                    <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">${escapeHtml(formatType)}</span>
+                                </div>
+                            </div>
+                            <button type="button" onclick="openProgramWorkspace(${prog.id}, '${escapeHtml(prog.next_stage_key || 'topic')}')" class="btn btn-primary" style="padding: 7px 13px; font-size: 12px; font-weight: 700; border-radius: 8px; background: #10b981; border: none; white-space: nowrap; flex-shrink: 0;">
+                                ${openLabel}
+                            </button>
+                        </div>
+
+                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-muted);">
+                            ${prog.anchor_name ? `<span>🎤 <strong style="color: var(--text-main);">${escapeHtml(prog.anchor_name)}</strong></span>` : ''}
+                            ${prog.producer_name ? `<span>🎬 <strong style="color: var(--text-main);">${escapeHtml(prog.producer_name)}</strong></span>` : ''}
+                            ${prog.cameraman_name ? `<span>🎥 <strong style="color: var(--text-main);">${escapeHtml(prog.cameraman_name)}</strong></span>` : ''}
+                        </div>
+
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                <span style="font-size: 10.5px; font-weight: 800; padding: 3px 8px; border-radius: 99px; background: ${pillBg}; color: ${pillCol};">${phaseLabel}</span>
+                                ${nextLineHtml}
+                            </div>
+                            <div class="stage-progress-track">
+                                <div class="stage-progress-fill" style="width: ${pct}%; background: ${barColor};"></div>
+                                <span class="stage-progress-label" style="color: ${pct >= 55 ? '#ffffff' : 'var(--text-main)'};">${doneCnt}/${totalStages}</span>
+                            </div>
+                        </div>
+
+                        ${isDigitalActive ? `<div style="padding-top: 8px; border-top: 1px dashed var(--border-color); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;"><span style="font-size: 10.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Digital</span><div>${digitalHtml}</div></div>` : ''}
+                    </div>
+                `;
             });
         });
 
         tbody.innerHTML = html;
+        if (mobileBox) mobileBox.innerHTML = mobHtml;
     }
 
     window.copyTextQuick = function (txt) {
@@ -973,6 +1103,7 @@
         wsProgramId = progId;
         wsActiveView = 'stages';
         wsBriefExpanded = false;
+        setWorkspaceMobilePane('chat');
 
         const modal = document.getElementById('modal-program-workspace');
         if (modal) {
@@ -988,9 +1119,14 @@
     };
 
     window.closeProgramWorkspace = function () {
+        stopWorkspacePolling();
         cancelVoiceRecording();
+        cancelStageReply();
+        clearPendingAttachment();
+        hideMentionPopup();
         wsProgramId = null;
         wsData = null;
+        wsLastMessageId = 0;
         const modal = document.getElementById('modal-program-workspace');
         if (modal) {
             modal.classList.remove('active');
@@ -998,6 +1134,80 @@
         }
         document.body.classList.remove('modal-open');
     };
+
+    function startWorkspacePolling() {
+        stopWorkspacePolling();
+        // Ultra-lightweight 12s delta poll — skips whenever tab is hidden or request already in flight
+        wsPollTimer = setInterval(async () => {
+            if (!wsProgramId || !wsData || document.hidden || wsPollBusy) return;
+            wsPollBusy = true;
+            try {
+                const res = await fetch(`api/digital_programs.php?action=poll_stage_messages&program_id=${wsProgramId}&after_id=${wsLastMessageId}`);
+                const data = await res.json();
+                if (!data.success || !wsData) return;
+
+                let needsStatusRefresh = false;
+                const statusMap = data.stage_statuses || {};
+                for (const st of (wsData.stages || [])) {
+                    const srvSt = statusMap[st.key] || 'pending';
+                    if (srvSt !== st.status) {
+                        needsStatusRefresh = true;
+                        break;
+                    }
+                }
+
+                if (needsStatusRefresh) {
+                    await refreshWorkspaceData(wsActiveStageKey);
+                    loadFreshPrograms();
+                    return;
+                }
+
+                const newMsgs = data.new_messages || [];
+                const readsChanged = data.stage_reads && JSON.stringify(data.stage_reads) !== JSON.stringify(wsData.stage_reads || {});
+                if (readsChanged) {
+                    wsData.stage_reads = data.stage_reads;
+                }
+
+                if (newMsgs.length > 0) {
+                    wsLastMessageId = Math.max(wsLastMessageId, parseInt(data.last_message_id || 0, 10));
+                    let activeStageTouched = false;
+                    newMsgs.forEach(m => {
+                        if (!wsData.messages_by_stage) wsData.messages_by_stage = {};
+                        if (!wsData.messages_by_stage[m.stage_key]) wsData.messages_by_stage[m.stage_key] = [];
+                        if (!wsData.messages_by_stage[m.stage_key].some(ex => ex.id === m.id)) {
+                            wsData.messages_by_stage[m.stage_key].push(m);
+                            const stObj = wsData.stages.find(s => s.key === m.stage_key);
+                            if (stObj && m.message_type !== 'system') {
+                                stObj.messages_count = (stObj.messages_count || 0) + 1;
+                                if (m.message_type === 'voice') stObj.voice_count = (stObj.voice_count || 0) + 1;
+                                if (m.stage_key !== wsActiveStageKey && m.sender_id !== currentUserId) stObj.has_unread = true;
+                            }
+                            if (m.stage_key === wsActiveStageKey) activeStageTouched = true;
+                        }
+                    });
+                    renderWorkspaceSidebar();
+                    if (activeStageTouched) {
+                        renderStageChatFeed(wsActiveStageKey);
+                        markActiveStageRead();
+                    }
+                } else if (readsChanged) {
+                    renderStageChatFeed(wsActiveStageKey);
+                }
+            } catch (e) {
+                // Silent network glitch during background poll
+            } finally {
+                wsPollBusy = false;
+            }
+        }, 12000);
+    }
+
+    function stopWorkspacePolling() {
+        if (wsPollTimer) {
+            clearInterval(wsPollTimer);
+            wsPollTimer = null;
+        }
+        wsPollBusy = false;
+    }
 
     async function refreshWorkspaceData(preferredStageKey = null) {
         if (!wsProgramId) return;
@@ -1010,6 +1220,7 @@
                 return;
             }
             wsData = data;
+            wsLastMessageId = parseInt(data.last_message_id || 0, 10);
             currentUserId = parseInt(data.current_user_id || currentUserId, 10);
 
             if (preferredStageKey && data.stages.some(s => s.key === preferredStageKey)) {
@@ -1023,37 +1234,78 @@
             renderActiveStagePane();
             renderWorkspaceTimeline();
             applyWorkspaceViewMode();
+            markActiveStageRead();
+            startWorkspacePolling();
         } catch (e) {
             console.error('Workspace load error:', e);
             showToastMsg('Network error loading workspace.', true);
         }
     }
 
+    window.toggleWorkspaceInfoPopover = function (e) {
+        if (e) e.stopPropagation();
+        const wrap = document.getElementById('ws-info-wrap');
+        if (wrap) wrap.classList.toggle('open');
+    };
+
     function renderWorkspaceHeader() {
         const p = wsData.program;
         document.getElementById('ws-prog-title').textContent = p.program_name || 'Program';
-        document.getElementById('ws-prog-ep').textContent = p.episode_no || '';
-        const regEl = document.getElementById('ws-prog-region');
-        regEl.textContent = p.region || 'LHR';
-        regEl.className = `region-badge region-${p.region || 'LHR'}`;
-        document.getElementById('ws-prog-format').textContent = p.format_type || 'Studio';
-        document.getElementById('ws-prog-counter').textContent = `${p.stages_done_count}/${p.stages_total} Done`;
+        const counterEl = document.getElementById('ws-prog-counter');
+        if (counterEl) counterEl.textContent = `${p.stages_done_count}/${p.stages_total} Done`;
 
-        const bits = [];
-        bits.push(`<span>📅 ${formatFriendlyDate(p.program_date)}</span>`);
-        if (p.anchor_name) bits.push(`<span>🎤 Anchor: <strong>${escapeHtml(p.anchor_name)}</strong></span>`);
-        if (p.producer_name) bits.push(`<span>🎬 Producer: <strong>${escapeHtml(p.producer_name)}</strong></span>`);
-        if (p.editors && p.editors.length) bits.push(`<span>👥 Digital: <strong>${escapeHtml(p.editors.map(e => e.name).join(', '))}</strong></span>`);
-        if (p.source_url) {
-            const isHttp = /^https?:\/\//i.test(p.source_url);
-            bits.push(isHttp
-                ? `<a href="${escapeHtml(p.source_url)}" target="_blank" rel="noopener" style="color: #2563eb; font-weight: 700; text-decoration: none;">🔗 Source</a>`
-                : `<button type="button" onclick="copyTextQuick('${escapeHtml(p.source_url)}')" style="background: none; border: none; padding: 0; color: #2563eb; font-weight: 700; cursor: pointer; font-size: 11.5px;">📁 Copy Path</button>`);
+        // Populate sleek Episode Details Popover (hover on desktop, tap on mobile)
+        const popEl = document.getElementById('ws-info-popover');
+        if (popEl) {
+            const rows = [
+                ['# Episode', `<span style="background: rgba(59,130,246,0.14); color: #2563eb; padding: 1px 7px; border-radius: 5px;">${escapeHtml(p.episode_no || '—')}</span>`],
+                ['🌍 City / Format', `<span class="region-badge region-${escapeHtml(p.region || 'LHR')}">${escapeHtml(p.region || 'LHR')}</span> <span style="margin-left: 4px;">${escapeHtml(p.format_type || 'Studio')}</span>`],
+                ['📅 Air Date', escapeHtml(formatFriendlyDate(p.program_date) || '—')],
+                ['🎤 Anchor', escapeHtml(p.anchor_name || '—')],
+                ['🎬 Producer', escapeHtml(p.producer_name || '—')],
+                ['🎥 Cameraman', escapeHtml(p.cameraman_name || '—')]
+            ];
+            if (p.editors && p.editors.length) {
+                rows.push(['👥 Digital', escapeHtml(p.editors.map(e => e.name).join(', '))]);
+            }
+            if (wsData.participants && wsData.participants.length) {
+                rows.push(['🔒 Chat Members', `<span style="font-size: 11px; color: #059669;">${wsData.participants.length} related staff</span>`]);
+            }
+            if (p.source_url) {
+                const isHttp = /^https?:\/\//i.test(p.source_url);
+                rows.push(['🔗 Source', isHttp
+                    ? `<a href="${escapeHtml(p.source_url)}" target="_blank" rel="noopener" style="color: #2563eb; text-decoration: none;">Open Link ↗</a>`
+                    : `<button type="button" onclick="copyTextQuick('${escapeHtml(p.source_url)}')" style="background: none; border: none; padding: 0; color: #059669; font-weight: 700; cursor: pointer; font-size: 11.5px;">📁 Copy NAS Path</button>`]);
+            }
+            if (p.notes) {
+                rows.push(['📝 Notes', escapeHtml(p.notes)]);
+            }
+            popEl.innerHTML = rows.map(([lbl, val]) => `
+                <div class="ws-info-row">
+                    <span class="ws-info-lbl">${lbl}</span>
+                    <span class="ws-info-val">${val}</span>
+                </div>
+            `).join('');
         }
-        document.getElementById('ws-prog-people').innerHTML = bits.join('');
 
-        // Admin Edit / Lock / Delete actions cleanly inside Workspace header
+    window.toggleWorkspaceMoreMenu = function (e) {
+        if (e) e.stopPropagation();
+        const wrap = document.getElementById('ws-mob-more-wrap');
+        if (wrap) wrap.classList.toggle('open');
+    };
+
+    window.toggleWorkspaceTimelineMobile = function () {
+        if (window.innerWidth <= 768) {
+            switchWorkspaceView(wsActiveView === 'timeline' ? 'stages' : 'timeline');
+        } else {
+            switchWorkspaceView('timeline');
+        }
+    };
+
+    // Admin Edit / Lock / Delete actions cleanly inside Workspace header (Desktop buttons + Mobile ⋮ menu)
         const adminBox = document.getElementById('ws-prog-admin-actions');
+        const mobMoreWrap = document.getElementById('ws-mob-more-wrap');
+        const mobMoreMenu = document.getElementById('ws-mob-more-menu');
         if (adminBox) {
             if (p.can_manage) {
                 adminBox.innerHTML = `
@@ -1061,8 +1313,18 @@
                     <button type="button" onclick="toggleProgramLock(${p.id}, ${p.is_locked ? 0 : 1}, true)" class="btn btn-outline" style="padding: 5px 8px; font-size: 12px; border-radius: 7px;" title="${p.is_locked ? 'Unlock Program' : 'Lock Program'}">${p.is_locked ? '🔓' : '🔒'}</button>
                     <button type="button" onclick="deleteProgram(${p.id}, true)" class="btn btn-outline" style="padding: 5px 8px; font-size: 12px; border-radius: 7px; color: #dc2626;" title="Delete Program">🗑️</button>
                 `;
+                if (mobMoreMenu) {
+                    mobMoreMenu.innerHTML = `
+                        <button type="button" class="ws-mob-more-item" onclick="document.getElementById('ws-mob-more-wrap').classList.remove('open'); closeProgramWorkspace(); openAssignProgramModal(${p.id})">✏️ Edit Program</button>
+                        <button type="button" class="ws-mob-more-item" onclick="document.getElementById('ws-mob-more-wrap').classList.remove('open'); toggleProgramLock(${p.id}, ${p.is_locked ? 0 : 1}, true)">${p.is_locked ? '🔓 Unlock Episode' : '🔒 Lock Episode'}</button>
+                        <button type="button" class="ws-mob-more-item danger" onclick="document.getElementById('ws-mob-more-wrap').classList.remove('open'); deleteProgram(${p.id}, true)">🗑️ Delete Episode</button>
+                    `;
+                }
+                if (mobMoreWrap) mobMoreWrap.style.visibility = 'visible';
             } else {
                 adminBox.innerHTML = '';
+                if (mobMoreMenu) mobMoreMenu.innerHTML = '';
+                if (mobMoreWrap) mobMoreWrap.style.visibility = 'hidden';
             }
         }
     }
@@ -1083,11 +1345,14 @@
             tlEl.style.display = 'block';
             btnStages.classList.remove('active');
             btnTl.classList.add('active');
+            if (window.innerWidth <= 768) btnTl.textContent = '💬 Chat';
+            else btnTl.textContent = '⏱️ Timeline';
         } else {
             stagesEl.style.display = 'flex';
             tlEl.style.display = 'none';
             btnStages.classList.add('active');
             btnTl.classList.remove('active');
+            btnTl.textContent = '⏱️ Timeline';
         }
     }
 
@@ -1102,7 +1367,12 @@
         ];
 
         const dotIcons = { pending: '○', done: '✓', approved: '✔', revision: '!' };
-        let html = '';
+        let html = `
+            <div class="ws-mob-stages-bar">
+                <span style="font-size: 12.5px; font-weight: 800; color: var(--text-main);">Stages (${wsData.program.stages_done_count}/${wsData.program.stages_total})</span>
+                <button type="button" onclick="setWorkspaceMobilePane('chat')" style="width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-muted); font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; line-height: 1;" title="Close Stages">✕</button>
+            </div>
+        `;
 
         phases.forEach(ph => {
             html += `<div class="ws-phase-heading"><span>${ph.label}</span><span>${ph.count}</span></div>`;
@@ -1115,13 +1385,15 @@
                     ? `<span style="font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 99px; background: ${st.voice_count > 0 ? 'rgba(16,185,129,0.16)' : 'rgba(148,163,184,0.2)'}; color: ${st.voice_count > 0 ? '#059669' : 'var(--text-muted)'};">${st.messages_count}${st.voice_count > 0 ? '🎙' : ''}</span>`
                     : '';
 
+                const unreadDot = st.has_unread && !isActive ? `<span class="ws-stage-unread-dot" title="Unread messages"></span>` : '';
                 html += `
                     <button type="button" class="ws-stage-item ${isActive ? 'active' : ''}" onclick="selectWorkspaceStage('${st.key}')">
                         <span class="ws-stage-dot st-${st.status}">${dotIcon}</span>
                         <div style="flex: 1; min-width: 0;">
-                            <div style="font-size: 12.5px; font-weight: ${isActive ? '800' : '700'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(st.label)}</div>
+                            <div style="font-size: 12.5px; font-weight: ${isActive || st.has_unread ? '800' : '700'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(st.label)}</div>
                             ${dateStamp ? `<div style="font-size: 10px; color: var(--text-muted);">${escapeHtml(dateStamp)}</div>` : ''}
                         </div>
+                        ${unreadDot}
                         ${badgeCnt}
                     </button>
                 `;
@@ -1135,10 +1407,131 @@
         if (mediaRecorder && mediaRecorder.state === 'recording') {
             cancelVoiceRecording();
         }
+        cancelStageReply();
+        clearPendingAttachment();
+        hideMentionPopup();
         wsActiveStageKey = stageKey;
         wsBriefExpanded = false;
+        const stObj = wsData?.stages?.find(s => s.key === stageKey);
+        if (stObj) stObj.has_unread = false;
         renderWorkspaceSidebar();
         renderActiveStagePane();
+        setWorkspaceMobilePane('chat');
+        markActiveStageRead();
+    };
+
+    // === Lightweight Per-Stage Read Receipts & Seen/Not Seen Computation ===
+    async function markActiveStageRead() {
+        if (!wsProgramId || !wsActiveStageKey || !wsData) return;
+        const msgs = (wsData.messages_by_stage && wsData.messages_by_stage[wsActiveStageKey]) || [];
+        if (msgs.length === 0) return;
+        const maxId = parseInt(msgs[msgs.length - 1].id || 0, 10);
+        if (!maxId) return;
+
+        // Avoid redundant POST if already marked up to maxId
+        const reads = (wsData.stage_reads && wsData.stage_reads[wsActiveStageKey]) || [];
+        const myRec = reads.find(r => r.user_id === currentUserId);
+        if (myRec && myRec.last_read_msg_id >= maxId) return;
+
+        try {
+            const res = await fetch('api/digital_programs.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'mark_stage_read',
+                    program_id: wsProgramId,
+                    stage_key: wsActiveStageKey,
+                    last_read_msg_id: maxId
+                })
+            });
+            const data = await res.json();
+            if (data.success && data.stage_reads && wsData) {
+                wsData.stage_reads = data.stage_reads;
+                const stObj = wsData.stages.find(s => s.key === wsActiveStageKey);
+                if (stObj) stObj.has_unread = false;
+            }
+        } catch (e) {}
+    }
+
+    function computeMessageSeenStats(msg, stageKey) {
+        const participants = (wsData && wsData.participants) || [];
+        const reads = (wsData && wsData.stage_reads && wsData.stage_reads[stageKey]) || [];
+        const readMap = {};
+        reads.forEach(r => { readMap[r.user_id] = r; });
+
+        const seenBy = [];
+        const notSeenBy = [];
+
+        participants.forEach(p => {
+            if (p.id === msg.sender_id) return; // Exclude the sender themselves
+            const rec = readMap[p.id];
+            if (rec && rec.last_read_msg_id >= msg.id) {
+                seenBy.push({ ...p, read_at: rec.read_at });
+            } else {
+                notSeenBy.push(p);
+            }
+        });
+
+        return { seenBy, notSeenBy, totalOthers: seenBy.length + notSeenBy.length };
+    }
+
+    window.openMessageSeenModal = function (msgId) {
+        closeAllBubbleMenus();
+        if (!wsData) return;
+        const msgs = (wsData.messages_by_stage && wsData.messages_by_stage[wsActiveStageKey]) || [];
+        const msg = msgs.find(m => m.id === msgId);
+        if (!msg) return;
+
+        const { seenBy, notSeenBy } = computeMessageSeenStats(msg, wsActiveStageKey);
+        const previewEl = document.getElementById('msg-seen-preview');
+        const listsEl = document.getElementById('msg-seen-lists');
+
+        if (previewEl) {
+            previewEl.innerHTML = `
+                <div style="font-size: 11px; font-weight: 800; color: #059669;">${escapeHtml(msg.sender_name || 'Staff')} • ${formatDateTimeShort(msg.created_at)}</div>
+                <div style="margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(getReplyPreviewSnippet(msg) || 'Message')}</div>
+            `;
+        }
+
+        const renderPersonRow = (p, timeTxt) => `
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 8px; background: var(--bg-card-elevated); border: 1px solid var(--border-color);">
+                <div style="min-width: 0;">
+                    <div style="font-size: 12.5px; font-weight: 700; color: var(--text-main);">${escapeHtml(p.name)}</div>
+                    <div style="font-size: 10.5px; color: var(--text-muted);">${escapeHtml(p.role_label || 'Participant')}</div>
+                </div>
+                <div style="font-size: 10.5px; font-weight: 700; color: ${timeTxt ? '#059669' : 'var(--text-muted)'}; white-space: nowrap;">
+                    ${timeTxt || 'Pending'}
+                </div>
+            </div>
+        `;
+
+        let html = `
+            <div>
+                <div style="font-size: 11px; font-weight: 800; color: #059669; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px;">
+                    ✅ Seen by (${seenBy.length})
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 5px;">
+                    ${seenBy.length ? seenBy.map(p => renderPersonRow(p, formatDateTimeShort(p.read_at))).join('') : '<div style="font-size: 12px; color: var(--text-muted); padding: 4px 2px;">Not seen by anyone yet.</div>'}
+                </div>
+            </div>
+            <div>
+                <div style="font-size: 11px; font-weight: 800; color: #d97706; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px;">
+                    ⏳ Not seen yet (${notSeenBy.length})
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 5px;">
+                    ${notSeenBy.length ? notSeenBy.map(p => renderPersonRow(p, '')).join('') : '<div style="font-size: 12px; color: #059669; font-weight: 600; padding: 4px 2px;">Everyone has seen this message!</div>'}
+                </div>
+            </div>
+        `;
+
+        if (listsEl) listsEl.innerHTML = html;
+        const modal = document.getElementById('modal-msg-seen-info');
+        if (modal) { modal.classList.add('active'); modal.style.display = 'flex'; }
+    };
+
+    window.closeMessageSeenModal = function () {
+        const modal = document.getElementById('modal-msg-seen-info');
+        if (modal) { modal.classList.remove('active'); modal.style.display = 'none'; }
     };
 
     function renderActiveStagePane() {
@@ -1163,12 +1556,6 @@
         statusEl.textContent = sb.text;
         statusEl.style.background = sb.bg;
         statusEl.style.color = sb.color;
-
-        // Automatic Timestamp Trail
-        const stampBits = [];
-        if (st.completed_at) stampBits.push(`Done ${formatDateTimeShort(st.completed_at)} by ${st.completed_by_name || 'Staff'}`);
-        if (st.approved_at) stampBits.push(`Approved ${formatDateTimeShort(st.approved_at)} by ${st.approved_by_name || 'HOD'}`);
-        document.getElementById('ws-active-stage-stamp').textContent = stampBits.length ? stampBits.join(' • ') : 'Not completed yet';
 
         // Stage Action Buttons
         let actHtml = '';
@@ -1209,18 +1596,29 @@
             }
         }
 
-        // Dynamic Stage-Aware Placeholder in Chat Input
+        // Keep chat input placeholder clean and minimal
         const chatIn = document.getElementById('ws-chat-input');
         if (chatIn) {
-            chatIn.placeholder = (st.placeholder || `Send ${st.label.toLowerCase()} message, link, or voice note...`) + '  (Enter to send)';
+            chatIn.placeholder = 'Type a message...';
             autoGrowChatInput(chatIn);
         }
 
-        // Composer Permissions
+        // Composer Permissions (Auto-Lock when stage is Approved!)
         const compNormal = document.getElementById('ws-composer-normal');
         const compRec = document.getElementById('ws-composer-recording');
         const compLocked = document.getElementById('ws-composer-locked');
-        if (prog.can_chat) {
+        const stageApproved = (st.status === 'approved');
+        if (stageApproved) {
+            cancelStageReply();
+            clearPendingAttachment();
+            hideMentionPopup();
+            compNormal.style.display = 'none';
+            compRec.style.display = 'none';
+            compLocked.style.display = 'block';
+            compLocked.innerHTML = prog.can_approve
+                ? '🔒 Stage Approved &amp; Locked <span style="font-weight: 500; opacity: 0.8;">• Click Revision to reopen</span>'
+                : '🔒 Stage Approved &amp; Locked';
+        } else if (prog.can_chat) {
             compNormal.style.display = 'flex';
             compRec.style.display = 'none';
             compLocked.style.display = 'none';
@@ -1228,10 +1626,184 @@
             compNormal.style.display = 'none';
             compRec.style.display = 'none';
             compLocked.style.display = 'block';
+            compLocked.textContent = '🔒 Read-only view for this episode.';
         }
 
         renderStageChatFeed(st.key);
     }
+
+    // === @Mention Autocomplete & Chat Input Handling ===
+    function getMentionCandidates() {
+        const map = new Map();
+        const add = (name, role) => {
+            const clean = String(name || '').trim();
+            if (!clean) return;
+            const k = clean.toLowerCase();
+            if (!map.has(k)) map.set(k, { name: clean, role: role || '', priority: role ? 1 : 2 });
+        };
+        if (wsData && wsData.program) {
+            add(wsData.program.anchor_name, 'Anchor');
+            add(wsData.program.producer_name, 'Producer');
+            add(wsData.program.cameraman_name, 'Cameraman');
+            (wsData.program.editors || []).forEach(e => add(e.name, 'Digital'));
+        }
+        (allStaff || []).forEach(s => add(s.name, s.designation || s.department_name || ''));
+        return Array.from(map.values());
+    }
+
+    window.handleChatInputChange = function (el) {
+        autoGrowChatInput(el);
+        const val = el.value || '';
+        const cursor = el.selectionStart || 0;
+        const before = val.slice(0, cursor);
+        const match = before.match(/(?:^|\s)@([a-zA-Z0-9 ._-]{0,25})$/);
+        if (!match) {
+            hideMentionPopup();
+            return;
+        }
+        const query = match[1].toLowerCase().trim();
+        wsMentionStartPos = cursor - match[1].length - 1;
+        const candidates = getMentionCandidates().filter(c => !query || c.name.toLowerCase().includes(query)).slice(0, 6);
+        if (candidates.length === 0) {
+            hideMentionPopup();
+            return;
+        }
+        wsMentionMatches = candidates;
+        wsMentionIdx = 0;
+        renderMentionPopup();
+    };
+
+    function renderMentionPopup() {
+        const pop = document.getElementById('ws-mention-popup');
+        if (!pop) return;
+        pop.innerHTML = wsMentionMatches.map((c, i) => `
+            <div class="ws-mention-item ${i === wsMentionIdx ? 'active' : ''}" onmousedown="event.preventDefault(); applyMentionSelection(${i})">
+                <strong style="color: var(--text-main);">@${escapeHtml(c.name)}</strong>
+                ${c.role ? `<span style="font-size: 10.5px; color: var(--text-muted);">${escapeHtml(c.role)}</span>` : ''}
+            </div>
+        `).join('');
+        pop.style.display = 'block';
+    }
+
+    function hideMentionPopup() {
+        wsMentionMatches = [];
+        wsMentionStartPos = -1;
+        const pop = document.getElementById('ws-mention-popup');
+        if (pop) pop.style.display = 'none';
+    }
+
+    window.applyMentionSelection = function (idx) {
+        const c = wsMentionMatches[idx];
+        const el = document.getElementById('ws-chat-input');
+        if (!c || !el || wsMentionStartPos < 0) { hideMentionPopup(); return; }
+        const val = el.value || '';
+        const cursor = el.selectionStart || val.length;
+        const inserted = `@${c.name} `;
+        el.value = val.slice(0, wsMentionStartPos) + inserted + val.slice(cursor);
+        const newPos = wsMentionStartPos + inserted.length;
+        el.setSelectionRange(newPos, newPos);
+        hideMentionPopup();
+        autoGrowChatInput(el);
+        el.focus();
+    };
+
+    window.handleChatInputKeydown = function (e) {
+        if (wsMentionMatches.length > 0) {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                wsMentionIdx = (wsMentionIdx + 1) % wsMentionMatches.length;
+                renderMentionPopup();
+                return;
+            }
+            if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                wsMentionIdx = (wsMentionIdx - 1 + wsMentionMatches.length) % wsMentionMatches.length;
+                renderMentionPopup();
+                return;
+            }
+            if (e.key === 'Enter' || e.key === 'Tab') {
+                e.preventDefault();
+                applyMentionSelection(wsMentionIdx);
+                return;
+            }
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                hideMentionPopup();
+                return;
+            }
+        }
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendStageTextMessage();
+        }
+    };
+
+    // === Quoted Reply Helpers ===
+    function getReplyPreviewSnippet(msgObj) {
+        if (!msgObj) return '';
+        const txt = (msgObj.message_text || msgObj.reply_text || '').trim();
+        const type = msgObj.message_type || msgObj.reply_type || 'text';
+        const mediaName = msgObj.media_name || msgObj.reply_media_name || '';
+        if (type === 'voice') return txt ? `🎙️ Voice — ${txt}` : '🎙️ Voice Note';
+        if (type === 'file') {
+            const isImg = /\.(jpg|jpeg|png|webp)$/i.test(mediaName || msgObj.media_path || '');
+            return isImg ? (txt ? `📷 Photo — ${txt}` : '📷 Photo') : (txt ? `📄 ${mediaName} — ${txt}` : `📄 ${mediaName || 'Attachment'}`);
+        }
+        return txt.length > 90 ? txt.slice(0, 90) + '…' : txt;
+    }
+
+    window.startStageReply = function (msgId) {
+        closeAllBubbleMenus();
+        const msgs = (wsData && wsData.messages_by_stage && wsData.messages_by_stage[wsActiveStageKey]) || [];
+        const target = msgs.find(m => m.id === msgId);
+        if (!target) return;
+        wsReplyToMsg = target;
+        const strip = document.getElementById('ws-reply-strip');
+        document.getElementById('ws-reply-strip-sender').textContent = `Replying to ${target.sender_name || 'Team Member'}`;
+        document.getElementById('ws-reply-strip-text').textContent = getReplyPreviewSnippet(target);
+        if (strip) strip.style.display = 'flex';
+        document.getElementById('ws-chat-input')?.focus();
+    };
+
+    window.cancelStageReply = function () {
+        wsReplyToMsg = null;
+        const strip = document.getElementById('ws-reply-strip');
+        if (strip) strip.style.display = 'none';
+    };
+
+    window.jumpToQuotedMessage = function (msgId) {
+        const el = document.getElementById(`ws-msg-${msgId}`);
+        if (!el) return;
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('ws-msg-flash');
+        setTimeout(() => el.classList.remove('ws-msg-flash'), 1400);
+    };
+
+    window.toggleBubbleMenu = function (e, msgId) {
+        if (e) e.stopPropagation();
+        const wrap = document.getElementById(`ws-bmenu-${msgId}`);
+        if (!wrap) return;
+        const wasOpen = wrap.classList.contains('open');
+        closeAllBubbleMenus();
+        if (!wasOpen) wrap.classList.add('open');
+    };
+
+    function closeAllBubbleMenus() {
+        document.querySelectorAll('.ws-bubble-menu-wrap.open').forEach(el => el.classList.remove('open'));
+    }
+
+    // === Staged Attachment Preview Before Sending ===
+    window.clearPendingAttachment = function () {
+        wsPendingFile = null;
+        if (wsPendingThumbUrl) {
+            URL.revokeObjectURL(wsPendingThumbUrl);
+            wsPendingThumbUrl = null;
+        }
+        const strip = document.getElementById('ws-attach-strip');
+        if (strip) strip.style.display = 'none';
+        const fileIn = document.getElementById('ws-chat-file-input');
+        if (fileIn) fileIn.value = '';
+    };
 
     window.autoGrowChatInput = function (el) {
         if (!el) return;
@@ -1279,6 +1851,13 @@
             const safeJs = nasPath.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
             return `<span style="display: inline-flex; align-items: center; gap: 5px; background: rgba(15,23,42,0.07); padding: 2px 7px; border-radius: 6px; font-family: monospace; font-size: 11.5px; margin: 2px 0;">📁 ${nasPath} <button type="button" onclick="copyTextQuick('${safeJs}')" style="border: none; background: #10b981; color: #fff; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; cursor: pointer;">Copy</button></span>`;
         });
+        // 3. Highlight @Mentions (exact known staff names first, then single-word @handles)
+        const knownNames = getMentionCandidates().map(c => c.name).filter(Boolean).sort((a, b) => b.length - a.length);
+        if (knownNames.length > 0) {
+            const escapedNames = knownNames.map(n => escapeHtml(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+            const nameRegex = new RegExp(`@(${escapedNames.join('|')})(?![A-Za-z0-9_])`, 'gi');
+            out = out.replace(nameRegex, '<span class="ws-mention-tag">@$1</span>');
+        }
         return out;
     }
 
@@ -1390,11 +1969,11 @@
             } else if (m.message_type === 'file' && m.media_path) {
                 const isImg = /\.(jpg|jpeg|png|webp)$/i.test(m.media_path);
                 if (isImg) {
+                    const safeUrl = escapeHtml(m.media_path).replace(/'/g, "\\'");
+                    const safeName = escapeHtml(m.media_name || 'Image').replace(/'/g, "\\'");
                     mediaHtml = `
                         <div style="margin-top: 5px;">
-                            <a href="${escapeHtml(m.media_path)}" target="_blank" rel="noopener">
-                                <img src="${escapeHtml(m.media_path)}" alt="${escapeHtml(m.media_name || 'Image')}" style="max-width: 240px; max-height: 180px; border-radius: 8px; display: block; object-fit: cover;">
-                            </a>
+                            <img src="${escapeHtml(m.media_path)}" alt="${escapeHtml(m.media_name || 'Image')}" onclick="openChatImageLightbox('${safeUrl}', '${safeName}')" style="max-width: 240px; max-height: 180px; border-radius: 8px; display: block; object-fit: cover; cursor: zoom-in;" title="Click to preview">
                         </div>
                     `;
                 } else {
@@ -1406,28 +1985,81 @@
                 }
             }
 
+            const activeStObj = wsData.stages.find(s => s.key === stageKey);
+            const canReplyHere = Boolean(wsData.program?.can_chat && activeStObj?.status !== 'approved');
+
+            // Quoted Reply Card inside bubble
+            let quoteHtml = '';
+            if (m.reply_to_id) {
+                const repSnippet = getReplyPreviewSnippet({
+                    reply_text: m.reply_text,
+                    reply_type: m.reply_type,
+                    reply_media_name: m.reply_media_name
+                }) || 'Original message';
+                quoteHtml = `
+                    <div class="ws-quote-box" onclick="jumpToQuotedMessage(${m.reply_to_id})" title="Jump to message">
+                        <div style="font-size: 10.5px; font-weight: 800; color: #059669;">${escapeHtml(m.reply_sender_name || 'Team Member')}</div>
+                        <div style="opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px;">${escapeHtml(repSnippet)}</div>
+                    </div>
+                `;
+            }
+
             const textHtml = m.message_text
                 ? `<div style="font-size: 13px; line-height: 1.45; white-space: pre-wrap; margin-top: 2px;">${formatChatMessageBody(m.message_text)}</div>`
                 : '';
 
-            const delBtn = m.can_delete
-                ? `<button type="button" class="ws-msg-del-btn" onclick="deleteStageMessage(${m.id})" title="Delete message" style="background: none; border: none; padding: 0 2px; font-size: 11px; cursor: pointer; color: inherit;">🗑️</button>`
-                : '';
+            // WhatsApp Seen / Not Seen Ticks (clickable for full Seen / Not Seen list)
+            const seenStats = computeMessageSeenStats(m, stageKey);
+            let tickHtml = '';
+            if (seenStats.totalOthers > 0) {
+                let tickIcon = '✓';
+                let tickCls = '';
+                let tickTitle = `Sent • Not seen yet (${seenStats.notSeenBy.length} pending)`;
+                if (seenStats.seenBy.length === seenStats.totalOthers) {
+                    tickIcon = '✓✓';
+                    tickCls = 'ws-tick-all';
+                    tickTitle = `Seen by all (${seenStats.seenBy.length}) — Click for details`;
+                } else if (seenStats.seenBy.length > 0) {
+                    tickIcon = '✓✓';
+                    tickTitle = `Seen by ${seenStats.seenBy.length}/${seenStats.totalOthers} — Click for details`;
+                }
+                tickHtml = `<button type="button" class="ws-tick-btn ${tickCls}" onclick="openMessageSeenModal(${m.id})" title="${escapeHtml(tickTitle)}">${tickIcon}</button>`;
+            }
+
+            // Mobile + Desktop friendly WhatsApp corner action menu (Reply / Seen Info / Delete)
+            let menuItems = '';
+            if (canReplyHere) {
+                menuItems += `<button type="button" onclick="startStageReply(${m.id})">↩️ Reply</button>`;
+            }
+            if (seenStats.totalOthers > 0) {
+                menuItems += `<button type="button" onclick="openMessageSeenModal(${m.id})">👁️ Seen (${seenStats.seenBy.length}/${seenStats.totalOthers})</button>`;
+            }
+            if (m.can_delete) {
+                menuItems += `<button type="button" class="danger" onclick="closeAllBubbleMenus(); deleteStageMessage(${m.id})">🗑️ Delete</button>`;
+            }
+            const bubbleMenuHtml = menuItems ? `
+                <div id="ws-bmenu-${m.id}" class="ws-bubble-menu-wrap">
+                    <button type="button" class="ws-bubble-menu-btn" onclick="toggleBubbleMenu(event, ${m.id})" title="Message actions">▾</button>
+                    <div class="ws-bubble-dropdown" onclick="event.stopPropagation()">${menuItems}</div>
+                </div>
+            ` : '';
 
             html += `
-                <div class="ws-msg-row ${rowClass}">
+                <div id="ws-msg-${m.id}" class="ws-msg-row ${rowClass}">
                     <div class="ws-bubble">
                         <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 2px;">
                             <div style="font-size: 11px; font-weight: 800; color: ${m.is_mine ? '#047857' : '#2563eb'};">
                                 ${escapeHtml(m.sender_name || 'Team Member')}
                                 ${roleTag ? `<span style="font-weight: 600; opacity: 0.65; font-size: 10px; margin-left: 4px;">• ${escapeHtml(roleTag)}</span>` : ''}
                             </div>
-                            ${delBtn}
+                            ${bubbleMenuHtml}
                         </div>
+                        ${quoteHtml}
                         ${mediaHtml}
                         ${textHtml}
-                        <div style="font-size: 10px; opacity: 0.6; text-align: right; margin-top: 3px;">
-                            ${formatTimeOnly(m.created_at)}
+                        <div style="font-size: 10px; opacity: 0.72; text-align: right; margin-top: 3px; display: flex; align-items: center; justify-content: flex-end; gap: 2px;">
+                            <span>${formatTimeOnly(m.created_at)}</span>
+                            ${tickHtml}
                         </div>
                     </div>
                 </div>
@@ -1438,31 +2070,47 @@
         feed.scrollTop = feed.scrollHeight;
     }
 
-    // Send Text Message
+    // Send Text Message (and/or Staged File Attachment + Optional Quoted Reply)
     window.sendStageTextMessage = async function () {
         if (!wsProgramId || !wsActiveStageKey) return;
         const input = document.getElementById('ws-chat-input');
         const text = (input.value || '').trim();
-        if (!text) return;
+        if (!text && !wsPendingFile) return;
 
         const btn = document.getElementById('ws-btn-send');
         btn.disabled = true;
+        hideMentionPopup();
 
         try {
-            const res = await fetch('api/digital_programs.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    action: 'send_stage_message',
-                    program_id: wsProgramId,
-                    stage_key: wsActiveStageKey,
-                    message_text: text
-                })
-            });
+            let res;
+            if (wsPendingFile) {
+                const formData = new FormData();
+                formData.append('action', 'send_stage_message');
+                formData.append('program_id', String(wsProgramId));
+                formData.append('stage_key', wsActiveStageKey);
+                if (text) formData.append('message_text', text);
+                if (wsReplyToMsg) formData.append('reply_to_id', String(wsReplyToMsg.id));
+                formData.append('media_file', wsPendingFile);
+                res = await fetch('api/digital_programs.php', { method: 'POST', body: formData });
+            } else {
+                res = await fetch('api/digital_programs.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'send_stage_message',
+                        program_id: wsProgramId,
+                        stage_key: wsActiveStageKey,
+                        message_text: text,
+                        reply_to_id: wsReplyToMsg ? wsReplyToMsg.id : null
+                    })
+                });
+            }
             const data = await res.json();
             if (data.success && data.message) {
                 input.value = '';
                 autoGrowChatInput(input);
+                cancelStageReply();
+                clearPendingAttachment();
                 appendMessageToLocalWorkspace(data.message);
             } else {
                 showToastMsg(data.message || 'Could not send message.', true);
@@ -1476,46 +2124,45 @@
         }
     };
 
-    // Upload File / Pre-Recorded Audio Voiceover
-    window.handleStageFileSelected = async function (inputEl) {
+    // Stage File / Image / Audio Attachment Preview Before Sending (allows optional caption)
+    window.handleStageFileSelected = function (inputEl) {
         const file = inputEl.files && inputEl.files[0];
         if (!file || !wsProgramId || !wsActiveStageKey) return;
 
         if (file.size > 5 * 1024 * 1024) {
-            alert('File is larger than 5 MB. Please upload a smaller file or compressed audio.');
+            showToastMsg('File is larger than 5 MB. Please upload a smaller file.', true);
             inputEl.value = '';
             return;
         }
 
-        const formData = new FormData();
-        formData.append('action', 'send_stage_message');
-        formData.append('program_id', String(wsProgramId));
-        formData.append('stage_key', wsActiveStageKey);
-        const caption = (document.getElementById('ws-chat-input')?.value || '').trim();
-        if (caption) formData.append('message_text', caption);
-        formData.append('media_file', file);
+        clearPendingAttachment();
+        wsPendingFile = file;
 
-        const attachBtn = document.getElementById('ws-btn-attach');
-        if (attachBtn) attachBtn.disabled = true;
+        const strip = document.getElementById('ws-attach-strip');
+        const thumb = document.getElementById('ws-attach-thumb');
+        const nameEl = document.getElementById('ws-attach-name');
+        const sizeEl = document.getElementById('ws-attach-size');
 
-        try {
-            const res = await fetch('api/digital_programs.php', { method: 'POST', body: formData });
-            const data = await res.json();
-            if (data.success && data.message) {
-                const txtIn = document.getElementById('ws-chat-input');
-                if (txtIn) txtIn.value = '';
-                appendMessageToLocalWorkspace(data.message);
-                showToastMsg('Attachment sent!');
+        const kb = file.size < 1024 * 1024
+            ? `${Math.max(1, Math.round(file.size / 1024))} KB`
+            : `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
+
+        if (nameEl) nameEl.textContent = file.name;
+        if (sizeEl) sizeEl.textContent = `${kb} • Add optional caption and press Send`;
+
+        if (thumb) {
+            if (/^image\//i.test(file.type)) {
+                wsPendingThumbUrl = URL.createObjectURL(file);
+                thumb.innerHTML = `<img src="${wsPendingThumbUrl}" style="width: 100%; height: 100%; object-fit: cover;">`;
+            } else if (/^audio\//i.test(file.type) || /\.(webm|ogg|mp3|m4a|wav|aac|opus)$/i.test(file.name)) {
+                thumb.textContent = '🎙️';
             } else {
-                showToastMsg(data.message || 'Upload failed.', true);
+                thumb.textContent = '📄';
             }
-        } catch (e) {
-            console.error(e);
-            showToastMsg('Network error uploading file.', true);
-        } finally {
-            inputEl.value = '';
-            if (attachBtn) attachBtn.disabled = false;
         }
+
+        if (strip) strip.style.display = 'flex';
+        document.getElementById('ws-chat-input')?.focus();
     };
 
     // Live Browser Voice Note Recorder (Lightweight Opus .webm, 2-min max cap)
@@ -1622,6 +2269,7 @@
         formData.append('action', 'send_stage_message');
         formData.append('program_id', String(wsProgramId));
         formData.append('stage_key', wsActiveStageKey);
+        if (wsReplyToMsg) formData.append('reply_to_id', String(wsReplyToMsg.id));
         formData.append('media_duration_sec', String(durationSec));
         formData.append('media_file', blob, `voice_note_${Date.now()}.${ext}`);
 
@@ -1629,6 +2277,7 @@
             const res = await fetch('api/digital_programs.php', { method: 'POST', body: formData });
             const data = await res.json();
             if (data.success && data.message) {
+                cancelStageReply();
                 appendMessageToLocalWorkspace(data.message);
                 showToastMsg('🎙️ Voice note sent!');
             } else {
@@ -1642,14 +2291,16 @@
 
     function appendMessageToLocalWorkspace(msg) {
         if (!wsData) return;
+        if (msg.id && msg.id > wsLastMessageId) wsLastMessageId = msg.id;
         if (!wsData.messages_by_stage) wsData.messages_by_stage = {};
         if (!wsData.messages_by_stage[msg.stage_key]) wsData.messages_by_stage[msg.stage_key] = [];
-        wsData.messages_by_stage[msg.stage_key].push(msg);
-
-        const st = wsData.stages.find(s => s.key === msg.stage_key);
-        if (st && msg.message_type !== 'system') {
-            st.messages_count = (st.messages_count || 0) + 1;
-            if (msg.message_type === 'voice') st.voice_count = (st.voice_count || 0) + 1;
+        if (!wsData.messages_by_stage[msg.stage_key].some(ex => ex.id === msg.id)) {
+            wsData.messages_by_stage[msg.stage_key].push(msg);
+            const st = wsData.stages.find(s => s.key === msg.stage_key);
+            if (st && msg.message_type !== 'system') {
+                st.messages_count = (st.messages_count || 0) + 1;
+                if (msg.message_type === 'voice') st.voice_count = (st.voice_count || 0) + 1;
+            }
         }
         renderWorkspaceSidebar();
         renderStageChatFeed(wsActiveStageKey);
@@ -1703,6 +2354,7 @@
         wsBriefExpanded = false;
         renderWorkspaceSidebar();
         renderActiveStagePane();
+        setWorkspaceMobilePane('chat');
         applyWorkspaceViewMode();
     };
 
@@ -1875,7 +2527,7 @@
                     ${r1Html}
                     ${turnRightSvg}
                 </div>
-                <div class="snake-tl-row">
+                <div class="snake-tl-row snake-tl-row-rtl">
                     ${r2Html}
                     ${turnLeftSvg}
                 </div>
@@ -2104,6 +2756,7 @@
             if (formatEl) formatEl.value = prog.format_type || 'Studio';
             setStaffPickerValue('anchor', prog.anchor_id, prog.anchor_name || '');
             setStaffPickerValue('producer', prog.producer_id, prog.producer_name || '');
+            setStaffPickerValue('cameraman', prog.cameraman_id, prog.cameraman_name || '');
             sourceEl.value = prog.source_url || '';
             notesEl.value = prog.notes || '';
             if (recEl) recEl.checked = parseInt(prog.is_recurring ?? 1, 10) === 1;
@@ -2118,6 +2771,7 @@
             if (formatEl) formatEl.value = 'Studio';
             setStaffPickerValue('anchor', null);
             setStaffPickerValue('producer', null);
+            setStaffPickerValue('cameraman', null);
             sourceEl.value = '';
             notesEl.value = '';
             if (recEl) recEl.checked = true;
@@ -2146,6 +2800,7 @@
         const formatType = document.getElementById('assign-prog-format')?.value || 'Studio';
         const anchorId = document.getElementById('assign-prog-anchor')?.value || '';
         const producerId = document.getElementById('assign-prog-producer')?.value || '';
+        const cameramanId = document.getElementById('assign-prog-cameraman')?.value || '';
         const sourceUrl = document.getElementById('assign-prog-source').value.trim();
         const notes = document.getElementById('assign-prog-notes').value.trim();
         const isRecurring = document.getElementById('assign-prog-recurring')?.checked ? 1 : 0;
@@ -2171,6 +2826,7 @@
                     format_type: formatType,
                     anchor_id: anchorId ? parseInt(anchorId, 10) : null,
                     producer_id: producerId ? parseInt(producerId, 10) : null,
+                    cameraman_id: cameramanId ? parseInt(cameramanId, 10) : null,
                     source_url: sourceUrl,
                     notes: notes,
                     is_recurring: isRecurring,
@@ -2281,8 +2937,47 @@
         document.body.classList.remove('modal-open');
     };
 
-    // Close modals & searchable pickers on backdrop/outside click
+    window.openChatImageLightbox = function (src, caption) {
+        const modal = document.getElementById('modal-chat-image-lightbox');
+        const img = document.getElementById('lightbox-img-el');
+        const cap = document.getElementById('lightbox-img-caption');
+        const dl = document.getElementById('lightbox-img-download');
+        if (!modal || !img) return;
+        img.src = src;
+        if (cap) cap.textContent = caption || 'Image Preview';
+        if (dl) { dl.href = src; dl.setAttribute('download', caption || 'image'); }
+        modal.classList.add('active');
+        modal.style.display = 'flex';
+    };
+
+    window.closeChatImageLightbox = function () {
+        const modal = document.getElementById('modal-chat-image-lightbox');
+        if (modal) { modal.classList.remove('active'); modal.style.display = 'none'; }
+    };
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            const lb = document.getElementById('modal-chat-image-lightbox');
+            if (lb && lb.style.display === 'flex') closeChatImageLightbox();
+            const seenModal = document.getElementById('modal-msg-seen-info');
+            if (seenModal && seenModal.style.display === 'flex') closeMessageSeenModal();
+        }
+    });
+
+    // Close modals, bubble menus & searchable pickers on backdrop/outside click
     document.addEventListener('mousedown', (e) => {
+        if (!e.target.closest('.ws-bubble-menu-wrap')) {
+            closeAllBubbleMenus();
+        }
+        if (!e.target.closest('#ws-mention-popup') && e.target.id !== 'ws-chat-input') {
+            hideMentionPopup();
+        }
+        if (!e.target.closest('#ws-info-wrap')) {
+            document.getElementById('ws-info-wrap')?.classList.remove('open');
+        }
+        if (!e.target.closest('#ws-mob-more-wrap')) {
+            document.getElementById('ws-mob-more-wrap')?.classList.remove('open');
+        }
         if (!e.target.closest('#program-picker-wrap')) {
             const m = document.getElementById('assign-prog-name-menu');
             if (m) m.style.display = 'none';
@@ -2293,6 +2988,10 @@
         }
         if (!e.target.closest('#producer-picker-wrap')) {
             const m = document.getElementById('assign-prog-producer-menu');
+            if (m) m.style.display = 'none';
+        }
+        if (!e.target.closest('#cameraman-picker-wrap')) {
+            const m = document.getElementById('assign-prog-cameraman-menu');
             if (m) m.style.display = 'none';
         }
         if (e.target === document.getElementById('modal-fresh-dialog')) resolveFreshDialog(null);

@@ -48,6 +48,10 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
         </a>
     </div>
     <div class="mobile-top-right">
+        <button type="button" class="btn-switcher dp-notif-trigger" onclick="toggleNotificationsPanel(event)" title="Notifications" style="position: relative;">
+            <span>🔔</span>
+            <span class="dp-notif-badge" style="display: none; position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px; background: #ef4444; color: #ffffff; font-size: 10px; font-weight: 800; align-items: center; justify-content: center; line-height: 1; border: 2px solid var(--bg-card);">0</span>
+        </button>
         <button type="button" class="btn-switcher mobile-theme-btn" onclick="toggleThemeQuick()" title="Toggle Dark/Light Mode">
             <span class="theme-icon-indicator">🌙</span>
         </button>
@@ -72,7 +76,13 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
             <a href="<?= $brandHomeUrl ?>" class="sidebar-brand-link">
                 <img src="assets/img/logo.svg" alt="Discover Pakistan UHD TV" class="brand-logo-img">
             </a>
-            <button type="button" class="sidebar-close-btn" onclick="toggleMobileSidebar()" aria-label="Close sidebar">✕</button>
+            <div style="display: inline-flex; align-items: center; gap: 4px;">
+                <button type="button" class="dp-notif-trigger" onclick="toggleNotificationsPanel(event)" title="Notifications" style="position: relative; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-main); font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
+                    <span>🔔</span>
+                    <span class="dp-notif-badge" style="display: none; position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px; background: #ef4444; color: #ffffff; font-size: 10px; font-weight: 800; align-items: center; justify-content: center; line-height: 1; border: 2px solid var(--bg-card);">0</span>
+                </button>
+                <button type="button" class="sidebar-close-btn" onclick="toggleMobileSidebar()" aria-label="Close sidebar">✕</button>
+            </div>
         </div>
 
         <!-- Department Workspace Portal Switcher Dropdown (Super Admin / Global Admins Only) -->
@@ -703,6 +713,69 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
         </div>
     </div>
 </aside>
+
+<!-- Global In-App Notification Bell Dropdown + PWA Install & Web Push Controls -->
+<div id="dp-notif-panel" style="display: none; position: fixed; top: 58px; left: 268px; width: 360px; max-width: calc(100vw - 24px); max-height: min(76vh, 540px); background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.24); z-index: 10420; flex-direction: column; overflow: hidden;">
+    <div style="padding: 12px 14px; border-bottom: 1px solid var(--border-color); background: var(--bg-card-elevated); display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+        <div style="display: flex; align-items: center; gap: 7px;">
+            <span style="font-size: 15px;">🔔</span>
+            <strong style="font-size: 14px; color: var(--text-main);">Notifications</strong>
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px;">
+            <button type="button" onclick="markAllNotificationsRead()" style="background: none; border: none; color: #059669; font-size: 11.5px; font-weight: 700; cursor: pointer; padding: 3px 6px;">Mark all read</button>
+            <button type="button" onclick="closeNotificationsPanel()" style="background: none; border: none; color: var(--text-muted); font-size: 16px; cursor: pointer; padding: 2px 4px; line-height: 1;">✕</button>
+        </div>
+    </div>
+
+    <!-- Push, Sound & PWA Install Control Strip -->
+    <div style="padding: 8px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-card); display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;">
+        <div style="display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap;">
+            <button type="button" id="dp-btn-toggle-push" onclick="toggleBrowserPushNotifications()" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 99px; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-main); font-size: 11px; font-weight: 700; cursor: pointer;">
+                🔕 Enable Push
+            </button>
+            <button type="button" id="dp-btn-toggle-sound" onclick="toggleNotifSound()" title="Toggle notification sound" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 99px; border: 1px solid rgba(16,185,129,0.4); background: rgba(16,185,129,0.1); color: #059669; font-size: 11px; font-weight: 700; cursor: pointer;">
+                🔊 Sound
+            </button>
+        </div>
+        <button type="button" id="dp-btn-install-pwa" onclick="triggerPwaInstall()" style="display: none; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 99px; border: none; background: linear-gradient(135deg, #10b981, #059669); color: #ffffff; font-size: 11px; font-weight: 700; cursor: pointer;">
+            📲 Install App
+        </button>
+    </div>
+    <div id="dp-push-hint" style="display: none; padding: 6px 12px; font-size: 10.5px; color: var(--text-muted); background: rgba(245, 158, 11, 0.08); border-bottom: 1px solid var(--border-color); line-height: 1.35;"></div>
+
+    <!-- All / Unread Filter Strip -->
+    <div style="padding: 6px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-card-elevated); display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+        <div style="display: inline-flex; gap: 4px;">
+            <button type="button" id="dp-ntab-all" onclick="setNotifFilter('all')" style="padding: 3px 9px; border-radius: 6px; border: none; background: #10b981; color: #ffffff; font-size: 11px; font-weight: 700; cursor: pointer;">All</button>
+            <button type="button" id="dp-ntab-unread" onclick="setNotifFilter('unread')" style="padding: 3px 9px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-muted); font-size: 11px; font-weight: 700; cursor: pointer;">Unread</button>
+        </div>
+        <button type="button" onclick="clearReadNotifications()" style="background: none; border: none; color: var(--text-muted); font-size: 11px; font-weight: 600; cursor: pointer; padding: 2px 5px;" title="Remove read notifications">🧹 Clear read</button>
+    </div>
+
+    <div id="dp-notif-list" style="flex: 1; overflow-y: auto; min-height: 120px;">
+        <div style="text-align: center; padding: 28px; color: var(--text-muted); font-size: 12px;">Loading...</div>
+    </div>
+</div>
+<style>
+@keyframes dpBellRing {
+    0%, 100% { transform: rotate(0deg); }
+    20% { transform: rotate(15deg); }
+    40% { transform: rotate(-13deg); }
+    60% { transform: rotate(9deg); }
+    80% { transform: rotate(-6deg); }
+}
+.dp-bell-ringing > span:first-child {
+    display: inline-block;
+    animation: dpBellRing 0.55s ease;
+}
+@media (max-width: 1024px) {
+    #dp-notif-panel {
+        left: auto !important;
+        right: 12px !important;
+        top: 60px !important;
+    }
+}
+</style>
 <script>
 (function() {
     var nav = document.getElementById('app-sidebar-nav');

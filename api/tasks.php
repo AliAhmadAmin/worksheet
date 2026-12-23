@@ -7,6 +7,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 header('Content-Type: application/json');
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/notifications_helper.php';
 require_once __DIR__ . '/../includes/HodWhatsAppService.php';
 
 $pdo = getDbConnection();
@@ -315,6 +316,20 @@ switch ($action) {
         ");
         $stmt->execute([$currentUserId, $assignedTo, $title, $description, $link, $contentType, $department, $taskDeptId, $priority, $dueDate, $empCode]);
         $newTaskId = (int)$pdo->lastInsertId();
+
+        // In-App + PWA Push Notification to Assignee
+        if ($assignedTo > 0) {
+            $assignerName = $currentUser['name'] ?? 'HOD';
+            dpCreateNotification(
+                $pdo,
+                [$assignedTo],
+                $currentUserId,
+                'task_assigned',
+                "🎯 New Task: {$title}",
+                "Assigned by {$assignerName}" . ($dueDate ? " • Due {$dueDate}" : ''),
+                "tasks.php"
+            );
+        }
 
         $waResult = null;
         if ($sendWhatsApp) {

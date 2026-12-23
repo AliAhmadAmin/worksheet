@@ -40,8 +40,12 @@ if (!$canAccess && $userIdPg > 0) {
         } else {
             $colsChk = $pdoCheck->query("SHOW COLUMNS FROM digital_fresh_programs LIKE 'anchor_id'")->fetchAll();
             if (!empty($colsChk)) {
-                $stmtChkRole = $pdoCheck->prepare("SELECT 1 FROM digital_fresh_programs WHERE anchor_id = ? OR producer_id = ? LIMIT 1");
-                $stmtChkRole->execute([$userIdPg, $userIdPg]);
+                $hasCamCol = !empty($pdoCheck->query("SHOW COLUMNS FROM digital_fresh_programs LIKE 'cameraman_id'")->fetchAll());
+                $sqlRole = $hasCamCol
+                    ? "SELECT 1 FROM digital_fresh_programs WHERE anchor_id = ? OR producer_id = ? OR cameraman_id = ? LIMIT 1"
+                    : "SELECT 1 FROM digital_fresh_programs WHERE anchor_id = ? OR producer_id = ? LIMIT 1";
+                $stmtChkRole = $pdoCheck->prepare($sqlRole);
+                $stmtChkRole->execute($hasCamCol ? [$userIdPg, $userIdPg, $userIdPg] : [$userIdPg, $userIdPg]);
                 if ($stmtChkRole->fetchColumn()) {
                     $canAccess = true;
                 }

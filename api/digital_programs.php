@@ -9,6 +9,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 header('Content-Type: application/json');
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/notifications_helper.php';
 
 $pdo = getDbConnection();
 
@@ -93,6 +94,9 @@ function ensureProgramPipelineSchema(PDO $pdo) {
         if (!in_array('producer_id', $cols, true)) {
             $pdo->exec("ALTER TABLE digital_fresh_programs ADD COLUMN producer_id INT NULL AFTER anchor_id");
         }
+        if (!in_array('cameraman_id', $cols, true)) {
+            $pdo->exec("ALTER TABLE digital_fresh_programs ADD COLUMN cameraman_id INT NULL AFTER producer_id");
+        }
 
         $pdo->exec("
             CREATE TABLE IF NOT EXISTS program_stage_progress (
@@ -118,6 +122,7 @@ function ensureProgramPipelineSchema(PDO $pdo) {
                 program_id INT NOT NULL,
                 stage_key VARCHAR(40) NOT NULL,
                 sender_id INT NOT NULL,
+                reply_to_id INT NULL,
                 message_type ENUM('text','voice','file','system') NOT NULL DEFAULT 'text',
                 message_text TEXT NULL,
                 media_path VARCHAR(500) NULL,
@@ -125,6 +130,24 @@ function ensureProgramPipelineSchema(PDO $pdo) {
                 media_duration_sec INT NULL,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 INDEX idx_prog_stage_msg (program_id, stage_key, id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        ");
+
+        $msgCols = $pdo->query("SHOW COLUMNS FROM program_stage_messages")->fetchAll(PDO::FETCH_COLUMN);
+        if (!in_array('reply_to_id', $msgCols, true)) {
+            $pdo->exec("ALTER TABLE program_stage_messages ADD COLUMN reply_to_id INT NULL AFTER sender_id");
+        }
+
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS program_stage_reads (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                program_id INT NOT NULL,
+                stage_key VARCHAR(40) NOT NULL,
+                user_id INT NOT NULL,
+                last_read_msg_id INT NOT NULL DEFAULT 0,
+                read_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_prog_stage_read (program_id, stage_key, user_id),
+                INDEX idx_psr_prog (program_id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         ");
     } catch (Exception $e) {
@@ -257,24 +280,99 @@ function computeStageSummary($stageRowsByKey) {
 }
 
 /**
- * Evaluate permissions for a specific program
+ * Evaluate strict related-people permissions for a specific program
+ * Only assigned Anchor, Producer, Cameraman, Digital Editors, plus Department HOD & Admin can access & chat
  */
-function getProgramPermissions($prog, $currentUserId, $isHod, $isAssignedEditor, $isProductionStaff) {
+function getProgramPermissions($prog, $currentUserId, $isHod, $isAssignedEditor) {
     $isLocked = (int)($prog['is_locked'] ?? 0) === 1;
     $isAnchor = !empty($prog['anchor_id']) && (int)$prog['anchor_id'] === $currentUserId;
     $isProducer = !empty($prog['producer_id']) && (int)$prog['producer_id'] === $currentUserId;
+    $isCameraman = !empty($prog['cameraman_id']) && (int)$prog['cameraman_id'] === $currentUserId;
+    $isParticipant = ($isHod || $isAnchor || $isProducer || $isCameraman || $isAssignedEditor);
 
     return [
+        'can_view' => $isParticipant,
         'can_manage' => $isHod,
         'can_approve' => $isHod,
         'is_anchor' => $isAnchor,
         'is_producer' => $isProducer,
+        'is_cameraman' => $isCameraman,
         'is_assigned_to_me' => $isAssignedEditor,
         'can_work' => $isLocked ? $isHod : ($isHod || $isAssignedEditor),
         'can_update_pre_prod' => $isLocked ? $isHod : ($isHod || $isProducer || $isAnchor),
+        'can_update_shoot' => $isLocked ? $isHod : ($isHod || $isProducer || $isAnchor || $isCameraman),
         'can_update_post_prod' => $isLocked ? $isHod : ($isHod || $isProducer),
-        'can_chat' => $isLocked ? $isHod : ($isHod || $isProducer || $isAnchor || $isAssignedEditor || $isProductionStaff)
+        'can_update_data_copy' => $isLocked ? $isHod : ($isHod || $isProducer || $isCameraman),
+        'can_chat' => $isLocked ? $isHod : $isParticipant
     ];
+}
+
+/**
+ * Build the exact deduplicated roster of related participants for a program
+ * (Anchor, Producer, Cameraman, Assigned Digital Editors, plus Department HOD / Admin approvers)
+ */
+function getProgramParticipants(PDO $pdo, array $prog, array $editors) {
+    $byId = [];
+    $addRole = function ($id, $name, $roleLabel) use (&$byId) {
+        $id = (int)$id;
+        if ($id <= 0) return;
+        if (!isset($byId[$id])) {
+            $byId[$id] = ['id' => $id, 'name' => $name ?: 'Staff', 'roles' => []];
+        }
+        if ($roleLabel && !in_array($roleLabel, $byId[$id]['roles'], true)) {
+            $byId[$id]['roles'][] = $roleLabel;
+        }
+    };
+
+    if (!empty($prog['anchor_id'])) $addRole($prog['anchor_id'], $prog['anchor_name'] ?? '', 'Anchor');
+    if (!empty($prog['producer_id'])) $addRole($prog['producer_id'], $prog['producer_name'] ?? '', 'Producer');
+    if (!empty($prog['cameraman_id'])) $addRole($prog['cameraman_id'], $prog['cameraman_name'] ?? '', 'Cameraman');
+    foreach ($editors as $ed) {
+        $addRole($ed['id'] ?? 0, $ed['name'] ?? '', 'Digital Editor');
+    }
+
+    $approverIds = dpGetProgramApproverIds($pdo);
+    if (!empty($prog['assigned_by'])) $approverIds[] = (int)$prog['assigned_by'];
+    $approverIds = array_values(array_unique(array_filter($approverIds)));
+    if (!empty($approverIds)) {
+        $inA = implode(',', array_fill(0, count($approverIds), '?'));
+        $stmtA = $pdo->prepare("SELECT id, name, role, designation FROM employees WHERE id IN ($inA) AND is_active = 1");
+        $stmtA->execute($approverIds);
+        foreach ($stmtA->fetchAll(PDO::FETCH_ASSOC) as $a) {
+            $r = strtolower($a['role'] ?? '');
+            $lbl = in_array($r, ['super_admin', 'admin'], true) ? 'Admin' : 'HOD';
+            $addRole($a['id'], $a['name'], $lbl);
+        }
+    }
+
+    $result = [];
+    foreach ($byId as $p) {
+        $result[] = [
+            'id' => $p['id'],
+            'name' => $p['name'],
+            'role_label' => implode(' • ', $p['roles'])
+        ];
+    }
+    return $result;
+}
+
+/**
+ * Fetch lightweight read receipts map per stage for a program
+ */
+function getProgramStageReadsMap(PDO $pdo, int $progId) {
+    $reads = [];
+    try {
+        $stmt = $pdo->prepare("SELECT stage_key, user_id, last_read_msg_id, read_at FROM program_stage_reads WHERE program_id = ?");
+        $stmt->execute([$progId]);
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $reads[$r['stage_key']][] = [
+                'user_id' => (int)$r['user_id'],
+                'last_read_msg_id' => (int)$r['last_read_msg_id'],
+                'read_at' => $r['read_at']
+            ];
+        }
+    } catch (Exception $e) {}
+    return $reads;
 }
 
 /**
@@ -333,10 +431,10 @@ function autoRollOverProgram($pdo, $progId, $currentUserId) {
 
     $stmtIns = $pdo->prepare("
         INSERT INTO digital_fresh_programs (
-            program_date, program_name, episode_no, region, format_type, anchor_id, producer_id,
+            program_date, program_name, episode_no, region, format_type, anchor_id, producer_id, cameraman_id,
             source_url, status, is_locked, notes, assigned_by, broadcast_day, is_recurring
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?, 1)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?, 1)
     ");
     $stmtIns->execute([
         $nextDate,
@@ -346,6 +444,7 @@ function autoRollOverProgram($pdo, $progId, $currentUserId) {
         $prog['format_type'] ?? 'Studio',
         !empty($prog['anchor_id']) ? (int)$prog['anchor_id'] : null,
         !empty($prog['producer_id']) ? (int)$prog['producer_id'] : null,
+        !empty($prog['cameraman_id']) ? (int)$prog['cameraman_id'] : null,
         $prog['source_url'] ?? null,
         $prog['notes'] ?? null,
         $currentUserId,
@@ -421,6 +520,15 @@ switch ($action) {
             $params[] = $editorId;
         }
 
+        // Strict related-people visibility: non-HOD/non-Admin staff only see programs they are assigned to
+        if (!$isHod) {
+            $where[] = "(p.anchor_id = ? OR p.producer_id = ? OR p.cameraman_id = ? OR p.id IN (SELECT program_id FROM digital_program_editors WHERE employee_id = ?))";
+            $params[] = $currentUserId;
+            $params[] = $currentUserId;
+            $params[] = $currentUserId;
+            $params[] = $currentUserId;
+        }
+
         if ($search !== '') {
             $where[] = "(
                 p.program_name LIKE ?
@@ -430,10 +538,11 @@ switch ($action) {
                 OR p.format_type LIKE ?
                 OR anc.name LIKE ?
                 OR prd.name LIKE ?
+                OR cam.name LIKE ?
                 OR p.id IN (SELECT dpe.program_id FROM digital_program_editors dpe JOIN employees e ON dpe.employee_id = e.id WHERE e.name LIKE ?)
             )";
             $s = "%{$search}%";
-            for ($i = 0; $i < 8; $i++) $params[] = $s;
+            for ($i = 0; $i < 9; $i++) $params[] = $s;
         }
 
         $sql = "
@@ -443,12 +552,15 @@ switch ($action) {
                    anc.avatar as anchor_avatar,
                    prd.name as producer_name,
                    prd.avatar as producer_avatar,
+                   cam.name as cameraman_name,
+                   cam.avatar as cameraman_avatar,
                    (SELECT COUNT(*) FROM digital_program_links WHERE program_id = p.id AND link_type = 'clip') as clips_count,
                    (SELECT COUNT(*) FROM digital_program_links WHERE program_id = p.id AND link_type = 'reel') as reels_count
             FROM digital_fresh_programs p
             LEFT JOIN employees u ON p.assigned_by = u.id
             LEFT JOIN employees anc ON p.anchor_id = anc.id
             LEFT JOIN employees prd ON p.producer_id = prd.id
+            LEFT JOIN employees cam ON p.cameraman_id = cam.id
             WHERE " . implode(' AND ', $where) . "
             ORDER BY p.program_date ASC, p.id ASC
         ";
@@ -575,6 +687,7 @@ switch ($action) {
             $prog['format_type'] = $prog['format_type'] ?: 'Studio';
             $prog['anchor_id'] = !empty($prog['anchor_id']) ? (int)$prog['anchor_id'] : null;
             $prog['producer_id'] = !empty($prog['producer_id']) ? (int)$prog['producer_id'] : null;
+            $prog['cameraman_id'] = !empty($prog['cameraman_id']) ? (int)$prog['cameraman_id'] : null;
             $prog['clips_count'] = (int)$prog['clips_count'];
             $prog['reels_count'] = (int)$prog['reels_count'];
             $prog['editors'] = $editorsMap[$pid] ?? [];
@@ -615,7 +728,7 @@ switch ($action) {
                 }
             }
 
-            $perms = getProgramPermissions($prog, $currentUserId, $isHod, $isAssignedEditor, $isProductionStaff);
+            $perms = getProgramPermissions($prog, $currentUserId, $isHod, $isAssignedEditor);
             $prog = array_merge($prog, $perms);
 
             // Can current user click 1-click "Mark Next Stage Done"?
@@ -686,11 +799,13 @@ switch ($action) {
             SELECT p.*,
                    u.name as assigned_by_name,
                    anc.name as anchor_name, anc.avatar as anchor_avatar, anc.designation as anchor_designation,
-                   prd.name as producer_name, prd.avatar as producer_avatar, prd.designation as producer_designation
+                   prd.name as producer_name, prd.avatar as producer_avatar, prd.designation as producer_designation,
+                   cam.name as cameraman_name, cam.avatar as cameraman_avatar, cam.designation as cameraman_designation
             FROM digital_fresh_programs p
             LEFT JOIN employees u ON p.assigned_by = u.id
             LEFT JOIN employees anc ON p.anchor_id = anc.id
             LEFT JOIN employees prd ON p.producer_id = prd.id
+            LEFT JOIN employees cam ON p.cameraman_id = cam.id
             WHERE p.id = ?
         ");
         $stmtProg->execute([$progId]);
@@ -707,6 +822,7 @@ switch ($action) {
         $prog['format_type'] = $prog['format_type'] ?: 'Studio';
         $prog['anchor_id'] = !empty($prog['anchor_id']) ? (int)$prog['anchor_id'] : null;
         $prog['producer_id'] = !empty($prog['producer_id']) ? (int)$prog['producer_id'] : null;
+        $prog['cameraman_id'] = !empty($prog['cameraman_id']) ? (int)$prog['cameraman_id'] : null;
 
         // Assigned Digital Editors
         $stmtEd = $pdo->prepare("
@@ -726,8 +842,15 @@ switch ($action) {
             }
         }
         $prog['editors'] = $editors;
-        $perms = getProgramPermissions($prog, $currentUserId, $isHod, $isAssignedEditor, $isProductionStaff);
+        $perms = getProgramPermissions($prog, $currentUserId, $isHod, $isAssignedEditor);
+        if (!$perms['can_view']) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Access denied: You are not assigned to this program workspace.']);
+            exit;
+        }
         $prog = array_merge($prog, $perms);
+        $participants = getProgramParticipants($pdo, $prog, $editors);
+        $stageReads = getProgramStageReadsMap($pdo, $progId);
 
         // Fetch all stage progress rows
         $stmtSt = $pdo->prepare("
@@ -745,15 +868,21 @@ switch ($action) {
             $stageRowsByKey[$sr['stage_key']] = $sr;
         }
 
-        // Fetch all stage messages
+        // Fetch all stage messages (including quoted reply metadata in 1 query)
         $stmtMsgs = $pdo->prepare("
             SELECT m.*,
                    e.name as sender_name,
                    e.avatar as sender_avatar,
                    e.role as sender_role,
-                   e.designation as sender_designation
+                   e.designation as sender_designation,
+                   rm.message_text as reply_text,
+                   rm.message_type as reply_type,
+                   rm.media_name as reply_media_name,
+                   re.name as reply_sender_name
             FROM program_stage_messages m
             LEFT JOIN employees e ON m.sender_id = e.id
+            LEFT JOIN program_stage_messages rm ON m.reply_to_id = rm.id
+            LEFT JOIN employees re ON rm.sender_id = re.id
             WHERE m.program_id = ?
             ORDER BY m.id ASC
         ");
@@ -762,13 +891,17 @@ switch ($action) {
 
         $messagesByStage = [];
         $stageMsgStats = [];
+        $lastMessageId = 0;
         foreach ($allMsgs as $m) {
             $sk = $m['stage_key'];
             $m['id'] = (int)$m['id'];
+            if ($m['id'] > $lastMessageId) $lastMessageId = $m['id'];
             $m['sender_id'] = (int)$m['sender_id'];
+            $m['reply_to_id'] = !empty($m['reply_to_id']) ? (int)$m['reply_to_id'] : null;
             $m['media_duration_sec'] = $m['media_duration_sec'] !== null ? (int)$m['media_duration_sec'] : null;
             $m['is_mine'] = ($m['sender_id'] === $currentUserId);
-            $m['can_delete'] = ($m['message_type'] !== 'system') && ($isHod || ($m['is_mine'] && !$prog['is_locked']));
+            $stageIsApproved = (($stageRowsByKey[$sk]['status'] ?? 'pending') === 'approved');
+            $m['can_delete'] = ($m['message_type'] !== 'system') && ($isHod || ($m['is_mine'] && !$prog['is_locked'] && !$stageIsApproved));
             $messagesByStage[$sk][] = $m;
 
             if (!isset($stageMsgStats[$sk])) {
@@ -785,9 +918,35 @@ switch ($action) {
         foreach ($stagesMeta as $meta) {
             $k = $meta['key'];
             $row = $stageRowsByKey[$k] ?? null;
-            $canUpdateThis = ($meta['phase'] === 'post_production') ? $perms['can_update_post_prod'] : $perms['can_update_pre_prod'];
+            $stStatus = $row['status'] ?? 'pending';
+            if ($k === 'shoot') $canUpdateThis = $perms['can_update_shoot'];
+            elseif ($k === 'data_copy') $canUpdateThis = $perms['can_update_data_copy'];
+            elseif ($meta['phase'] === 'post_production') $canUpdateThis = $perms['can_update_post_prod'];
+            else $canUpdateThis = $perms['can_update_pre_prod'];
+
+            // Compute whether current user has unread messages in this stage
+            $stageMsgs = $messagesByStage[$k] ?? [];
+            $maxStageMsgId = !empty($stageMsgs) ? (int)$stageMsgs[count($stageMsgs) - 1]['id'] : 0;
+            $myLastReadId = 0;
+            foreach (($stageReads[$k] ?? []) as $rd) {
+                if ($rd['user_id'] === $currentUserId) {
+                    $myLastReadId = (int)$rd['last_read_msg_id'];
+                    break;
+                }
+            }
+            $hasUnread = false;
+            if ($maxStageMsgId > $myLastReadId) {
+                foreach ($stageMsgs as $sm) {
+                    if ($sm['id'] > $myLastReadId && $sm['message_type'] !== 'system' && $sm['sender_id'] !== $currentUserId) {
+                        $hasUnread = true;
+                        break;
+                    }
+                }
+            }
+
             $stages[] = array_merge($meta, [
-                'status' => $row['status'] ?? 'pending',
+                'status' => $stStatus,
+                'is_stage_locked' => ($stStatus === 'approved'),
                 'content_text' => $row['content_text'] ?? '',
                 'content_link' => $row['content_link'] ?? '',
                 'completed_by' => !empty($row['completed_by']) ? (int)$row['completed_by'] : null,
@@ -799,6 +958,7 @@ switch ($action) {
                 'updated_at' => $row['updated_at'] ?? null,
                 'messages_count' => $stageMsgStats[$k]['user'] ?? 0,
                 'voice_count' => $stageMsgStats[$k]['voice'] ?? 0,
+                'has_unread' => $hasUnread,
                 'can_update' => $canUpdateThis
             ]);
         }
@@ -883,10 +1043,134 @@ switch ($action) {
         echo json_encode([
             'success' => true,
             'program' => $prog,
+            'participants' => $participants,
+            'stage_reads' => $stageReads,
             'stages' => $stages,
             'messages_by_stage' => $messagesByStage,
+            'last_message_id' => $lastMessageId,
             'timeline' => $timelineEvents,
             'current_user_id' => $currentUserId
+        ]);
+        break;
+
+    case 'mark_stage_read':
+        $progId = (int)($data['program_id'] ?? 0);
+        $stageKey = trim($data['stage_key'] ?? '');
+        $lastReadId = (int)($data['last_read_msg_id'] ?? 0);
+
+        if (!$progId || !getStageMetaByKey($stageKey)) {
+            echo json_encode(['success' => false]);
+            exit;
+        }
+
+        $stmtPChk = $pdo->prepare("SELECT * FROM digital_fresh_programs WHERE id = ?");
+        $stmtPChk->execute([$progId]);
+        $progRow = $stmtPChk->fetch(PDO::FETCH_ASSOC);
+        if (!$progRow) { echo json_encode(['success' => false]); exit; }
+        $stmtEdC = $pdo->prepare("SELECT 1 FROM digital_program_editors WHERE program_id = ? AND employee_id = ?");
+        $stmtEdC->execute([$progId, $currentUserId]);
+        $permsR = getProgramPermissions($progRow, $currentUserId, $isHod, (bool)$stmtEdC->fetchColumn());
+        if (!$permsR['can_view']) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Access denied.']);
+            exit;
+        }
+
+        if ($lastReadId <= 0) {
+            $stmtMx = $pdo->prepare("SELECT COALESCE(MAX(id), 0) FROM program_stage_messages WHERE program_id = ? AND stage_key = ?");
+            $stmtMx->execute([$progId, $stageKey]);
+            $lastReadId = (int)$stmtMx->fetchColumn();
+        }
+
+        $stmtUpR = $pdo->prepare("
+            INSERT INTO program_stage_reads (program_id, stage_key, user_id, last_read_msg_id, read_at)
+            VALUES (?, ?, ?, ?, NOW())
+            ON DUPLICATE KEY UPDATE
+                last_read_msg_id = GREATEST(last_read_msg_id, VALUES(last_read_msg_id)),
+                read_at = IF(VALUES(last_read_msg_id) > last_read_msg_id, NOW(), read_at)
+        ");
+        $stmtUpR->execute([$progId, $stageKey, $currentUserId, $lastReadId]);
+
+        echo json_encode([
+            'success' => true,
+            'stage_reads' => getProgramStageReadsMap($pdo, $progId)
+        ]);
+        break;
+
+    case 'poll_stage_messages':
+        // Ultra-lightweight delta sync while workspace modal is open & visible
+        $progId = (int)($_GET['program_id'] ?? 0);
+        $afterId = (int)($_GET['after_id'] ?? 0);
+        if (!$progId) {
+            echo json_encode(['success' => false]);
+            exit;
+        }
+
+        $stmtPPoll = $pdo->prepare("SELECT * FROM digital_fresh_programs WHERE id = ?");
+        $stmtPPoll->execute([$progId]);
+        $progPoll = $stmtPPoll->fetch(PDO::FETCH_ASSOC);
+        if (!$progPoll) { echo json_encode(['success' => false]); exit; }
+        $stmtEdP = $pdo->prepare("SELECT 1 FROM digital_program_editors WHERE program_id = ? AND employee_id = ?");
+        $stmtEdP->execute([$progId, $currentUserId]);
+        $permsPoll = getProgramPermissions($progPoll, $currentUserId, $isHod, (bool)$stmtEdP->fetchColumn());
+        if (!$permsPoll['can_view']) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Access denied.']);
+            exit;
+        }
+
+        $stmtNew = $pdo->prepare("
+            SELECT m.*,
+                   e.name as sender_name,
+                   e.avatar as sender_avatar,
+                   e.role as sender_role,
+                   e.designation as sender_designation,
+                   rm.message_text as reply_text,
+                   rm.message_type as reply_type,
+                   rm.media_name as reply_media_name,
+                   re.name as reply_sender_name
+            FROM program_stage_messages m
+            LEFT JOIN employees e ON m.sender_id = e.id
+            LEFT JOIN program_stage_messages rm ON m.reply_to_id = rm.id
+            LEFT JOIN employees re ON rm.sender_id = re.id
+            WHERE m.program_id = ? AND m.id > ?
+            ORDER BY m.id ASC
+            LIMIT 50
+        ");
+        $stmtNew->execute([$progId, $afterId]);
+        $newRows = $stmtNew->fetchAll(PDO::FETCH_ASSOC);
+
+        $stmtStP = $pdo->prepare("SELECT stage_key, status FROM program_stage_progress WHERE program_id = ?");
+        $stmtStP->execute([$progId]);
+        $stageStatusMap = [];
+        foreach ($stmtStP->fetchAll(PDO::FETCH_ASSOC) as $sr) {
+            $stageStatusMap[$sr['stage_key']] = $sr['status'];
+        }
+
+        $stmtLockP = $pdo->prepare("SELECT is_locked FROM digital_fresh_programs WHERE id = ?");
+        $stmtLockP->execute([$progId]);
+        $progLocked = (int)$stmtLockP->fetchColumn() === 1;
+
+        $lastId = $afterId;
+        $formatted = [];
+        foreach ($newRows as $m) {
+            $m['id'] = (int)$m['id'];
+            if ($m['id'] > $lastId) $lastId = $m['id'];
+            $m['sender_id'] = (int)$m['sender_id'];
+            $m['reply_to_id'] = !empty($m['reply_to_id']) ? (int)$m['reply_to_id'] : null;
+            $m['media_duration_sec'] = $m['media_duration_sec'] !== null ? (int)$m['media_duration_sec'] : null;
+            $m['is_mine'] = ($m['sender_id'] === $currentUserId);
+            $stApproved = (($stageStatusMap[$m['stage_key']] ?? 'pending') === 'approved');
+            $m['can_delete'] = ($m['message_type'] !== 'system') && ($isHod || ($m['is_mine'] && !$progLocked && !$stApproved));
+            $formatted[] = $m;
+        }
+
+        echo json_encode([
+            'success' => true,
+            'new_messages' => $formatted,
+            'last_message_id' => $lastId,
+            'stage_statuses' => $stageStatusMap,
+            'stage_reads' => getProgramStageReadsMap($pdo, $progId)
         ]);
         break;
 
@@ -922,7 +1206,7 @@ switch ($action) {
         $stmtEd = $pdo->prepare("SELECT 1 FROM digital_program_editors WHERE program_id = ? AND employee_id = ?");
         $stmtEd->execute([$progId, $currentUserId]);
         $isAssignedEditor = (bool)$stmtEd->fetchColumn();
-        $perms = getProgramPermissions($prog, $currentUserId, $isHod, $isAssignedEditor, $isProductionStaff);
+        $perms = getProgramPermissions($prog, $currentUserId, $isHod, $isAssignedEditor);
 
         if ((int)$prog['is_locked'] === 1 && !$isHod) {
             http_response_code(403);
@@ -937,8 +1221,11 @@ switch ($action) {
             exit;
         }
 
-        // Stage update check (Producer = all stages, Anchor = pre-prod & shoot, HOD = all)
-        $canUpdateThis = ($stageMeta['phase'] === 'post_production') ? $perms['can_update_post_prod'] : $perms['can_update_pre_prod'];
+        // Stage update check (Producer = all stages, Anchor = pre-prod & shoot, Cameraman = shoot & data_copy, HOD = all)
+        if ($stageKey === 'shoot') $canUpdateThis = $perms['can_update_shoot'];
+        elseif ($stageKey === 'data_copy') $canUpdateThis = $perms['can_update_data_copy'];
+        elseif ($stageMeta['phase'] === 'post_production') $canUpdateThis = $perms['can_update_post_prod'];
+        else $canUpdateThis = $perms['can_update_pre_prod'];
         if (!$canUpdateThis) {
             http_response_code(403);
             echo json_encode(['success' => false, 'message' => 'You do not have permission to update this stage.']);
@@ -1039,6 +1326,67 @@ switch ($action) {
             ];
         }
 
+        // Send In-App + PWA Push Notifications on stage status change
+        if ($statusChanged) {
+            $actorName = $currentUser['name'] ?? 'Team Member';
+            $progLabel = "{$prog['program_name']} ({$prog['episode_no']})";
+            $deepLink = "fresh_programs.php?open_prog={$progId}&stage={$stageKey}";
+
+            $teamIds = [];
+            if (!empty($prog['anchor_id'])) $teamIds[] = (int)$prog['anchor_id'];
+            if (!empty($prog['producer_id'])) $teamIds[] = (int)$prog['producer_id'];
+            if (!empty($prog['cameraman_id'])) $teamIds[] = (int)$prog['cameraman_id'];
+
+            if ($finalStatus === 'done') {
+                $approvers = dpGetProgramApproverIds($pdo);
+                dpCreateNotification(
+                    $pdo,
+                    array_merge($approvers, $teamIds),
+                    $currentUserId,
+                    'stage_done',
+                    "📝 {$stageMeta['label']} Done — {$progLabel}",
+                    "{$actorName} marked {$stageMeta['label']} as Done.",
+                    $deepLink
+                );
+                if ($stageKey === 'copy_transmission_digital') {
+                    $edIds = $pdo->prepare("SELECT employee_id FROM digital_program_editors WHERE program_id = ?");
+                    $edIds->execute([$progId]);
+                    $digitalIds = array_map('intval', $edIds->fetchAll(PDO::FETCH_COLUMN));
+                    if (!empty($digitalIds)) {
+                        dpCreateNotification(
+                            $pdo,
+                            $digitalIds,
+                            $currentUserId,
+                            'ready_digital',
+                            "📡 Ready for Digital — {$progLabel}",
+                            "{$actorName} copied final episode to Transmission & Digital.",
+                            $deepLink
+                        );
+                    }
+                }
+            } elseif ($finalStatus === 'approved') {
+                dpCreateNotification(
+                    $pdo,
+                    $teamIds,
+                    $currentUserId,
+                    'stage_approved',
+                    "✅ {$stageMeta['label']} Approved — {$progLabel}",
+                    "{$actorName} approved {$stageMeta['label']}.",
+                    $deepLink
+                );
+            } elseif ($finalStatus === 'revision') {
+                dpCreateNotification(
+                    $pdo,
+                    $teamIds,
+                    $currentUserId,
+                    'stage_revision',
+                    "🔁 Revision Needed: {$stageMeta['label']} — {$progLabel}",
+                    $note !== '' ? "{$actorName}: {$note}" : "{$actorName} requested a revision on {$stageMeta['label']}.",
+                    $deepLink
+                );
+            }
+        }
+
         echo json_encode([
             'success' => true,
             'message' => $statusChanged ? "{$stageMeta['label']} updated to " . ucfirst($finalStatus) . "." : "{$stageMeta['label']} notes saved.",
@@ -1054,6 +1402,7 @@ switch ($action) {
         $progId = (int)($data['program_id'] ?? 0);
         $stageKey = trim($data['stage_key'] ?? '');
         $msgText = trim((string)($data['message_text'] ?? ''));
+        $replyToId = !empty($data['reply_to_id']) ? (int)$data['reply_to_id'] : null;
         $durationSec = isset($data['media_duration_sec']) && $data['media_duration_sec'] !== '' ? max(0, (int)$data['media_duration_sec']) : null;
 
         $stageMeta = getStageMetaByKey($stageKey);
@@ -1070,15 +1419,39 @@ switch ($action) {
             exit;
         }
 
+        // Enforce Auto-Lock when stage is Approved
+        $stmtStChk = $pdo->prepare("SELECT status FROM program_stage_progress WHERE program_id = ? AND stage_key = ?");
+        $stmtStChk->execute([$progId, $stageKey]);
+        $curStageStatus = $stmtStChk->fetchColumn() ?: 'pending';
+        if ($curStageStatus === 'approved') {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'This stage is approved and locked. Click Revision to reopen it.']);
+            exit;
+        }
+
         $stmtEd = $pdo->prepare("SELECT 1 FROM digital_program_editors WHERE program_id = ? AND employee_id = ?");
         $stmtEd->execute([$progId, $currentUserId]);
         $isAssignedEditor = (bool)$stmtEd->fetchColumn();
-        $perms = getProgramPermissions($prog, $currentUserId, $isHod, $isAssignedEditor, $isProductionStaff);
+        $perms = getProgramPermissions($prog, $currentUserId, $isHod, $isAssignedEditor);
 
         if (!$perms['can_chat']) {
             http_response_code(403);
             echo json_encode(['success' => false, 'message' => $prog['is_locked'] ? 'Episode is locked. Only HOD can post messages.' : 'You do not have permission to post in this stage chat.']);
             exit;
+        }
+
+        // Validate reply target belongs to same program & stage
+        $replyMeta = null;
+        if ($replyToId) {
+            $stmtRep = $pdo->prepare("
+                SELECT rm.id, rm.message_text, rm.message_type, rm.media_name, re.name as sender_name
+                FROM program_stage_messages rm
+                LEFT JOIN employees re ON rm.sender_id = re.id
+                WHERE rm.id = ? AND rm.program_id = ? AND rm.stage_key = ?
+            ");
+            $stmtRep->execute([$replyToId, $progId, $stageKey]);
+            $replyMeta = $stmtRep->fetch(PDO::FETCH_ASSOC) ?: null;
+            if (!$replyMeta) $replyToId = null;
         }
 
         $msgType = 'text';
@@ -1141,16 +1514,87 @@ switch ($action) {
 
         $stmtIns = $pdo->prepare("
             INSERT INTO program_stage_messages (
-                program_id, stage_key, sender_id, message_type, message_text,
+                program_id, stage_key, sender_id, reply_to_id, message_type, message_text,
                 media_path, media_name, media_duration_sec
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
         $stmtIns->execute([
-            $progId, $stageKey, $currentUserId, $msgType,
+            $progId, $stageKey, $currentUserId, $replyToId, $msgType,
             $msgText !== '' ? $msgText : null,
             $mediaPath, $mediaName, $durationSec
         ]);
         $newId = (int)$pdo->lastInsertId();
+
+        // Dispatch In-App + PWA Push Notifications (Mentions -> Reply -> Episode Team, deduplicated)
+        $actorName = $currentUser['name'] ?? 'Team Member';
+        $progLabel = "{$prog['program_name']} ({$prog['episode_no']})";
+        $deepLink = "fresh_programs.php?open_prog={$progId}&stage={$stageKey}";
+        $previewBody = $msgType === 'voice'
+            ? ($msgText !== '' ? "🎙️ Voice Note — {$msgText}" : '🎙️ Sent a voice note')
+            : ($msgType === 'file'
+                ? ($msgText !== '' ? "📎 {$mediaName} — {$msgText}" : "📎 Sent {$mediaName}")
+                : $msgText);
+
+        $alreadyNotified = [$currentUserId];
+
+        // 1. @Mentions (highest priority)
+        $mentionedIds = $msgText !== '' ? dpExtractMentionedUserIds($pdo, $msgText) : [];
+        if (!empty($mentionedIds)) {
+            dpCreateNotification(
+                $pdo,
+                $mentionedIds,
+                $currentUserId,
+                'mention',
+                "💬 {$actorName} mentioned you in {$stageMeta['label']}",
+                "{$progLabel}: {$previewBody}",
+                $deepLink
+            );
+            $alreadyNotified = array_merge($alreadyNotified, $mentionedIds);
+        }
+
+        // 2. Quoted Reply Target
+        if ($replyToId && !empty($replyMeta)) {
+            $stmtRepSender = $pdo->prepare("SELECT sender_id FROM program_stage_messages WHERE id = ?");
+            $stmtRepSender->execute([$replyToId]);
+            $repSenderId = (int)$stmtRepSender->fetchColumn();
+            if ($repSenderId > 0 && !in_array($repSenderId, $alreadyNotified, true)) {
+                dpCreateNotification(
+                    $pdo,
+                    [$repSenderId],
+                    $currentUserId,
+                    'reply',
+                    "↩️ {$actorName} replied in {$stageMeta['label']}",
+                    "{$progLabel}: {$previewBody}",
+                    $deepLink
+                );
+                $alreadyNotified[] = $repSenderId;
+            }
+        }
+
+        // 3. Episode Team (Anchor, Producer, Cameraman, plus Digital Editors for Post-Prod stages)
+        $teamTargetIds = [];
+        if (!empty($prog['anchor_id'])) $teamTargetIds[] = (int)$prog['anchor_id'];
+        if (!empty($prog['producer_id'])) $teamTargetIds[] = (int)$prog['producer_id'];
+        if (!empty($prog['cameraman_id'])) $teamTargetIds[] = (int)$prog['cameraman_id'];
+        if ($stageMeta['phase'] === 'post_production') {
+            $stmtEdN = $pdo->prepare("SELECT employee_id FROM digital_program_editors WHERE program_id = ?");
+            $stmtEdN->execute([$progId]);
+            foreach ($stmtEdN->fetchAll(PDO::FETCH_COLUMN) as $edId) {
+                $teamTargetIds[] = (int)$edId;
+            }
+        }
+        $remainingTeam = array_values(array_diff(array_unique($teamTargetIds), $alreadyNotified));
+        if (!empty($remainingTeam)) {
+            dpCreateNotification(
+                $pdo,
+                $remainingTeam,
+                $currentUserId,
+                'stage_chat',
+                "💬 {$stageMeta['label']} — {$progLabel}",
+                "{$actorName}: {$previewBody}",
+                $deepLink
+            );
+        }
 
         echo json_encode([
             'success' => true,
@@ -1163,6 +1607,11 @@ switch ($action) {
                 'sender_avatar' => $currentUser['avatar'] ?? null,
                 'sender_role' => $currentUser['role'] ?? 'employee',
                 'sender_designation' => $currentUser['designation'] ?? '',
+                'reply_to_id' => $replyToId,
+                'reply_sender_name' => $replyMeta['sender_name'] ?? null,
+                'reply_text' => $replyMeta['message_text'] ?? null,
+                'reply_type' => $replyMeta['message_type'] ?? null,
+                'reply_media_name' => $replyMeta['media_name'] ?? null,
                 'message_type' => $msgType,
                 'message_text' => $msgText !== '' ? $msgText : null,
                 'media_path' => $mediaPath,
@@ -1183,9 +1632,10 @@ switch ($action) {
         }
 
         $stmtM = $pdo->prepare("
-            SELECT m.*, p.is_locked
+            SELECT m.*, p.is_locked, sp.status as stage_status
             FROM program_stage_messages m
             JOIN digital_fresh_programs p ON m.program_id = p.id
+            LEFT JOIN program_stage_progress sp ON sp.program_id = m.program_id AND sp.stage_key = m.stage_key
             WHERE m.id = ?
         ");
         $stmtM->execute([$msgId]);
@@ -1201,6 +1651,11 @@ switch ($action) {
         if ((int)$msg['is_locked'] === 1 && !$isHod) {
             http_response_code(403);
             echo json_encode(['success' => false, 'message' => 'Program is locked.']);
+            exit;
+        }
+        if (($msg['stage_status'] ?? 'pending') === 'approved' && !$isHod) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'This stage is approved and locked. Only HOD can delete messages.']);
             exit;
         }
         if (!$isHod && (int)$msg['sender_id'] !== $currentUserId) {
@@ -1238,6 +1693,7 @@ switch ($action) {
         if ($formatType === '') $formatType = 'Studio';
         $anchorId = !empty($data['anchor_id']) ? (int)$data['anchor_id'] : null;
         $producerId = !empty($data['producer_id']) ? (int)$data['producer_id'] : null;
+        $cameramanId = !empty($data['cameraman_id']) ? (int)$data['cameraman_id'] : null;
         $sourceUrl = trim($data['source_url'] ?? '');
         $notes = trim($data['notes'] ?? '');
         $isRecurring = isset($data['is_recurring']) ? (int)$data['is_recurring'] : 1;
@@ -1257,20 +1713,20 @@ switch ($action) {
             $stmtUp = $pdo->prepare("
                 UPDATE digital_fresh_programs
                 SET program_date = ?, program_name = ?, episode_no = ?, region = ?, format_type = ?,
-                    anchor_id = ?, producer_id = ?, source_url = ?, notes = ?, broadcast_day = ?, is_recurring = ?
+                    anchor_id = ?, producer_id = ?, cameraman_id = ?, source_url = ?, notes = ?, broadcast_day = ?, is_recurring = ?
                 WHERE id = ?
             ");
-            $stmtUp->execute([$progDate, $progName, $episodeNo, $region, $formatType, $anchorId, $producerId, $sourceUrl, $notes, $broadcastDay, $isRecurring, $id]);
+            $stmtUp->execute([$progDate, $progName, $episodeNo, $region, $formatType, $anchorId, $producerId, $cameramanId, $sourceUrl, $notes, $broadcastDay, $isRecurring, $id]);
             $progId = $id;
         } else {
             $stmtIns = $pdo->prepare("
                 INSERT INTO digital_fresh_programs (
-                    program_date, program_name, episode_no, region, format_type, anchor_id, producer_id,
+                    program_date, program_name, episode_no, region, format_type, anchor_id, producer_id, cameraman_id,
                     source_url, status, is_locked, notes, assigned_by, broadcast_day, is_recurring
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?, ?)
             ");
-            $stmtIns->execute([$progDate, $progName, $episodeNo, $region, $formatType, $anchorId, $producerId, $sourceUrl, $notes, $currentUserId, $broadcastDay, $isRecurring]);
+            $stmtIns->execute([$progDate, $progName, $episodeNo, $region, $formatType, $anchorId, $producerId, $cameramanId, $sourceUrl, $notes, $currentUserId, $broadcastDay, $isRecurring]);
             $progId = (int)$pdo->lastInsertId();
         }
 
@@ -1282,6 +1738,28 @@ switch ($action) {
                 if ($eid > 0) {
                     $stmtEditorIns->execute([$progId, $eid]);
                 }
+            }
+        }
+
+        // Notify assigned Anchor, Producer, Cameraman & Digital Editors when scheduling a new program
+        if ($id === 0) {
+            $assignTargets = array_merge(
+                $anchorId ? [$anchorId] : [],
+                $producerId ? [$producerId] : [],
+                $cameramanId ? [$cameramanId] : [],
+                $editorIds
+            );
+            if (!empty($assignTargets)) {
+                $actorName = $currentUser['name'] ?? 'Management';
+                dpCreateNotification(
+                    $pdo,
+                    $assignTargets,
+                    $currentUserId,
+                    'program_assigned',
+                    "🎬 New Program: {$progName} ({$episodeNo})",
+                    "{$actorName} scheduled {$progName} ({$region} • {$formatType}) for {$progDate}.",
+                    "fresh_programs.php?open_prog={$progId}"
+                );
             }
         }
 
@@ -1537,6 +2015,7 @@ switch ($action) {
             }
         }
 
+        $pdo->prepare("DELETE FROM program_stage_reads WHERE program_id = ?")->execute([$progId]);
         $pdo->prepare("DELETE FROM program_stage_messages WHERE program_id = ?")->execute([$progId]);
         $pdo->prepare("DELETE FROM program_stage_progress WHERE program_id = ?")->execute([$progId]);
         $pdo->prepare("DELETE FROM digital_program_links WHERE program_id = ?")->execute([$progId]);
