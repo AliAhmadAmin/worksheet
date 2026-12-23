@@ -666,6 +666,7 @@ $currentEmpId = (int)($authUser['id'] ?? 0);
             }
             .ws-chat-textarea {
                 flex: 1;
+                height: 38px;
                 min-height: 38px;
                 max-height: 110px;
                 resize: none;
@@ -674,7 +675,8 @@ $currentEmpId = (int)($authUser['id'] ?? 0);
                 font-size: 12.5px;
                 line-height: 1.4;
                 font-family: inherit;
-                overflow-y: auto;
+                overflow-y: hidden;
+                box-sizing: border-box;
             }
             .ws-msg-row.mine .ws-bubble {
                 background: #d9fdd3;
@@ -1706,7 +1708,7 @@ $currentEmpId = (int)($authUser['id'] ?? 0);
                         <input type="file" id="ws-chat-file-input" style="display: none;" accept="audio/*,.webm,.ogg,.mp3,.m4a,.wav,.pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.txt" onchange="handleStageFileSelected(this)">
                         <button type="button" id="ws-btn-attach" class="btn btn-outline" onclick="document.getElementById('ws-chat-file-input').click()" title="Attach audio, voiceover, PDF, script or image (max 5 MB)" style="padding: 7px 10px; height: 38px; border-radius: 50%; width: 38px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;">📎</button>
                         <button type="button" id="ws-btn-fmt-toggle" class="btn btn-outline" onclick="toggleChatFormatToolbar()" title="Formatting (Heading, Bold, Italic, Underline, List)" style="padding: 0; height: 38px; border-radius: 50%; width: 34px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex-shrink: 0;">Aa</button>
-                        <textarea id="ws-chat-input" class="input-control ws-chat-textarea" rows="1" placeholder="Type a message..." oninput="handleChatInputChange(this)" onkeydown="handleChatInputKeydown(event)" onpaste="handleChatInputPaste(event)"></textarea>
+                        <textarea id="ws-chat-input" class="input-control ws-chat-textarea" rows="1" placeholder="Type a message..." oninput="handleChatInputChange(this)" oncut="setTimeout(() => autoGrowChatInput(this), 0)" onkeydown="handleChatInputKeydown(event)" onpaste="handleChatInputPaste(event); setTimeout(() => autoGrowChatInput(this), 0);"></textarea>
                         <button type="button" id="ws-btn-record" class="btn btn-outline" onclick="startVoiceRecording()" title="Record Voice Note (max 2 min)" style="padding: 7px 11px; border-radius: 50%; width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; border-color: rgba(239, 68, 68, 0.4); color: #ef4444;">🎙️</button>
                         <button type="button" id="ws-btn-send" class="btn btn-primary" onclick="sendStageTextMessage()" style="padding: 7px 16px; height: 38px; border-radius: 20px; font-size: 12.5px; font-weight: 700; background: #10b981; border: none; flex-shrink: 0;"><span class="ws-send-label">Send </span>➤</button>
                     </div>

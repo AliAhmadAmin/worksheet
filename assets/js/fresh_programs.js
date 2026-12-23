@@ -1925,8 +1925,15 @@
 
     window.autoGrowChatInput = function (el) {
         if (!el) return;
-        el.style.height = '38px';
-        el.style.height = Math.min(el.scrollHeight, 110) + 'px';
+        if (!el.value || !el.value.length) {
+            el.style.height = '38px';
+            el.style.overflowY = 'hidden';
+            return;
+        }
+        el.style.height = '0px';
+        const nextH = Math.max(38, Math.min(el.scrollHeight + 2, 110));
+        el.style.height = nextH + 'px';
+        el.style.overflowY = el.scrollHeight > 110 ? 'auto' : 'hidden';
     };
 
     function formatTimeOnly(dtStr) {
