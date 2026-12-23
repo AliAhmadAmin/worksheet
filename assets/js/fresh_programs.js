@@ -1707,7 +1707,125 @@
         el.focus();
     };
 
+    window.toggleChatFormatToolbar = function () {
+        const bar = document.getElementById('ws-fmt-toolbar');
+        const btn = document.getElementById('ws-btn-fmt-toggle');
+        if (!bar) return;
+        const isOpen = bar.classList.toggle('open');
+        if (btn) btn.classList.toggle('active', isOpen);
+        document.getElementById('ws-chat-input')?.focus();
+    };
+
+    window.applyChatFormat = function (type) {
+        const el = document.getElementById('ws-chat-input');
+        if (!el) return;
+        const val = el.value || '';
+        const start = el.selectionStart ?? val.length;
+        const end = el.selectionEnd ?? val.length;
+        const sel = val.slice(start, end);
+
+        let inserted = '';
+        let cursorStart = start;
+        let cursorEnd = end;
+
+        if (type === 'heading' || type === 'bullet') {
+            const prefix = type === 'heading' ? '# ' : '• ';
+            if (sel) {
+                inserted = sel.split('\n').map(line => (line.trim() ? prefix + line : line)).join('\n');
+                cursorStart = start;
+                cursorEnd = start + inserted.length;
+            } else {
+                const needNl = start > 0 && val[start - 1] !== '\n';
+                inserted = (needNl ? '\n' : '') + prefix;
+                cursorStart = cursorEnd = start + inserted.length;
+            }
+        } else {
+            const wraps = {
+                bold: ['*', '*'],
+                italic: ['_', '_'],
+                underline: ['__', '__'],
+                strike: ['~', '~']
+            };
+            const [open, close] = wraps[type] || ['*', '*'];
+            if (sel) {
+                inserted = open + sel + close;
+                cursorStart = start + open.length;
+                cursorEnd = cursorStart + sel.length;
+            } else {
+                const placeholder = type === 'bold' ? 'bold text' : (type === 'italic' ? 'italic text' : (type === 'underline' ? 'underlined text' : 'text'));
+                inserted = open + placeholder + close;
+                cursorStart = start + open.length;
+                cursorEnd = cursorStart + placeholder.length;
+            }
+        }
+
+        el.value = val.slice(0, start) + inserted + val.slice(end);
+        el.focus();
+        el.setSelectionRange(cursorStart, cursorEnd);
+        autoGrowChatInput(el);
+    };
+
+    window.handleChatInputPaste = function (e) {
+        const html = e.clipboardData?.getData('text/html');
+        if (!html || !/<(b|strong|u|i|em|h[1-6]|li|p|div|br)\b/i.test(html)) return;
+        try {
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            // Convert rich DOM nodes cleanly into WhatsApp/Markdown formatting while preserving line breaks
+            const walk = (node) => {
+                if (node.nodeType === 3) return node.nodeValue || '';
+                if (node.nodeType !== 1) return '';
+                const tag = node.tagName.toLowerCase();
+                if (tag === 'script' || tag === 'style') return '';
+                if (tag === 'br') return '\n';
+                let inner = Array.from(node.childNodes).map(walk).join('');
+                if (tag === 'b' || tag === 'strong') {
+                    const t = inner.trim();
+                    return t ? `**${t}**` + (inner.endsWith(' ') ? ' ' : '') : '';
+                }
+                if (tag === 'u') {
+                    const t = inner.trim();
+                    return t ? `__${t}__` + (inner.endsWith(' ') ? ' ' : '') : '';
+                }
+                if (tag === 'i' || tag === 'em') {
+                    const t = inner.trim();
+                    return t ? `_${t}_` + (inner.endsWith(' ') ? ' ' : '') : '';
+                }
+                if (/^h[1-6]$/.test(tag)) {
+                    const t = inner.trim().replace(/^\*+|\*+$/g, '');
+                    return t ? `\n# ${t}\n` : '';
+                }
+                if (tag === 'li') {
+                    const t = inner.trim();
+                    return t ? `\n• ${t}` : '';
+                }
+                if (tag === 'p' || tag === 'div' || tag === 'blockquote') {
+                    const t = inner.trim();
+                    return t ? `${t}\n` : '';
+                }
+                return inner;
+            };
+            const converted = walk(doc.body).replace(/\n{3,}/g, '\n\n').trim();
+            if (!converted) return;
+            e.preventDefault();
+            const el = e.target;
+            const start = el.selectionStart ?? el.value.length;
+            const end = el.selectionEnd ?? el.value.length;
+            el.value = el.value.slice(0, start) + converted + el.value.slice(end);
+            const pos = start + converted.length;
+            el.setSelectionRange(pos, pos);
+            autoGrowChatInput(el);
+        } catch (err) {
+            // Fall back to default plain text paste
+        }
+    };
+
     window.handleChatInputKeydown = function (e) {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+            const k = (e.key || '').toLowerCase();
+            if (k === 'b') { e.preventDefault(); applyChatFormat('bold'); return; }
+            if (k === 'i') { e.preventDefault(); applyChatFormat('italic'); return; }
+            if (k === 'u') { e.preventDefault(); applyChatFormat('underline'); return; }
+        }
         if (wsMentionMatches.length > 0) {
             if (e.key === 'ArrowDown') {
                 e.preventDefault();
@@ -1839,25 +1957,62 @@
         }
     }
 
-    // Auto-linkify URLs and NAS UNC paths inside chat messages
+    // Auto-linkify URLs, NAS UNC paths, @mentions, and safe WhatsApp/Markdown rich formatting
     function formatChatMessageBody(rawText) {
         const escaped = escapeHtml(rawText || '');
-        // 1. Replace http/https URLs with clickable links
+        const tokens = [];
+        const hold = (htmlStr) => {
+            const idx = tokens.length;
+            tokens.push(htmlStr);
+            return `\u0000TOK${idx}\u0000`;
+        };
+
+        // 1. Protect URLs with clickable links
         let out = escaped.replace(/(https?:\/\/[^\s<]+)/gi, (url) => {
-            return `<a href="${url}" target="_blank" rel="noopener" style="color: #0284c7; text-decoration: underline; font-weight: 600;">${url}</a>`;
+            return hold(`<a href="${url}" target="_blank" rel="noopener" style="color: #0284c7; text-decoration: underline; font-weight: 600;">${url}</a>`);
         });
-        // 2. Replace Windows NAS paths (\\server\share\...) with 1-click Copy chips
+
+        // 2. Protect Windows NAS paths (\\server\share\...) with 1-click Copy chips
         out = out.replace(/(\\\\[A-Za-z0-9._-]+\\[^\n<]+)/g, (nasPath) => {
             const safeJs = nasPath.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-            return `<span style="display: inline-flex; align-items: center; gap: 5px; background: rgba(15,23,42,0.07); padding: 2px 7px; border-radius: 6px; font-family: monospace; font-size: 11.5px; margin: 2px 0;">📁 ${nasPath} <button type="button" onclick="copyTextQuick('${safeJs}')" style="border: none; background: #10b981; color: #fff; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; cursor: pointer;">Copy</button></span>`;
+            return hold(`<span style="display: inline-flex; align-items: center; gap: 5px; background: rgba(15,23,42,0.07); padding: 2px 7px; border-radius: 6px; font-family: monospace; font-size: 11.5px; margin: 2px 0;">📁 ${nasPath} <button type="button" onclick="copyTextQuick('${safeJs}')" style="border: none; background: #10b981; color: #fff; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; cursor: pointer;">Copy</button></span>`);
         });
-        // 3. Highlight @Mentions (exact known staff names first, then single-word @handles)
+
+        // 3. Protect inline `code`
+        out = out.replace(/`([^`\n]+)`/g, (_, code) => hold(`<code class="ws-md-code">${code}</code>`));
+
+        // 4. Inline rich formatting (Bold **text** or *text*, Underline __text__, Italic _text_, Strike ~text~)
+        out = out.replace(/\*\*([^\n*]+?)\*\*/g, '<strong>$1</strong>');
+        out = out.replace(/(^|[\s(>])\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?=[\s.,!?;:)<]|$)/g, '$1<strong>$2</strong>');
+        out = out.replace(/__([^\n_]+?)__/g, '<u>$1</u>');
+        out = out.replace(/(^|[\s(>])_([^\s_](?:[^_\n]*?[^\s_])?)_(?=[\s.,!?;:)<]|$)/g, '$1<em>$2</em>');
+        out = out.replace(/~([^\n~]+?)~/g, '<del>$1</del>');
+
+        // 5. Line-level Headings (# Title) and Bullet lists (• item / - item)
+        const lines = out.split('\n');
+        const renderedLines = lines.map(line => {
+            const hMatch = line.match(/^\s*#{1,3}\s+(.+)$/);
+            if (hMatch) {
+                return `<div class="ws-md-h">${hMatch[1]}</div>`;
+            }
+            const bMatch = line.match(/^\s*(?:•|-|\*)\s+(.+)$/);
+            if (bMatch) {
+                return `<div class="ws-md-li"><span class="ws-md-bullet">•</span><span>${bMatch[1]}</span></div>`;
+            }
+            return line;
+        });
+        out = renderedLines.join('\n').replace(/<\/div>\n/g, '</div>');
+
+        // 6. Highlight @Mentions (exact known staff names first)
         const knownNames = getMentionCandidates().map(c => c.name).filter(Boolean).sort((a, b) => b.length - a.length);
         if (knownNames.length > 0) {
             const escapedNames = knownNames.map(n => escapeHtml(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
             const nameRegex = new RegExp(`@(${escapedNames.join('|')})(?![A-Za-z0-9_])`, 'gi');
             out = out.replace(nameRegex, '<span class="ws-mention-tag">@$1</span>');
         }
+
+        // 7. Restore protected URL / NAS / code tokens
+        out = out.replace(/\u0000TOK(\d+)\u0000/g, (_, idx) => tokens[Number(idx)] || '');
         return out;
     }
 

@@ -527,6 +527,75 @@ $currentEmpId = (int)($authUser['id'] ?? 0);
                 color: #7dd3fc;
                 background: rgba(125, 211, 252, 0.14);
             }
+            .ws-md-h {
+                font-size: 14.5px;
+                font-weight: 800;
+                color: var(--text-main);
+                line-height: 1.3;
+                margin: 3px 0 4px;
+                padding-bottom: 3px;
+                border-bottom: 1px solid rgba(16, 185, 129, 0.25);
+            }
+            .ws-md-li {
+                display: flex;
+                align-items: flex-start;
+                gap: 6px;
+                padding-left: 2px;
+                margin: 1px 0;
+            }
+            .ws-md-bullet {
+                color: #059669;
+                font-weight: 900;
+                flex-shrink: 0;
+            }
+            .ws-md-code {
+                background: rgba(15, 23, 42, 0.08);
+                padding: 1px 5px;
+                border-radius: 4px;
+                font-family: 'JetBrains Mono', monospace;
+                font-size: 11.5px;
+            }
+            .ws-fmt-bar {
+                display: none;
+                align-items: center;
+                justify-content: space-between;
+                gap: 6px;
+                padding: 5px 12px;
+                background: var(--bg-card-elevated);
+                border-top: 1px solid var(--border-color);
+            }
+            .ws-fmt-bar.open {
+                display: flex;
+            }
+            .ws-fmt-btn {
+                min-width: 28px;
+                height: 26px;
+                padding: 0 7px;
+                border-radius: 6px;
+                border: 1px solid var(--border-color);
+                background: var(--bg-card);
+                color: var(--text-main);
+                font-size: 12px;
+                font-weight: 700;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+            }
+            .ws-fmt-btn:hover {
+                border-color: #10b981;
+                color: #059669;
+                background: rgba(16, 185, 129, 0.08);
+            }
+            #ws-btn-fmt-toggle.active {
+                background: rgba(16, 185, 129, 0.14);
+                border-color: #10b981;
+                color: #059669;
+            }
+            @media (max-width: 640px) {
+                .ws-fmt-hint { display: none; }
+            }
             .ws-composer-tray {
                 position: relative;
                 flex-shrink: 0;
@@ -1619,11 +1688,25 @@ $currentEmpId = (int)($authUser['id'] ?? 0);
                         <button type="button" onclick="clearPendingAttachment()" style="background: none; border: none; color: #dc2626; font-size: 15px; cursor: pointer; padding: 2px 6px;" title="Remove attachment">✕</button>
                     </div>
 
+                    <!-- Toggleable Rich Formatting Toolbar (Heading, Bold, Italic, Underline, Strike, Bullet) -->
+                    <div id="ws-fmt-toolbar" class="ws-fmt-bar">
+                        <div style="display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap;">
+                            <button type="button" class="ws-fmt-btn" onclick="applyChatFormat('heading')" title="Heading (# text)">H</button>
+                            <button type="button" class="ws-fmt-btn" onclick="applyChatFormat('bold')" title="Bold (Ctrl+B)" style="font-weight: 900;">B</button>
+                            <button type="button" class="ws-fmt-btn" onclick="applyChatFormat('italic')" title="Italic (Ctrl+I)" style="font-style: italic;">I</button>
+                            <button type="button" class="ws-fmt-btn" onclick="applyChatFormat('underline')" title="Underline (Ctrl+U)" style="text-decoration: underline;">U</button>
+                            <button type="button" class="ws-fmt-btn" onclick="applyChatFormat('strike')" title="Strikethrough (~text~)" style="text-decoration: line-through;">S</button>
+                            <button type="button" class="ws-fmt-btn" onclick="applyChatFormat('bullet')" title="Bullet List (• item)">• List</button>
+                        </div>
+                        <span class="ws-fmt-hint" style="font-size: 10.5px; color: var(--text-muted);">Ctrl+B / I / U · Shift+Enter new line</span>
+                    </div>
+
                     <!-- Bottom Composer Bar (Multiline Text + Attach File/Audio + Live Voice Recorder) -->
                     <div id="ws-composer-normal" class="ws-composer" style="align-items: flex-end;">
                         <input type="file" id="ws-chat-file-input" style="display: none;" accept="audio/*,.webm,.ogg,.mp3,.m4a,.wav,.pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.txt" onchange="handleStageFileSelected(this)">
                         <button type="button" id="ws-btn-attach" class="btn btn-outline" onclick="document.getElementById('ws-chat-file-input').click()" title="Attach audio, voiceover, PDF, script or image (max 5 MB)" style="padding: 7px 10px; height: 38px; border-radius: 50%; width: 38px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;">📎</button>
-                        <textarea id="ws-chat-input" class="input-control ws-chat-textarea" rows="1" placeholder="Type a message..." oninput="handleChatInputChange(this)" onkeydown="handleChatInputKeydown(event)"></textarea>
+                        <button type="button" id="ws-btn-fmt-toggle" class="btn btn-outline" onclick="toggleChatFormatToolbar()" title="Formatting (Heading, Bold, Italic, Underline, List)" style="padding: 0; height: 38px; border-radius: 50%; width: 34px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex-shrink: 0;">Aa</button>
+                        <textarea id="ws-chat-input" class="input-control ws-chat-textarea" rows="1" placeholder="Type a message..." oninput="handleChatInputChange(this)" onkeydown="handleChatInputKeydown(event)" onpaste="handleChatInputPaste(event)"></textarea>
                         <button type="button" id="ws-btn-record" class="btn btn-outline" onclick="startVoiceRecording()" title="Record Voice Note (max 2 min)" style="padding: 7px 11px; border-radius: 50%; width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; border-color: rgba(239, 68, 68, 0.4); color: #ef4444;">🎙️</button>
                         <button type="button" id="ws-btn-send" class="btn btn-primary" onclick="sendStageTextMessage()" style="padding: 7px 16px; height: 38px; border-radius: 20px; font-size: 12.5px; font-weight: 700; background: #10b981; border: none; flex-shrink: 0;"><span class="ws-send-label">Send </span>➤</button>
                     </div>
