@@ -705,47 +705,49 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
     </div>
 </aside>
 
-<!-- Global In-App Notification Bell Dropdown + PWA Install & Web Push Controls -->
-<div id="dp-notif-panel" style="display: none; position: fixed; top: 58px; left: 268px; width: 360px; max-width: calc(100vw - 24px); max-height: min(76vh, 540px); background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.24); z-index: 10420; flex-direction: column; overflow: hidden;">
-    <div style="padding: 12px 14px; border-bottom: 1px solid var(--border-color); background: var(--bg-card-elevated); display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-        <div style="display: flex; align-items: center; gap: 7px;">
-            <span style="font-size: 15px;">🔔</span>
-            <strong style="font-size: 14px; color: var(--text-main);">Notifications</strong>
+<!-- Global In-App Notification Center + PWA Install & Web Push Controls -->
+<div id="dp-notif-panel" class="dp-notif-panel" style="display: none;">
+    <!-- 1. Clean Single Header -->
+    <div class="dp-notif-hdr">
+        <div class="dp-notif-hdr-left">
+            <span class="dp-notif-title">Notifications</span>
+            <span id="dp-notif-hdr-count" class="dp-notif-hdr-count" style="display: none;">0</span>
         </div>
-        <div style="display: flex; align-items: center; gap: 6px;">
-            <button type="button" onclick="markAllNotificationsRead()" style="background: none; border: none; color: #059669; font-size: 11.5px; font-weight: 700; cursor: pointer; padding: 3px 6px;">Mark all read</button>
-            <button type="button" onclick="closeNotificationsPanel()" style="background: none; border: none; color: var(--text-muted); font-size: 16px; cursor: pointer; padding: 2px 4px; line-height: 1;">✕</button>
+        <div class="dp-notif-hdr-actions">
+            <button type="button" id="dp-btn-toggle-sound" class="dp-notif-icon-btn" onclick="toggleNotifSound()" title="Notification sound: On">🔊</button>
+            <button type="button" id="dp-btn-push-hdr" class="dp-notif-icon-btn dp-notif-icon-active" onclick="toggleBrowserPushNotifications()" title="Push alerts enabled (click to disable)" style="display: none;">🔔</button>
+            <button type="button" class="dp-notif-icon-btn" onclick="closeNotificationsPanel()" title="Close" aria-label="Close notifications">✕</button>
         </div>
     </div>
 
-    <!-- Push, Sound & PWA Install Control Strip -->
-    <div style="padding: 8px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-card); display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;">
-        <div style="display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap;">
-            <button type="button" id="dp-btn-toggle-push" onclick="toggleBrowserPushNotifications()" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 99px; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-main); font-size: 11px; font-weight: 700; cursor: pointer;">
-                🔕 Enable Push
-            </button>
-            <button type="button" id="dp-btn-toggle-sound" onclick="toggleNotifSound()" title="Toggle notification sound" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 99px; border: 1px solid rgba(16,185,129,0.4); background: rgba(16,185,129,0.1); color: #059669; font-size: 11px; font-weight: 700; cursor: pointer;">
-                🔊 Sound
-            </button>
+    <!-- 2. Slim Filter & Quick Actions Bar -->
+    <div class="dp-notif-bar">
+        <div class="dp-notif-seg" role="tablist">
+            <button type="button" id="dp-ntab-all" class="dp-notif-seg-btn active" onclick="setNotifFilter('all')">All</button>
+            <button type="button" id="dp-ntab-unread" class="dp-notif-seg-btn" onclick="setNotifFilter('unread')">Unread</button>
         </div>
-        <button type="button" id="dp-btn-install-pwa" onclick="triggerPwaInstall()" style="display: none; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 99px; border: none; background: linear-gradient(135deg, #10b981, #059669); color: #ffffff; font-size: 11px; font-weight: 700; cursor: pointer;">
-            📲 Install App
+        <div class="dp-notif-bar-links">
+            <button type="button" id="dp-btn-mark-all" class="dp-notif-link-btn" onclick="markAllNotificationsRead()">Mark all read</button>
+            <span class="dp-notif-sep">·</span>
+            <button type="button" class="dp-notif-link-btn muted" onclick="clearReadNotifications()" title="Remove read notifications">Clear read</button>
+        </div>
+    </div>
+
+    <!-- 3. Notification Feed -->
+    <div id="dp-notif-list" class="dp-notif-list">
+        <div style="text-align: center; padding: 32px 16px; color: var(--text-muted); font-size: 12px;">Loading...</div>
+    </div>
+
+    <!-- 4. Smart Auto-Hiding Footer (Only visible when Push is off or PWA Install is available) -->
+    <div id="dp-notif-footer" class="dp-notif-footer" style="display: none;">
+        <button type="button" id="dp-btn-toggle-push" class="dp-notif-foot-btn" onclick="toggleBrowserPushNotifications()" style="display: none;">
+            <span>🔔</span><span>Enable Push</span>
+        </button>
+        <button type="button" id="dp-btn-install-pwa" class="dp-notif-foot-btn primary" onclick="triggerPwaInstall()" style="display: none;">
+            <span>📲</span><span>Install App</span>
         </button>
     </div>
-    <div id="dp-push-hint" style="display: none; padding: 6px 12px; font-size: 10.5px; color: var(--text-muted); background: rgba(245, 158, 11, 0.08); border-bottom: 1px solid var(--border-color); line-height: 1.35;"></div>
-
-    <!-- All / Unread Filter Strip -->
-    <div style="padding: 6px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-card-elevated); display: flex; align-items: center; justify-content: space-between; gap: 6px;">
-        <div style="display: inline-flex; gap: 4px;">
-            <button type="button" id="dp-ntab-all" onclick="setNotifFilter('all')" style="padding: 3px 9px; border-radius: 6px; border: none; background: #10b981; color: #ffffff; font-size: 11px; font-weight: 700; cursor: pointer;">All</button>
-            <button type="button" id="dp-ntab-unread" onclick="setNotifFilter('unread')" style="padding: 3px 9px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-muted); font-size: 11px; font-weight: 700; cursor: pointer;">Unread</button>
-        </div>
-        <button type="button" onclick="clearReadNotifications()" style="background: none; border: none; color: var(--text-muted); font-size: 11px; font-weight: 600; cursor: pointer; padding: 2px 5px;" title="Remove read notifications">🧹 Clear read</button>
-    </div>
-
-    <div id="dp-notif-list" style="flex: 1; overflow-y: auto; min-height: 120px;">
-        <div style="text-align: center; padding: 28px; color: var(--text-muted); font-size: 12px;">Loading...</div>
-    </div>
+    <div id="dp-push-hint" class="dp-notif-hint" style="display: none;"></div>
 </div>
 <style>
 @keyframes dpBellRing {
@@ -755,15 +757,316 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
     60% { transform: rotate(9deg); }
     80% { transform: rotate(-6deg); }
 }
+@keyframes dpNotifPop {
+    from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
 .dp-bell-ringing > span:first-child {
     display: inline-block;
     animation: dpBellRing 0.55s ease;
 }
+.dp-notif-panel {
+    position: fixed;
+    top: 12px;
+    left: 268px;
+    width: 380px;
+    max-width: calc(100vw - 24px);
+    max-height: min(82vh, 580px);
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    box-shadow: 0 20px 50px -10px rgba(15, 23, 42, 0.22), 0 4px 14px rgba(15, 23, 42, 0.08);
+    z-index: 10420;
+    flex-direction: column;
+    overflow: hidden;
+    animation: dpNotifPop 0.14s ease-out;
+}
+.dp-notif-hdr {
+    padding: 13px 14px 11px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--bg-card);
+}
+.dp-notif-hdr-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.dp-notif-title {
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.01em;
+}
+.dp-notif-hdr-count {
+    min-width: 20px;
+    height: 19px;
+    padding: 0 6px;
+    border-radius: 99px;
+    background: rgba(16, 185, 129, 0.14);
+    color: #059669;
+    font-size: 11px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.dp-notif-hdr-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.dp-notif-icon-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 13.5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.dp-notif-icon-btn:hover {
+    background: var(--bg-card-elevated);
+    color: var(--text-main);
+    border-color: var(--border-color);
+}
+.dp-notif-icon-btn.dp-notif-icon-active {
+    background: rgba(16, 185, 129, 0.1);
+    color: #059669;
+}
+.dp-notif-bar {
+    padding: 0 14px 10px 14px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--bg-card);
+}
+.dp-notif-seg {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 9px;
+    background: var(--bg-card-elevated);
+    border: 1px solid var(--border-color);
+    gap: 2px;
+}
+.dp-notif-seg-btn {
+    padding: 4px 10px;
+    border-radius: 7px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+}
+.dp-notif-seg-btn.active {
+    background: var(--bg-card);
+    color: var(--text-main);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+.dp-notif-bar-links {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.dp-notif-link-btn {
+    background: none;
+    border: none;
+    padding: 2px 3px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #059669;
+    cursor: pointer;
+    transition: opacity 0.12s ease;
+}
+.dp-notif-link-btn:hover {
+    text-decoration: underline;
+}
+.dp-notif-link-btn.muted {
+    color: var(--text-muted);
+    font-weight: 600;
+}
+.dp-notif-sep {
+    color: var(--border-color);
+    font-size: 12px;
+    user-select: none;
+}
+.dp-notif-list {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 120px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
+}
+.dp-notif-list::-webkit-scrollbar {
+    width: 5px;
+}
+.dp-notif-list::-webkit-scrollbar-track {
+    background: transparent;
+}
+.dp-notif-list::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.42);
+    border-radius: 99px;
+}
+.dp-notif-list::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.65);
+}
+.dp-notif-group-lbl {
+    padding: 7px 14px 5px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    background: var(--bg-card-elevated);
+    border-bottom: 1px solid var(--border-color);
+}
+.dp-notif-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border-color);
+    border-left: 3px solid transparent;
+    cursor: pointer;
+    transition: background 0.12s ease;
+}
+.dp-notif-row:last-child {
+    border-bottom: none;
+}
+.dp-notif-row.unread {
+    background: rgba(16, 185, 129, 0.055);
+    border-left-color: #10b981;
+}
+.dp-notif-row:hover {
+    background: var(--bg-card-elevated);
+}
+.dp-notif-ava {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 800;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+.dp-notif-content {
+    flex: 1;
+    min-width: 0;
+}
+.dp-notif-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+.dp-notif-row-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-main);
+    line-height: 1.35;
+    word-break: break-word;
+}
+.dp-notif-row.unread .dp-notif-row-title {
+    font-weight: 700;
+}
+.dp-notif-time-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+.dp-notif-time {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+.dp-notif-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #10b981;
+    flex-shrink: 0;
+}
+.dp-notif-body {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-word;
+}
+.dp-notif-footer {
+    padding: 9px 14px;
+    border-top: 1px solid var(--border-color);
+    background: var(--bg-card-elevated);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.dp-notif-foot-btn {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-main);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease;
+}
+.dp-notif-foot-btn:hover:not(:disabled) {
+    border-color: #10b981;
+    color: #059669;
+}
+.dp-notif-foot-btn.primary {
+    border: none;
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #ffffff;
+}
+.dp-notif-foot-btn.primary:hover {
+    filter: brightness(1.05);
+    color: #ffffff;
+}
+.dp-notif-hint {
+    padding: 7px 14px;
+    font-size: 10.5px;
+    color: var(--text-muted);
+    background: rgba(245, 158, 11, 0.08);
+    border-top: 1px solid var(--border-color);
+    line-height: 1.35;
+}
 @media (max-width: 1024px) {
-    #dp-notif-panel {
+    .dp-notif-panel {
         left: auto !important;
         right: 12px !important;
-        top: 60px !important;
+        top: 58px !important;
+        width: min(380px, calc(100vw - 24px));
     }
 }
 </style>

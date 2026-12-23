@@ -70,17 +70,9 @@
     function updateSoundToggleUi() {
         const btn = document.getElementById('dp-btn-toggle-sound');
         if (!btn) return;
-        if (soundEnabled) {
-            btn.textContent = '🔊 Sound';
-            btn.style.background = 'rgba(16,185,129,0.1)';
-            btn.style.borderColor = 'rgba(16,185,129,0.4)';
-            btn.style.color = '#059669';
-        } else {
-            btn.textContent = '🔇 Muted';
-            btn.style.background = 'var(--bg-card)';
-            btn.style.borderColor = 'var(--border-color)';
-            btn.style.color = 'var(--text-muted)';
-        }
+        btn.textContent = soundEnabled ? '🔊' : '🔇';
+        btn.title = soundEnabled ? 'Sound alerts: On (click to mute)' : 'Sound alerts: Muted (click to unmute)';
+        btn.classList.toggle('dp-notif-icon-active', soundEnabled);
     }
 
     window.toggleNotifSound = function () {
@@ -98,13 +90,8 @@
         const bAll = document.getElementById('dp-ntab-all');
         const bUn = document.getElementById('dp-ntab-unread');
         if (bAll && bUn) {
-            const setAct = (btn, act) => {
-                btn.style.background = act ? '#10b981' : 'var(--bg-card)';
-                btn.style.color = act ? '#ffffff' : 'var(--text-muted)';
-                btn.style.border = act ? 'none' : '1px solid var(--border-color)';
-            };
-            setAct(bAll, notifFilterMode === 'all');
-            setAct(bUn, notifFilterMode === 'unread');
+            bAll.classList.toggle('active', notifFilterMode === 'all');
+            bUn.classList.toggle('active', notifFilterMode === 'unread');
         }
         renderNotificationItems(cachedNotifItems);
     };
@@ -130,17 +117,31 @@
             .replace(/'/g, '&#039;');
     }
 
+    function stripLeadingEmoji(str) {
+        if (!str) return '';
+        // Strip leading emoji/symbol icons since the left badge already renders the category icon
+        return String(str).replace(/^[\s\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}]+/u, '').trim() || String(str);
+    }
+
     function timeAgoLabel(dtStr) {
         if (!dtStr) return '';
         const t = new Date(dtStr.replace(' ', 'T')).getTime();
         if (isNaN(t)) return dtStr;
         const diffSec = Math.max(0, Math.floor((Date.now() - t) / 1000));
-        if (diffSec < 45) return 'Just now';
-        if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
-        if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+        if (diffSec < 45) return 'Now';
+        if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
+        if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
         const days = Math.floor(diffSec / 86400);
-        if (days < 7) return `${days}d ago`;
+        if (days < 7) return `${days}d`;
         return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    }
+
+    function isTodayStr(dtStr) {
+        if (!dtStr) return false;
+        const d = new Date(dtStr.replace(' ', 'T'));
+        if (isNaN(d.getTime())) return false;
+        const now = new Date();
+        return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
     }
 
     function urlBase64ToUint8Array(base64String) {
@@ -179,6 +180,16 @@
                 b.style.display = 'none';
             }
         });
+        const hdrCount = document.getElementById('dp-notif-hdr-count');
+        if (hdrCount) {
+            hdrCount.textContent = notifUnreadCount > 99 ? '99+' : String(notifUnreadCount);
+            hdrCount.style.display = notifUnreadCount > 0 ? 'inline-flex' : 'none';
+        }
+        const markAllBtn = document.getElementById('dp-btn-mark-all');
+        if (markAllBtn) {
+            markAllBtn.style.opacity = notifUnreadCount > 0 ? '1' : '0.45';
+            markAllBtn.style.pointerEvents = notifUnreadCount > 0 ? 'auto' : 'none';
+        }
         // Update browser tab title with live unread count (like WhatsApp Web / Slack)
         document.title = notifUnreadCount > 0 ? `(${notifUnreadCount}) ${basePageTitle}` : basePageTitle;
         const bUn = document.getElementById('dp-ntab-unread');
@@ -196,12 +207,13 @@
         }
 
         const meta = typeIconMeta(item.type);
+        const cleanTitle = stripLeadingEmoji(item.title);
         const card = document.createElement('div');
         card.style.cssText = 'pointer-events: auto; cursor: pointer; display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border-color); border-left: 4px solid #10b981; box-shadow: 0 12px 32px rgba(0,0,0,0.22); transition: opacity 0.25s ease, transform 0.25s ease;';
         card.innerHTML = `
-            <div style="width: 30px; height: 30px; border-radius: 8px; background: ${meta.bg}; color: ${meta.col}; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; flex-shrink: 0;">${meta.icon}</div>
+            <div style="width: 32px; height: 32px; border-radius: 9px; background: ${meta.bg}; color: ${meta.col}; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; flex-shrink: 0;">${meta.icon}</div>
             <div style="flex: 1; min-width: 0;">
-                <div style="font-size: 12.5px; font-weight: 800; color: var(--text-main); line-height: 1.3;">${escNotif(item.title)}</div>
+                <div style="font-size: 12.5px; font-weight: 700; color: var(--text-main); line-height: 1.35;">${escNotif(cleanTitle)}</div>
                 ${item.body ? `<div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${escNotif(item.body)}</div>` : ''}
             </div>
             <button type="button" onclick="event.stopPropagation(); this.parentElement.remove();" style="background: none; border: none; color: var(--text-muted); font-size: 14px; cursor: pointer; padding: 0 2px;">✕</button>
@@ -249,36 +261,53 @@
 
         if (filtered.length === 0) {
             listEl.innerHTML = `
-                <div style="text-align: center; padding: 34px 16px; color: var(--text-muted);">
-                    <div style="font-size: 26px; margin-bottom: 6px;">🔔</div>
+                <div style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
+                    <div style="width: 44px; height: 44px; margin: 0 auto 10px; border-radius: 12px; background: var(--bg-card-elevated); display: flex; align-items: center; justify-content: center; font-size: 20px;">🔔</div>
                     <div style="font-size: 13px; font-weight: 700; color: var(--text-main);">${notifFilterMode === 'unread' ? 'No unread notifications' : 'All caught up'}</div>
-                    <div style="font-size: 11.5px; margin-top: 3px;">Mentions, approvals, revisions &amp; tasks will appear here.</div>
+                    <div style="font-size: 11.5px; margin-top: 3px; line-height: 1.4;">Mentions, approvals, revisions &amp; tasks will appear here.</div>
                 </div>
             `;
             return;
         }
 
-        listEl.innerHTML = filtered.map(n => {
+        const todayItems = [];
+        const earlierItems = [];
+        filtered.forEach(n => {
+            if (isTodayStr(n.created_at)) todayItems.push(n);
+            else earlierItems.push(n);
+        });
+        const showGroups = todayItems.length > 0 && earlierItems.length > 0;
+
+        const renderRow = (n) => {
             const meta = typeIconMeta(n.type);
             const unread = parseInt(n.is_read || 0, 10) === 0;
+            const cleanTitle = stripLeadingEmoji(n.title);
             const safeUrl = escNotif(n.link_url || 'index.php').replace(/'/g, "\\'");
             return `
-                <div onclick="openNotificationItem(${n.id}, '${safeUrl}')"
-                    style="display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border-color); cursor: pointer; background: ${unread ? 'rgba(16, 185, 129, 0.06)' : 'transparent'}; transition: background 0.12s ease;"
-                    onmouseover="this.style.background='var(--bg-card-elevated)'"
-                    onmouseout="this.style.background='${unread ? 'rgba(16, 185, 129, 0.06)' : 'transparent'}'">
-                    <div style="width: 32px; height: 32px; border-radius: 9px; background: ${meta.bg}; color: ${meta.col}; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; flex-shrink: 0; margin-top: 1px;">${meta.icon}</div>
-                    <div style="flex: 1; min-width: 0;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
-                            <div style="font-size: 12.5px; font-weight: ${unread ? '800' : '600'}; color: var(--text-main); line-height: 1.3;">${escNotif(n.title)}</div>
-                            ${unread ? '<span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981; flex-shrink: 0;"></span>' : ''}
+                <div class="dp-notif-row ${unread ? 'unread' : ''}" onclick="openNotificationItem(${n.id}, '${safeUrl}')">
+                    <div class="dp-notif-ava" style="background: ${meta.bg}; color: ${meta.col};">${meta.icon}</div>
+                    <div class="dp-notif-content">
+                        <div class="dp-notif-top">
+                            <div class="dp-notif-row-title">${escNotif(cleanTitle)}</div>
+                            <div class="dp-notif-time-wrap">
+                                <span class="dp-notif-time">${timeAgoLabel(n.created_at)}</span>
+                                ${unread ? '<span class="dp-notif-dot"></span>' : ''}
+                            </div>
                         </div>
-                        ${n.body ? `<div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${escNotif(n.body)}</div>` : ''}
-                        <div style="font-size: 10.5px; color: var(--text-muted); margin-top: 4px; opacity: 0.8;">${timeAgoLabel(n.created_at)}</div>
+                        ${n.body ? `<div class="dp-notif-body">${escNotif(n.body)}</div>` : ''}
                     </div>
                 </div>
             `;
-        }).join('');
+        };
+
+        let html = '';
+        if (showGroups) {
+            html += `<div class="dp-notif-group-lbl">Today</div>` + todayItems.map(renderRow).join('');
+            html += `<div class="dp-notif-group-lbl">Earlier</div>` + earlierItems.map(renderRow).join('');
+        } else {
+            html = filtered.map(renderRow).join('');
+        }
+        listEl.innerHTML = html;
     }
 
     async function pollUnreadNotifications() {
@@ -406,52 +435,65 @@
         }
     }
 
+    function syncNotifFooterVisibility() {
+        const footer = document.getElementById('dp-notif-footer');
+        const pushBtn = document.getElementById('dp-btn-toggle-push');
+        const installBtn = document.getElementById('dp-btn-install-pwa');
+        if (!footer) return;
+        const showPush = pushBtn && pushBtn.style.display !== 'none';
+        const showInstall = installBtn && installBtn.style.display !== 'none';
+        footer.style.display = (showPush || showInstall) ? 'flex' : 'none';
+    }
+
     function updatePushStatusUi(isSubscribedFromServer) {
         const btn = document.getElementById('dp-btn-toggle-push');
+        const hdrBtn = document.getElementById('dp-btn-push-hdr');
         const hint = document.getElementById('dp-push-hint');
         if (!btn) return;
 
         const supported = ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window) && isSecureForPush();
         if (!supported) {
+            if (hdrBtn) hdrBtn.style.display = 'none';
             btn.style.display = 'inline-flex';
-            btn.textContent = '🔒 Push Needs HTTPS';
+            btn.innerHTML = '<span>🔒</span><span>Push Needs HTTPS</span>';
             btn.disabled = true;
             btn.style.opacity = '0.65';
             if (hint) {
                 hint.style.display = 'block';
                 hint.textContent = 'In-app bell works now. Lock-screen PWA Push activates automatically over HTTPS or localhost.';
             }
+            syncNotifFooterVisibility();
             return;
         }
 
         if (Notification.permission === 'denied') {
+            if (hdrBtn) hdrBtn.style.display = 'none';
             btn.style.display = 'inline-flex';
-            btn.textContent = '🔕 Push Blocked';
+            btn.innerHTML = '<span>🔕</span><span>Push Blocked</span>';
             btn.disabled = false;
+            btn.style.opacity = '1';
             if (hint) {
                 hint.style.display = 'block';
                 hint.textContent = 'Notifications are blocked in Chrome site settings. Click the lock icon in the address bar to allow.';
             }
+            syncNotifFooterVisibility();
             return;
         }
 
-        const active = pushSubscribed;
-        btn.style.display = 'inline-flex';
-        btn.disabled = false;
-        btn.style.opacity = '1';
-        if (active) {
-            btn.textContent = '🔔 Push On';
-            btn.style.background = 'rgba(16, 185, 129, 0.14)';
-            btn.style.borderColor = 'rgba(16, 185, 129, 0.45)';
-            btn.style.color = '#059669';
+        if (pushSubscribed) {
+            // Hide footer CTA once enabled; keep subtle active bell toggle in header to disable anytime
+            btn.style.display = 'none';
+            if (hdrBtn) hdrBtn.style.display = 'inline-flex';
             if (hint) hint.style.display = 'none';
         } else {
-            btn.textContent = '🔕 Enable Push';
-            btn.style.background = 'var(--bg-card)';
-            btn.style.borderColor = 'var(--border-color)';
-            btn.style.color = 'var(--text-main)';
+            if (hdrBtn) hdrBtn.style.display = 'none';
+            btn.style.display = 'inline-flex';
+            btn.disabled = false;
+            btn.style.opacity = '1';
+            btn.innerHTML = '<span>🔔</span><span>Enable Push</span>';
             if (hint) hint.style.display = 'none';
         }
+        syncNotifFooterVisibility();
     }
 
     window.toggleBrowserPushNotifications = async function () {
@@ -540,12 +582,14 @@
         deferredInstallPrompt = e;
         const btn = document.getElementById('dp-btn-install-pwa');
         if (btn) btn.style.display = 'inline-flex';
+        syncNotifFooterVisibility();
     });
 
     window.addEventListener('appinstalled', () => {
         deferredInstallPrompt = null;
         const btn = document.getElementById('dp-btn-install-pwa');
         if (btn) btn.style.display = 'none';
+        syncNotifFooterVisibility();
     });
 
     window.triggerPwaInstall = async function () {
@@ -556,16 +600,21 @@
             deferredInstallPrompt = null;
             const btn = document.getElementById('dp-btn-install-pwa');
             if (btn) btn.style.display = 'none';
+            syncNotifFooterVisibility();
         }
     };
 
-    // Close notification dropdown on outside click
+    // Close notification dropdown on outside click or Escape
     document.addEventListener('mousedown', (e) => {
         if (!notifPanelOpen) return;
         const panel = document.getElementById('dp-notif-panel');
         if (panel && !panel.contains(e.target) && !e.target.closest('.dp-notif-trigger')) {
             closeNotificationsPanel();
         }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && notifPanelOpen) closeNotificationsPanel();
     });
 
     // Unlock Web Audio cleanly on first user interaction so notification chime always plays
