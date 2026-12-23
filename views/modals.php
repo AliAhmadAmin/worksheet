@@ -5,68 +5,88 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
 ?>
     <!-- MODAL: ASSIGN NEW TASK -->
     <div id="assign-task-modal" class="modal-overlay">
-        <div class="modal-card modal-card-lg" style="max-width: 650px;">
-            <div class="modal-header">
-                <div>
-                    <h3 style="display: flex; align-items: center; gap: 8px;">🎯 Assign Task to Employee</h3>
-                    <p style="font-size: 12px; color: var(--text-muted); margin: 2px 0 0 0;">Assign tasks directly to departmental staff with instant WhatsApp notification.</p>
+        <div class="modal-card modal-card-lg" style="max-width: 620px; border-radius: 16px; overflow: hidden;">
+            <div class="modal-header" style="padding: 16px 20px; background: var(--bg-card-elevated); border-bottom: 1px solid var(--border-color);">
+                <div style="display: flex; align-items: center; gap: 11px;">
+                    <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(16, 185, 129, 0.14); color: #059669; display: flex; align-items: center; justify-content: center; font-size: 19px; flex-shrink: 0;">🎯</div>
+                    <div>
+                        <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: var(--text-main); line-height: 1.2;">Assign Task</h3>
+                        <p style="font-size: 11.5px; color: var(--text-muted); margin: 2px 0 0 0;">Dispatch directly to staff with instant portal &amp; WhatsApp alert.</p>
+                    </div>
                 </div>
                 <button type="button" class="btn-modal-close" onclick="closeModal('assign-task-modal')">✕</button>
             </div>
             <form id="assign-task-form" onsubmit="handleCreateTaskSubmit(event)">
-                <div class="modal-body" style="gap: 14px;">
+                <div class="modal-body" style="padding: 18px 20px; gap: 14px;">
 
-                    <!-- Assign to Employee (Searchable with Avatar like Dashboard) -->
-                    <div class="form-group">
-                        <label class="form-label">Assign To Employee (Search Name or Code e.g. DP1114) *</label>
-                        <div style="display: flex; align-items: center; gap: 10px; margin-top: 4px;">
-                            <div id="assign-task-emp-avatar" class="admin-inspector-avatar" style="width: 38px; height: 38px; font-size: 16px;">👤</div>
-                            <div class="searchable-dropdown-wrapper" id="assign-task-emp-search-wrapper" style="position: relative; flex: 1;">
-                                <button type="button" id="assign-task-emp-dropdown-btn" class="input-control" style="font-weight: 700; font-size: 13.5px; padding: 8px 12px; width: 100%; border-color: var(--primary); background: var(--bg-card); cursor: pointer; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleAssignTaskEmpDropdown()">
-                                    <span id="assign-task-emp-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">-- Select Employee --</span>
-                                    <span style="font-size: 10px; color: var(--text-muted);">▼</span>
-                                </button>
-                                <input type="hidden" id="assign-task-emp-select" value="" required>
+                    <!-- Row 1: Employee Picker + Task Start Date & Time -->
+                    <style>
+                        .assign-task-top-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+                        @media (max-width: 600px) { .assign-task-top-row { grid-template-columns: 1fr; } }
+                    </style>
+                    <div class="assign-task-top-row">
+                        <!-- Assign to Employee -->
+                        <div class="form-group" style="margin: 0;">
+                            <label class="form-label" style="font-size: 11px; font-weight: 800; letter-spacing: 0.03em; margin-bottom: 5px;">ASSIGN TO EMPLOYEE *</label>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <div id="assign-task-emp-avatar" class="admin-inspector-avatar" style="width: 38px; height: 38px; font-size: 15px; flex-shrink: 0;">👤</div>
+                                <div class="searchable-dropdown-wrapper" id="assign-task-emp-search-wrapper" style="position: relative; flex: 1; min-width: 0;">
+                                    <button type="button" id="assign-task-emp-dropdown-btn" class="input-control" style="font-weight: 700; font-size: 13px; padding: 0 11px; height: 38px; width: 100%; border-color: var(--primary); background: var(--bg-card); cursor: pointer; border-radius: 9px; display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left;" onclick="toggleAssignTaskEmpDropdown()">
+                                        <span id="assign-task-emp-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">-- Select Employee --</span>
+                                        <span style="font-size: 10px; color: var(--text-muted); flex-shrink: 0;">▼</span>
+                                    </button>
+                                    <input type="hidden" id="assign-task-emp-select" value="" required>
 
-                                <!-- Floating Search Dropdown Menu -->
-                                <div id="assign-task-emp-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 1050; padding: 8px; text-align: left;">
-                                    <div style="padding-bottom: 6px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px;">
-                                        <input type="text" id="assign-task-emp-search-input" class="input-control" placeholder="🔍 Search employee by Code (DP1114), name, team..." style="width: 100%; padding: 6px 10px; font-size: 12.5px;" oninput="filterAssignTaskEmpDropdown(this.value)" autocomplete="off">
-                                    </div>
-                                    <div id="assign-task-emp-dropdown-list" style="max-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;">
-                                        <!-- Populated dynamically -->
+                                    <!-- Floating Search Dropdown Menu -->
+                                    <div id="assign-task-emp-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; min-width: 260px; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 1050; padding: 8px; text-align: left;">
+                                        <div style="padding-bottom: 6px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px;">
+                                            <input type="text" id="assign-task-emp-search-input" class="input-control" placeholder="🔍 Name, code (DP1114), dept..." style="width: 100%; padding: 6px 10px; font-size: 12.5px;" oninput="filterAssignTaskEmpDropdown(this.value)" autocomplete="off">
+                                        </div>
+                                        <div id="assign-task-emp-dropdown-list" style="max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;">
+                                            <!-- Populated dynamically -->
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
+
+                        <!-- Task Start Date & Time (Auto-fills current date & time, editable manually or via quick pills) -->
+                        <div class="form-group" style="margin: 0;">
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px;">
+                                <label for="assign-task-start-date" class="form-label" style="font-size: 11px; font-weight: 800; letter-spacing: 0.03em; margin: 0;">START DATE &amp; TIME *</label>
+                                <div style="display: inline-flex; gap: 4px;">
+                                    <button type="button" onclick="setAssignTaskStartDate(0)" style="padding: 1px 6px; border-radius: 5px; border: 1px solid rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.1); color: #059669; font-size: 10px; font-weight: 700; cursor: pointer;">Now</button>
+                                    <button type="button" onclick="setAssignTaskStartDate(1)" style="padding: 1px 6px; border-radius: 5px; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-muted); font-size: 10px; font-weight: 700; cursor: pointer;" title="Tomorrow at 10:00 AM">Tomorrow</button>
+                                </div>
+                            </div>
+                            <input type="datetime-local" id="assign-task-start-date" class="input-control" value="<?= date('Y-m-d\TH:i') ?>" required style="height: 38px; padding: 0 9px; font-size: 12.5px; font-weight: 700; border-radius: 9px; width: 100%;">
+                        </div>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label">Task Title / Output Name *</label>
-                        <input type="text" id="assign-task-title" class="input-control" placeholder="e.g. Create 10 Reels on Breaking News" required>
+                    <!-- Row 2: Task Title -->
+                    <div class="form-group" style="margin: 0;">
+                        <label for="assign-task-title" class="form-label" style="font-size: 11px; font-weight: 800; letter-spacing: 0.03em; margin-bottom: 5px;">TASK TITLE *</label>
+                        <input type="text" id="assign-task-title" class="input-control" placeholder="e.g. Create 10 Reels on Breaking News" required style="height: 40px; font-size: 13.5px; font-weight: 600; border-radius: 9px;">
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label">Path / Link (Local Folder or Web URL)</label>
-                        <input type="text" id="assign-task-link" class="input-control" placeholder="e.g. C:\xampp\htdocs\Worksheet or D:\Footage\Episode 10" oninput="this.value = this.value.replace(/^[&quot;']+|[&quot;']+$/g, '').trim()" style="font-family: 'JetBrains Mono', monospace; font-size: 12.5px;">
+                    <!-- Row 3: Instructions -->
+                    <div class="form-group" style="margin: 0;">
+                        <label for="assign-task-desc" class="form-label" style="font-size: 11px; font-weight: 800; letter-spacing: 0.03em; margin-bottom: 5px;">INSTRUCTIONS / NOTES</label>
+                        <textarea id="assign-task-desc" class="form-textarea" placeholder="Specific guidelines, format, or deliverables..." rows="3" style="border-radius: 9px; font-size: 13px; resize: vertical;"></textarea>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label">Instructions / Description</label>
-                        <textarea id="assign-task-desc" class="form-textarea" placeholder="Specific guidelines, format, or tags..." rows="3"></textarea>
-                    </div>
-
-                    <!-- WhatsApp Notification Toggle -->
-                    <div style="display: flex; align-items: center; justify-content: space-between; background: var(--bg-card-elevated); padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
-                        <label for="assign-task-send-wa" style="font-size: 12.5px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 8px; cursor: pointer; margin: 0;">
-                            <span>💬</span> <span>Notify Employee via WhatsApp (OrbitSend)</span>
-                        </label>
-                        <input type="checkbox" id="assign-task-send-wa" checked style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--primary);">
+                    <!-- Row 4: Path / Link -->
+                    <div class="form-group" style="margin: 0;">
+                        <label for="assign-task-link" class="form-label" style="font-size: 11px; font-weight: 800; letter-spacing: 0.03em; margin-bottom: 5px;">PATH / LINK <span style="font-weight: 500; opacity: 0.7; text-transform: none;">(optional — folder or URL)</span></label>
+                        <div style="position: relative; display: flex; align-items: center; width: 100%;">
+                            <span style="position: absolute; left: 11px; font-size: 13px; opacity: 0.7; pointer-events: none;">🔗</span>
+                            <input type="text" id="assign-task-link" class="input-control" placeholder="D:\Footage\Episode 10 or https://..." oninput="this.value = this.value.replace(/^[&quot;']+|[&quot;']+$/g, '').trim()" style="width: 100%; padding-left: 32px; height: 38px; border-radius: 9px; font-family: 'JetBrains Mono', monospace; font-size: 12px;">
+                        </div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline" onclick="closeModal('assign-task-modal')">Cancel</button>
-                    <button type="submit" class="btn btn-primary" style="font-weight: 700; padding: 9px 20px;">🚀 Assign Task</button>
+                <div class="modal-footer" style="padding: 13px 20px; background: var(--bg-card-elevated); border-top: 1px solid var(--border-color); gap: 8px;">
+                    <button type="button" class="btn btn-outline" onclick="closeModal('assign-task-modal')" style="border-radius: 9px; padding: 8px 16px;">Cancel</button>
+                    <button type="submit" class="btn btn-primary" style="font-weight: 700; padding: 8px 20px; border-radius: 9px;">🚀 Assign Task</button>
                 </div>
             </form>
         </div>
@@ -213,13 +233,19 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                         <input type="text" id="edit-task-link" class="input-control" placeholder="e.g. C:\xampp\htdocs\Worksheet or https://drive.google.com/..." oninput="this.value = this.value.replace(/^[&quot;']+|[&quot;']+$/g, '').trim()" style="font-family: 'JetBrains Mono', monospace; font-size: 12.5px;">
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label">Status</label>
-                        <select id="edit-task-status" class="input-control" style="padding: 7px 12px; font-weight: 600;">
-                            <option value="pending">⏳ Pending</option>
-                            <option value="in_progress">⚡ In Progress</option>
-                            <option value="completed">✅ Completed</option>
-                        </select>
+                    <div style="display: grid; grid-template-columns: 1.35fr 1fr; gap: 12px;">
+                        <div class="form-group" style="margin: 0;">
+                            <label class="form-label">Start Date &amp; Time</label>
+                            <input type="datetime-local" id="edit-task-start-date" class="input-control" style="padding: 7px 9px; font-weight: 700; font-size: 12.5px;">
+                        </div>
+                        <div class="form-group" style="margin: 0;">
+                            <label class="form-label">Status</label>
+                            <select id="edit-task-status" class="input-control" style="padding: 7px 12px; font-weight: 600;">
+                                <option value="pending">⏳ Pending</option>
+                                <option value="in_progress">⚡ In Progress</option>
+                                <option value="completed">✅ Completed</option>
+                            </select>
+                        </div>
                     </div>
 
                     <!-- Timestamps Log Display -->
@@ -276,7 +302,11 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                     <div id="view-task-link" style="margin-top: 4px;">—</div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px; padding: 10px 12px; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; font-size: 12px; padding: 10px 12px; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+                    <div>
+                        <span style="color: var(--text-muted); font-weight: 600;">📅 Start Date:</span>
+                        <div id="view-task-start-date" style="font-weight: 700; color: #059669; font-family: 'JetBrains Mono', monospace; margin-top: 2px;">—</div>
+                    </div>
                     <div>
                         <span style="color: var(--text-muted); font-weight: 600;">🕒 Assigned:</span>
                         <div id="view-task-created-at" style="font-weight: 700; color: var(--text-main); font-family: 'JetBrains Mono', monospace; margin-top: 2px;">—</div>
@@ -337,7 +367,7 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                             <tr>
                                 <th style="text-align: left; padding-left: 18px;">Task &amp; Details</th>
                                 <th style="width: 1%; white-space: nowrap;">Assigned By</th>
-                                <th style="width: 1%; white-space: nowrap;">Assigned</th>
+                                <th style="width: 1%; white-space: nowrap;">Start Date</th>
                                 <th style="width: 1%; white-space: nowrap;">Completed</th>
                                 <th style="width: 1%; white-space: nowrap;">Status</th>
                                 <th style="width: 1%; white-space: nowrap; text-align: right; padding-right: 18px;">Actions</th>

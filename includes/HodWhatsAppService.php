@@ -233,7 +233,7 @@ class HodWhatsAppService {
         $deptDisplay = !empty($task['dept_name']) ? $task['dept_name'] : ($task['department'] ?: 'Production');
         $hodDisplay = !empty($task['hod_name']) ? $task['hod_name'] : 'Head of Department';
         $assignedAt = date('d-M-Y h:i A', strtotime($task['created_at'] ?: 'now'));
-        $dueDateDisplay = !empty($task['due_date']) ? date('d-M-Y', strtotime($task['due_date'])) : 'Today / Urgent';
+        $startDateDisplay = !empty($task['start_date']) ? date('d-M-Y h:i A', strtotime($task['start_date'])) : $assignedAt;
 
         $msgLines = [];
         $msgLines[] = "🎯 *NEW TASK ASSIGNMENT*";
@@ -251,7 +251,7 @@ class HodWhatsAppService {
             $msgLines[] = "📝 *Instructions:*\n" . $task['description'];
         }
 
-        $msgLines[] = "📅 *Due Date:* " . $dueDateDisplay;
+        $msgLines[] = "📅 *Start Date:* " . $startDateDisplay;
         $msgLines[] = "⏰ *Assigned At:* " . $assignedAt;
         $msgLines[] = "━━━━━━━━━━━━━━━━━━━━";
         $msgLines[] = "_Discover Pakistan TV - Worksheet System_";

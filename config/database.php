@@ -805,6 +805,8 @@ function migratePermissionsSchema($pdo) {
         try { $pdo->exec("ALTER TABLE tasks ADD COLUMN whatsapp_status VARCHAR(100) NULL"); } catch (Exception $e) {}
         try { $pdo->exec("ALTER TABLE tasks ADD COLUMN task_image VARCHAR(255) NULL"); } catch (Exception $e) {}
         try { $pdo->exec("ALTER TABLE tasks ADD COLUMN emp_code VARCHAR(50) NULL"); } catch (Exception $e) {}
+        try { $pdo->exec("ALTER TABLE tasks ADD COLUMN start_date DATETIME NULL AFTER created_at"); } catch (Exception $e) {}
+        try { $pdo->exec("ALTER TABLE tasks MODIFY COLUMN start_date DATETIME NULL"); } catch (Exception $e) {}
 
         // Digital Team: Fresh Programs & Episode Breakdown Pipeline
         $pdo->exec("

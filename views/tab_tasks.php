@@ -131,7 +131,7 @@
                             <tr>
                                 <th style="width: 1%; white-space: nowrap; min-width: 175px;" id="th-task-person">Assigned To</th>
                                 <th style="text-align: left;">Task &amp; Details</th>
-                                <th style="width: 1%; white-space: nowrap;">Assigned</th>
+                                <th style="width: 1%; white-space: nowrap;">Start Date</th>
                                 <th style="width: 1%; white-space: nowrap;">Completed</th>
                                 <th style="width: 1%; white-space: nowrap;">Status</th>
                                 <th style="width: 1%; white-space: nowrap; text-align: right;" id="th-task-actions">Actions</th>

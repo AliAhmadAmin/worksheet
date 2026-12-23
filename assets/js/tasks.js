@@ -819,6 +819,35 @@ function selectEditTaskEmpFromDropdown(empId) {
     renderEditTaskEmpDropdownList(AppState.employees);
 }
 
+function formatDateToDateTimeLocal(dateObj) {
+    const d = dateObj instanceof Date ? dateObj : new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function toDateTimeLocalValue(rawStr, fallbackStr) {
+    const src = (rawStr && /^\d{4}-\d{2}-\d{2}/.test(String(rawStr)))
+        ? String(rawStr)
+        : (fallbackStr ? String(fallbackStr) : '');
+    if (!src) return formatDateToDateTimeLocal(new Date());
+    const clean = src.trim().replace(' ', 'T');
+    if (clean.length >= 16) return clean.substring(0, 16);
+    if (clean.length === 10) return clean + 'T10:00';
+    return formatDateToDateTimeLocal(new Date());
+}
+
+function setAssignTaskStartDate(offsetDays = 0) {
+    const input = document.getElementById('assign-task-start-date');
+    if (!input) return;
+    const d = new Date();
+    const delta = parseInt(offsetDays, 10) || 0;
+    if (delta !== 0) {
+        d.setDate(d.getDate() + delta);
+        d.setHours(10, 0, 0, 0);
+    }
+    input.value = formatDateToDateTimeLocal(d);
+}
+
 // Admin Task Creation Modal & Actions
 async function openAssignTaskModal(preSelectedEmpId = null) {
     const employees = await getAssignableEmployees();
@@ -837,6 +866,9 @@ async function openAssignTaskModal(preSelectedEmpId = null) {
     const linkInput = document.getElementById('assign-task-link');
     if (linkInput) linkInput.value = '';
 
+    const startInput = document.getElementById('assign-task-start-date');
+    if (startInput) startInput.value = formatDateToDateTimeLocal(new Date());
+
     const dateInput = document.getElementById('assign-task-due-date');
     if (dateInput) dateInput.value = formatDateToYMD(new Date());
 
@@ -852,6 +884,7 @@ async function openAssignTaskModal(preSelectedEmpId = null) {
     renderAssignTaskEmpDropdownList(employees);
     clearTaskImageScan();
     openModal('assign-task-modal');
+    setTimeout(() => titleInput?.focus(), 60);
 }
 
 async function handleCreateTaskSubmit(e) {
@@ -862,7 +895,8 @@ async function handleCreateTaskSubmit(e) {
     const desc = document.getElementById('assign-task-desc')?.value;
     const rawLink = document.getElementById('assign-task-link')?.value || '';
     const cleanLink = sanitizePathString(rawLink);
-    const sendWa = document.getElementById('assign-task-send-wa')?.checked ? 1 : 0;
+    const startDate = document.getElementById('assign-task-start-date')?.value || formatDateToDateTimeLocal(new Date());
+    const sendWa = 1;
 
     if (!empId || !title) {
         showToast("Please select an employee and enter a task title.", "error");
@@ -879,6 +913,7 @@ async function handleCreateTaskSubmit(e) {
                 title: title,
                 description: desc,
                 link: cleanLink,
+                start_date: startDate,
                 send_whatsapp: sendWa
             })
         });
@@ -919,6 +954,10 @@ function openEditTaskModal(taskId) {
     document.getElementById('edit-task-desc').value = task.description || '';
     document.getElementById('edit-task-link').value = sanitizePathString(task.link);
     document.getElementById('edit-task-status').value = task.status || 'pending';
+    const editStartEl = document.getElementById('edit-task-start-date');
+    if (editStartEl) {
+        editStartEl.value = toDateTimeLocalValue(task.start_date, task.created_at);
+    }
 
     // Set Timestamps Display
     const createdAtFormatted = formatTaskDateTime(task.created_at);
@@ -959,6 +998,7 @@ async function handleEditTaskSubmit(e) {
     const rawLink = document.getElementById('edit-task-link')?.value || '';
     const cleanLink = sanitizePathString(rawLink);
     const status = document.getElementById('edit-task-status')?.value || 'pending';
+    const startDate = document.getElementById('edit-task-start-date')?.value || '';
 
     if (!taskId || !empId || !title) {
         showToast("Please select an employee and enter a task title.", "error");
@@ -976,6 +1016,7 @@ async function handleEditTaskSubmit(e) {
                 title: title,
                 description: desc,
                 link: cleanLink,
+                start_date: startDate,
                 status: status
             })
         });
@@ -1002,6 +1043,7 @@ function openViewTaskModal(taskId) {
     const statusBadgeEl = document.getElementById('view-task-status-badge');
     const descEl = document.getElementById('view-task-desc');
     const linkEl = document.getElementById('view-task-link');
+    const startEl = document.getElementById('view-task-start-date');
     const createdEl = document.getElementById('view-task-created-at');
     const completedEl = document.getElementById('view-task-completed-at');
     const editBtn = document.getElementById('view-task-edit-btn');
@@ -1020,9 +1062,11 @@ function openViewTaskModal(taskId) {
     if (descEl) descEl.textContent = task.description ? task.description : 'No description provided.';
     if (linkEl) linkEl.innerHTML = task.link ? renderPathLinkHtml(task.link, false) : '<span style="color: var(--text-dim); font-size: 12px;">No path or link attached</span>';
 
+    const shortStart = formatTaskDateTimeShort(task.start_date || task.created_at);
     const shortCreated = formatTaskDateTimeShort(task.created_at);
     const shortCompleted = formatTaskDateTimeShort(task.completed_at);
 
+    if (startEl) startEl.textContent = shortStart ? shortStart.full : '—';
     if (createdEl) createdEl.textContent = shortCreated ? shortCreated.full : '—';
     if (completedEl) {
         if (task.status === 'completed' && shortCompleted) {
@@ -1141,12 +1185,20 @@ function renderTeamTaskDashboard(tasks) {
     const statusFilter = document.getElementById('task-filter-status')?.value || '';
     const q = TaskState.searchQuery;
 
-    // Calculate task counts per employee
+    // Calculate task counts & latest task timestamp per employee
     empList = empList.map(emp => {
         const empTasks = (tasks || []).filter(t => t.assigned_to == emp.id);
         const pending = empTasks.filter(t => t.status === 'pending').length;
         const progress = empTasks.filter(t => t.status === 'in_progress').length;
         const completed = empTasks.filter(t => t.status === 'completed').length;
+        let latestTaskTs = 0;
+        let latestTaskId = 0;
+        empTasks.forEach(t => {
+            const ts = t.created_at ? new Date(String(t.created_at).replace(' ', 'T')).getTime() : 0;
+            const tid = parseInt(t.id || 0, 10);
+            if (!isNaN(ts) && ts > latestTaskTs) latestTaskTs = ts;
+            if (tid > latestTaskId) latestTaskId = tid;
+        });
         return {
             ...emp,
             tasks: empTasks,
@@ -1154,7 +1206,9 @@ function renderTeamTaskDashboard(tasks) {
             pendingCount: pending,
             progressCount: progress,
             completedCount: completed,
-            activeCount: pending + progress
+            activeCount: pending + progress,
+            latestTaskTs,
+            latestTaskId
         };
     });
 
@@ -1184,10 +1238,10 @@ function renderTeamTaskDashboard(tasks) {
         });
     }
 
-    // Sort: Active tasks descending, then total tasks, then name
+    // Sort: Latest assigned task first (newest top -> oldest bottom)
     empList.sort((a, b) => {
-        if (b.activeCount !== a.activeCount) return b.activeCount - a.activeCount;
-        if (b.totalCount !== a.totalCount) return b.totalCount - a.totalCount;
+        if (b.latestTaskTs !== a.latestTaskTs) return b.latestTaskTs - a.latestTaskTs;
+        if (b.latestTaskId !== a.latestTaskId) return b.latestTaskId - a.latestTaskId;
         return (a.name || '').localeCompare(b.name || '');
     });
 
@@ -1402,9 +1456,11 @@ function refreshPersonTasksModal(empId) {
         const tr = document.createElement('tr');
         const isCompleted = t.status === 'completed';
         const isInProgress = t.status === 'in_progress';
-        const assignedShort = formatTaskDateTimeShort(t.created_at);
+        const effectiveStart = t.start_date || t.created_at;
+        const startShort = formatTaskDateTimeShort(effectiveStart);
         const completedShort = formatTaskDateTimeShort(t.completed_at);
-        const durationStr = isCompleted ? formatDurationTaken(t.created_at, t.completed_at) : '';
+        const durationStr = isCompleted ? formatDurationTaken(effectiveStart, t.completed_at) : '';
+        const hasCustomStart = !!(t.start_date && t.created_at && String(t.start_date).substring(0, 16) !== String(t.created_at).substring(0, 16));
 
         if (isCompleted) {
             tr.style.background = 'rgba(16, 185, 129, 0.025)';
@@ -1440,10 +1496,10 @@ function refreshPersonTasksModal(empId) {
                 ${assignerDept ? `<div style="font-size: 10.5px; color: var(--text-muted);">${escapeHtml(assignerDept)}</div>` : ''}
             </td>
             <td style="white-space: nowrap; vertical-align: middle; padding: 10px 10px;">
-                ${assignedShort ? `
+                ${startShort ? `
                     <div style="line-height: 1.3;">
-                        <div style="font-weight: 700; font-size: 12px; color: var(--text-main);">${escapeHtml(assignedShort.date)}</div>
-                        <div style="font-size: 10.5px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">${escapeHtml(assignedShort.time)}</div>
+                        <div style="font-weight: 700; font-size: 12px; color: ${hasCustomStart ? '#059669' : 'var(--text-main)'};">${escapeHtml(startShort.date)}</div>
+                        <div style="font-size: 10.5px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">${escapeHtml(startShort.time)}</div>
                     </div>
                 ` : `<span style="color: var(--text-dim); font-size: 12px;">—</span>`}
             </td>
@@ -1544,9 +1600,11 @@ function renderAdminTaskList(tasks) {
         const tr = document.createElement('tr');
         const isCompleted = t.status === 'completed';
         const isInProgress = t.status === 'in_progress';
-        const assignedShort = formatTaskDateTimeShort(t.created_at);
+        const effectiveStart = t.start_date || t.created_at;
+        const startShort = formatTaskDateTimeShort(effectiveStart);
         const completedShort = formatTaskDateTimeShort(t.completed_at);
-        const durationStr = isCompleted ? formatDurationTakenList(t.created_at, t.completed_at) : '';
+        const durationStr = isCompleted ? formatDurationTakenList(effectiveStart, t.completed_at) : '';
+        const hasCustomStart = !!(t.start_date && t.created_at && String(t.start_date).substring(0, 16) !== String(t.created_at).substring(0, 16));
 
         if (isCompleted) {
             tr.style.background = 'rgba(16, 185, 129, 0.025)';
@@ -1613,10 +1671,10 @@ function renderAdminTaskList(tasks) {
                 ${t.link ? `<div style="margin-top: 5px;">${renderPathLinkHtml(t.link, false)}</div>` : ''}
             </td>
             <td style="vertical-align: middle; white-space: nowrap;">
-                ${assignedShort ? `
+                ${startShort ? `
                     <div style="line-height: 1.3;">
-                        <div style="font-weight: 700; font-size: 12px; color: var(--text-main);">${escapeHtml(assignedShort.date)}</div>
-                        <div style="font-size: 10.5px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">${escapeHtml(assignedShort.time)}</div>
+                        <div style="font-weight: 700; font-size: 12px; color: ${hasCustomStart ? '#059669' : 'var(--text-main)'};">${escapeHtml(startShort.date)}</div>
+                        <div style="font-size: 10.5px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">${escapeHtml(startShort.time)}</div>
                     </div>
                 ` : `<span style="color: var(--text-dim); font-size: 12px;">—</span>`}
             </td>

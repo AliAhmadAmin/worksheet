@@ -11,6 +11,23 @@ require_once __DIR__ . '/../includes/notifications_helper.php';
 require_once __DIR__ . '/../includes/HodWhatsAppService.php';
 
 $pdo = getDbConnection();
+try { $pdo->exec("ALTER TABLE tasks ADD COLUMN start_date DATETIME NULL AFTER created_at"); } catch (Exception $e) {}
+try { $pdo->exec("ALTER TABLE tasks MODIFY COLUMN start_date DATETIME NULL"); } catch (Exception $e) {}
+
+function parseTaskStartDateTime($raw, $fallbackNow = true) {
+    $raw = trim((string)$raw);
+    if ($raw !== '') {
+        $norm = str_replace('T', ' ', $raw);
+        if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/', $norm)) {
+            return strlen($norm) === 16 ? ($norm . ':00') : $norm;
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $norm)) {
+            return $norm . ' ' . date('H:i:s');
+        }
+    }
+    return $fallbackNow ? date('Y-m-d H:i:s') : null;
+}
+
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 
 $data = [];
@@ -115,14 +132,14 @@ switch ($action) {
             }
 
             if (!empty($dateFrom) && !empty($dateTo)) {
-                $baseWhere .= " AND DATE(t.created_at) BETWEEN ? AND ?";
+                $baseWhere .= " AND DATE(COALESCE(t.start_date, t.created_at)) BETWEEN ? AND ?";
                 $baseParams[] = $dateFrom;
                 $baseParams[] = $dateTo;
             } elseif (!empty($dateFrom)) {
-                $baseWhere .= " AND DATE(t.created_at) >= ?";
+                $baseWhere .= " AND DATE(COALESCE(t.start_date, t.created_at)) >= ?";
                 $baseParams[] = $dateFrom;
             } elseif (!empty($dateTo)) {
-                $baseWhere .= " AND DATE(t.created_at) <= ?";
+                $baseWhere .= " AND DATE(COALESCE(t.start_date, t.created_at)) <= ?";
                 $baseParams[] = $dateTo;
             }
 
@@ -175,7 +192,7 @@ switch ($action) {
                 LEFT JOIN departments adep ON a.department_id = adep.id
                 LEFT JOIN departments d ON t.department_id = d.id
                 WHERE {$taskWhere}
-                ORDER BY CASE t.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END, t.created_at DESC
+                ORDER BY t.created_at DESC, t.id DESC
             ";
 
             $stmt = $pdo->prepare($sql);
@@ -187,14 +204,14 @@ switch ($action) {
             $baseParams = [$currentUserId];
 
             if (!empty($dateFrom) && !empty($dateTo)) {
-                $baseWhere .= " AND DATE(t.created_at) BETWEEN ? AND ?";
+                $baseWhere .= " AND DATE(COALESCE(t.start_date, t.created_at)) BETWEEN ? AND ?";
                 $baseParams[] = $dateFrom;
                 $baseParams[] = $dateTo;
             } elseif (!empty($dateFrom)) {
-                $baseWhere .= " AND DATE(t.created_at) >= ?";
+                $baseWhere .= " AND DATE(COALESCE(t.start_date, t.created_at)) >= ?";
                 $baseParams[] = $dateFrom;
             } elseif (!empty($dateTo)) {
-                $baseWhere .= " AND DATE(t.created_at) <= ?";
+                $baseWhere .= " AND DATE(COALESCE(t.start_date, t.created_at)) <= ?";
                 $baseParams[] = $dateTo;
             }
 
@@ -239,7 +256,7 @@ switch ($action) {
                 LEFT JOIN departments adep ON a.department_id = adep.id
                 LEFT JOIN departments d ON t.department_id = d.id
                 WHERE {$taskWhere}
-                ORDER BY CASE t.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END, t.created_at DESC
+                ORDER BY t.created_at DESC, t.id DESC
             ";
 
             $stmt = $pdo->prepare($sql);
@@ -274,6 +291,7 @@ switch ($action) {
         $link = trim($rawLink, " \t\n\r\0\x0B\"'");
         $contentType = trim($data['content_type'] ?? 'General');
         $priority = $data['priority'] ?? 'medium';
+        $startDate = parseTaskStartDateTime($data['start_date'] ?? '', true);
         $dueDate = !empty($data['due_date']) ? $data['due_date'] : null;
         $sendWhatsApp = isset($data['send_whatsapp']) ? (bool)$data['send_whatsapp'] : true;
 
@@ -311,22 +329,23 @@ switch ($action) {
         $department = !empty($data['department']) ? trim($data['department']) : $deptName;
 
         $stmt = $pdo->prepare("
-            INSERT INTO tasks (assigned_by, assigned_to, title, description, link, content_type, department, department_id, priority, status, due_date, emp_code) 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+            INSERT INTO tasks (assigned_by, assigned_to, title, description, link, content_type, department, department_id, priority, status, start_date, due_date, emp_code) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)
         ");
-        $stmt->execute([$currentUserId, $assignedTo, $title, $description, $link, $contentType, $department, $taskDeptId, $priority, $dueDate, $empCode]);
+        $stmt->execute([$currentUserId, $assignedTo, $title, $description, $link, $contentType, $department, $taskDeptId, $priority, $startDate, $dueDate, $empCode]);
         $newTaskId = (int)$pdo->lastInsertId();
 
         // In-App + PWA Push Notification to Assignee
         if ($assignedTo > 0) {
-            $assignerName = $currentUser['name'] ?? 'HOD';
+            $assignerName = $currentUserObj['name'] ?? ($_SESSION['user_name'] ?? 'HOD');
+            $startLabel = date('d M, h:i A', strtotime($startDate));
             dpCreateNotification(
                 $pdo,
                 [$assignedTo],
                 $currentUserId,
                 'task_assigned',
                 "🎯 New Task: {$title}",
-                "Assigned by {$assignerName}" . ($dueDate ? " • Due {$dueDate}" : ''),
+                "Assigned by {$assignerName} • Start {$startLabel}" . ($dueDate ? " • Due {$dueDate}" : ''),
                 "tasks.php"
             );
         }
@@ -334,7 +353,10 @@ switch ($action) {
         $waResult = null;
         if ($sendWhatsApp) {
             $waService = new HodWhatsAppService($pdo);
-            $waResult = $waService->sendTaskWhatsAppNotification($newTaskId, $currentUserId);
+            $hodWaCfg = $waService->getSettings($currentUserId);
+            if (!isset($hodWaCfg['auto_send_on_assign']) || (int)$hodWaCfg['auto_send_on_assign'] !== 0) {
+                $waResult = $waService->sendTaskWhatsAppNotification($newTaskId, $currentUserId);
+            }
         }
 
         $msg = 'Task assigned successfully.';
@@ -413,6 +435,7 @@ switch ($action) {
         $contentType = trim($data['content_type'] ?? 'General');
         $priority = $data['priority'] ?? 'medium';
         $status = $data['status'] ?? 'pending';
+        $startDate = parseTaskStartDateTime($data['start_date'] ?? '', false);
         $dueDate = !empty($data['due_date']) ? $data['due_date'] : null;
 
         if (!$taskId || !$assignedTo || empty($title)) {
@@ -422,7 +445,7 @@ switch ($action) {
         }
 
         // Fetch current status to check completed_at
-        $checkStmt = $pdo->prepare("SELECT status, completed_at, assigned_by, department_id, department FROM tasks WHERE id = ?");
+        $checkStmt = $pdo->prepare("SELECT status, completed_at, assigned_by, department_id, department, start_date, created_at FROM tasks WHERE id = ?");
         $checkStmt->execute([$taskId]);
         $currentTask = $checkStmt->fetch();
 
@@ -452,12 +475,14 @@ switch ($action) {
             $completedAt = null;
         }
 
+        $finalStartDate = $startDate ?: ($currentTask['start_date'] ?: ($currentTask['created_at'] ?: date('Y-m-d H:i:s')));
+
         $stmt = $pdo->prepare("
             UPDATE tasks 
-            SET assigned_to = ?, title = ?, description = ?, link = ?, content_type = ?, department = ?, priority = ?, status = ?, due_date = ?, completed_at = ?
+            SET assigned_to = ?, title = ?, description = ?, link = ?, content_type = ?, department = ?, priority = ?, status = ?, start_date = ?, due_date = ?, completed_at = ?
             WHERE id = ?
         ");
-        $stmt->execute([$assignedTo, $title, $description, $link, $contentType, $department, $priority, $status, $dueDate, $completedAt, $taskId]);
+        $stmt->execute([$assignedTo, $title, $description, $link, $contentType, $department, $priority, $status, $finalStartDate, $dueDate, $completedAt, $taskId]);
 
         echo json_encode(['success' => true, 'message' => 'Task updated successfully.']);
         break;
