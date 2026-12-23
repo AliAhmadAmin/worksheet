@@ -330,10 +330,10 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                 </div>
             </div>
 
-            <div class="modal-body" style="padding: 0; max-height: 62vh; overflow-y: auto;">
+            <div class="modal-body" style="padding: 0; height: 62vh; min-height: 420px; max-height: 62vh; overflow-y: auto;">
                 <div class="table-responsive" style="margin: 0;">
                     <table class="interactive-table" style="margin: 0; border-radius: 0;">
-                        <thead>
+                        <thead style="position: sticky; top: 0; z-index: 2;">
                             <tr>
                                 <th style="text-align: left; padding-left: 18px;">Task &amp; Details</th>
                                 <th style="width: 1%; white-space: nowrap;">Assigned By</th>

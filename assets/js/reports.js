@@ -72,26 +72,29 @@ function handleMatrixCustomDateChange() {
 window.handleMatrixCustomDateChange = handleMatrixCustomDateChange;
 
 function switchMatrixMainView(view) {
-    _matrixMainView = (view === 'entries') ? 'entries' : 'overview';
+    _matrixMainView = (view === 'entries' || view === 'programs') ? view : 'overview';
     const ov = document.getElementById('matrix-view-overview');
+    const pr = document.getElementById('matrix-view-programs');
     const en = document.getElementById('matrix-view-entries');
     const bOv = document.getElementById('btn-mat-view-overview');
+    const bPr = document.getElementById('btn-mat-view-programs');
     const bEn = document.getElementById('btn-mat-view-entries');
 
     if (ov) ov.style.display = (_matrixMainView === 'overview') ? '' : 'none';
+    if (pr) pr.style.display = (_matrixMainView === 'programs') ? '' : 'none';
     if (en) en.style.display = (_matrixMainView === 'entries') ? '' : 'none';
     if (bOv) bOv.className = (_matrixMainView === 'overview') ? 'btn btn-primary' : 'btn btn-outline';
+    if (bPr) bPr.className = (_matrixMainView === 'programs') ? 'btn btn-primary' : 'btn btn-outline';
     if (bEn) bEn.className = (_matrixMainView === 'entries') ? 'btn btn-primary' : 'btn btn-outline';
-    const badge = document.getElementById('mat-view-entries-badge');
-    if (badge) {
-        if (_matrixMainView === 'entries') {
-            badge.style.background = 'rgba(255, 255, 255, 0.25)';
-            badge.style.color = '#ffffff';
-        } else {
-            badge.style.background = 'rgba(16, 185, 129, 0.15)';
-            badge.style.color = '#059669';
-        }
-    }
+
+    const styleBadge = (id, active) => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        b.style.background = active ? 'rgba(255, 255, 255, 0.25)' : 'rgba(16, 185, 129, 0.15)';
+        b.style.color = active ? '#ffffff' : '#059669';
+    };
+    styleBadge('mat-view-programs-badge', _matrixMainView === 'programs');
+    styleBadge('mat-view-entries-badge', _matrixMainView === 'entries');
 }
 window.switchMatrixMainView = switchMatrixMainView;
 
@@ -282,6 +285,7 @@ async function loadReports() {
         renderSelectedEmployeeBanner(data);
         renderDepartmentMatrix(data);
         renderEmployeeBreakdown(data);
+        renderProgramsMatrix(data);
         renderCombinedWorkLog(data);
         renderDutyStats(data.duty_summary);
 
@@ -391,13 +395,14 @@ function renderEmployeeBreakdown(data) {
             ${contentTypes.map(ct => `<th>${escapeHtml(ct)}</th>`).join('')}
             <th class="col-total" style="white-space: nowrap;">Sheet Total</th>
             <th style="white-space: nowrap; text-align: center; background: #1d4ed8; color: #ffffff;">🎯 Tasks Done</th>
+            <th style="white-space: nowrap; text-align: center; background: #0f766e; color: #ffffff;">🎬 Programs</th>
         </tr>
     `;
 
     tbody.innerHTML = '';
     const allEmps = data.employee_breakdown || [];
     const activityMode = document.getElementById('matrix-emp-activity-filter')?.value || 'all';
-    const hasActivity = (e) => (e.total || 0) > 0 || (e.tasks_total || 0) > 0;
+    const hasActivity = (e) => (e.total || 0) > 0 || (e.tasks_total || 0) > 0 || (e.programs_total || 0) > 0;
     const emps = activityMode === 'active'
         ? allEmps.filter(hasActivity)
         : (activityMode === 'zero' ? allEmps.filter(e => !hasActivity(e)) : allEmps);
@@ -417,12 +422,14 @@ function renderEmployeeBreakdown(data) {
     let grandTotal = 0;
     let totalTasksDone = 0;
     let totalTasksAll = 0;
+    let totalProgsDone = 0;
+    let totalProgsAll = 0;
 
     if (emps.length === 0) {
         const emptyMsg = activityMode === 'zero'
             ? 'Great! Every staff member in this scope has recorded activity.'
             : 'No staff activity recorded in this date range.';
-        tbody.innerHTML = `<tr><td colspan="${contentTypes.length + 4}" style="text-align: center; padding: 24px; color: var(--text-muted);">${emptyMsg}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${contentTypes.length + 5}" style="text-align: center; padding: 24px; color: var(--text-muted);">${emptyMsg}</td></tr>`;
         return;
     }
 
@@ -442,8 +449,22 @@ function renderEmployeeBreakdown(data) {
         totalTasksDone += tDone;
         totalTasksAll += tTotal;
 
+        const pDone = parseInt(emp.programs_completed || 0, 10);
+        const pTotal = parseInt(emp.programs_total || 0, 10);
+        const pAvg = emp.programs_avg_label && emp.programs_avg_label !== '—' ? emp.programs_avg_label : '';
+        const pRoles = Array.isArray(emp.program_roles) && emp.program_roles.length ? emp.program_roles.join('/') : '';
+        totalProgsDone += pDone;
+        totalProgsAll += pTotal;
+
         const taskBadge = (tTotal > 0)
             ? `<span class="badge" style="background: ${tDone > 0 ? 'rgba(16, 185, 129, 0.14)' : 'rgba(37, 99, 235, 0.1)'}; color: ${tDone > 0 ? '#059669' : '#2563eb'}; border: 1px solid ${tDone > 0 ? 'rgba(16, 185, 129, 0.3)' : 'rgba(37, 99, 235, 0.25)'}; font-weight: 800; padding: 3px 9px; border-radius: 12px; font-size: 11.5px; white-space: nowrap;" title="${tDone} Completed • ${tProg} In Progress • ${tPend} Pending">✅ ${tDone} / ${tTotal}</span>`
+            : `<span style="color: #94a3b8; font-size: 12px;">0</span>`;
+
+        const progBadge = (pTotal > 0)
+            ? `<div style="display: inline-flex; flex-direction: column; align-items: center; gap: 2px;">
+                   <span class="badge" style="background: rgba(15, 118, 110, 0.12); color: #0f766e; border: 1px solid rgba(15, 118, 110, 0.28); font-weight: 800; padding: 2px 8px; border-radius: 12px; font-size: 11.5px; white-space: nowrap;" title="${pRoles ? pRoles + ' • ' : ''}${pDone} Completed of ${pTotal} episodes">🎬 ${pDone} / ${pTotal}</span>
+                   ${pAvg ? `<span style="font-size: 10px; color: var(--text-muted); font-weight: 700; white-space: nowrap;">⏱ ${escapeHtml(pAvg)}</span>` : ''}
+               </div>`
             : `<span style="color: #94a3b8; font-size: 12px;">0</span>`;
 
         const safeName = escapeHtml(emp.employee_name);
@@ -455,6 +476,7 @@ function renderEmployeeBreakdown(data) {
             ${countsHtml}
             <td class="cell-row-total">${emp.total || 0}</td>
             <td style="text-align: center;">${taskBadge}</td>
+            <td style="text-align: center;">${progBadge}</td>
         `;
         tbody.appendChild(tr);
     });
@@ -467,8 +489,86 @@ function renderEmployeeBreakdown(data) {
         ${colTotalsHtml}
         <td class="cell-grand-total">${grandTotal}</td>
         <td style="text-align: center; font-weight: 800; color: #059669;">${totalTasksDone} / ${totalTasksAll}</td>
+        <td style="text-align: center; font-weight: 800; color: #0f766e;">${(data.program_summary?.ready_digital || 0)} / ${(data.program_summary?.total || 0)}</td>
     `;
     tbody.appendChild(totalsRow);
+}
+
+function renderProgramsMatrix(data) {
+    const tbody = document.getElementById('matrix-programs-tbody');
+    const titleEl = document.getElementById('matrix-programs-title');
+    const subEl = document.getElementById('matrix-programs-subtitle');
+    const pillsEl = document.getElementById('matrix-programs-summary-pills');
+    const badgeEl = document.getElementById('mat-view-programs-badge');
+    if (!tbody) return;
+
+    const progs = data.program_matrix || [];
+    const ps = data.program_summary || { total: 0, pre_production: 0, shoot: 0, post_production: 0, ready_digital: 0, clips: 0, reels: 0, avg_turnaround_label: '—' };
+    const selEmp = data.selected_employee;
+
+    if (badgeEl) badgeEl.textContent = progs.length;
+    if (titleEl) {
+        titleEl.textContent = selEmp
+            ? `🎬 Programs Matrix — ${selEmp.employee_name}`
+            : '🎬 Program Production Matrix';
+    }
+    if (subEl) {
+        subEl.textContent = `${progs.length} episode(s) from ${data.start_date} to ${data.end_date} • Avg Turnaround: ${ps.avg_turnaround_label || '—'}`;
+    }
+    if (pillsEl) {
+        pillsEl.innerHTML = `
+            <span class="badge" style="background: rgba(59,130,246,0.12); color: #2563eb; font-weight: 700; padding: 4px 9px; border-radius: 99px; font-size: 11px;">Total: ${ps.total}</span>
+            <span class="badge" style="background: rgba(245,158,11,0.14); color: #d97706; font-weight: 700; padding: 4px 9px; border-radius: 99px; font-size: 11px;">Pre-Prod: ${ps.pre_production}</span>
+            <span class="badge" style="background: rgba(239,68,68,0.13); color: #dc2626; font-weight: 700; padding: 4px 9px; border-radius: 99px; font-size: 11px;">Shoot: ${ps.shoot}</span>
+            <span class="badge" style="background: rgba(139,92,246,0.13); color: #7c3aed; font-weight: 700; padding: 4px 9px; border-radius: 99px; font-size: 11px;">Post: ${ps.post_production}</span>
+            <span class="badge" style="background: rgba(16,185,129,0.14); color: #059669; font-weight: 700; padding: 4px 9px; border-radius: 99px; font-size: 11px;">TX &amp; Digital: ${ps.ready_digital}</span>
+            <span class="badge" style="background: rgba(15,118,110,0.14); color: #0f766e; font-weight: 800; padding: 4px 9px; border-radius: 99px; font-size: 11px;">⏱ Avg: ${escapeHtml(ps.avg_turnaround_label || '—')}</span>
+        `;
+    }
+
+    if (progs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 28px; color: var(--text-muted);">No programs recorded for this scope and date range.</td></tr>`;
+        return;
+    }
+
+    const phaseMeta = {
+        pre_production: { label: 'Pre-Prod', bg: 'rgba(245,158,11,0.14)', col: '#d97706' },
+        shoot: { label: 'Shoot', bg: 'rgba(239,68,68,0.14)', col: '#dc2626' },
+        post_production: { label: 'Post-Prod', bg: 'rgba(139,92,246,0.14)', col: '#7c3aed' },
+        ready_digital: { label: 'TX & Digital', bg: 'rgba(16,185,129,0.14)', col: '#059669' }
+    };
+
+    tbody.innerHTML = progs.map(p => {
+        const pm = phaseMeta[p.current_phase] || phaseMeta.pre_production;
+        const people = [];
+        if (p.anchor_name) people.push(`<div>🎤 <strong>${escapeHtml(p.anchor_name)}</strong></div>`);
+        if (p.producer_name) people.push(`<div style="color: var(--text-muted);">🎬 ${escapeHtml(p.producer_name)}</div>`);
+        const roleTag = p.role_for_selected ? ` <span style="font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: rgba(16,185,129,0.14); color: #059669;">${escapeHtml(p.role_for_selected)}</span>` : '';
+
+        return `
+            <tr>
+                <td style="white-space: nowrap; font-weight: 700;">${escapeHtml(p.program_date)}</td>
+                <td>
+                    <strong>${escapeHtml(p.program_name)}</strong>
+                    <span style="font-size: 10.5px; font-weight: 700; background: rgba(59,130,246,0.12); color: #2563eb; padding: 1px 6px; border-radius: 5px; margin-left: 5px;">${escapeHtml(p.episode_no)}</span>
+                    ${roleTag}
+                </td>
+                <td style="white-space: nowrap;">
+                    <span style="font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 5px; background: rgba(16,185,129,0.12); color: #059669;">${escapeHtml(p.region)}</span>
+                    <span style="font-size: 11.5px; color: var(--text-muted); margin-left: 4px;">${escapeHtml(p.format_type)}</span>
+                </td>
+                <td style="font-size: 11.5px; white-space: nowrap;">${people.join('') || '<span style="color: var(--text-muted);">—</span>'}</td>
+                <td style="text-align: center; white-space: nowrap;">
+                    <span class="badge" style="background: ${pm.bg}; color: ${pm.col}; font-weight: 800; font-size: 11px; padding: 2px 8px; border-radius: 99px;">${pm.label} • ${p.stages_done}/${p.stages_total}</span>
+                </td>
+                <td style="text-align: center; font-weight: 700; color: ${p.revisions_count > 0 ? '#dc2626' : 'var(--text-muted)'};">${p.revisions_count || 0}</td>
+                <td style="text-align: center; font-weight: 800; color: #0f766e; white-space: nowrap;">${escapeHtml(p.time_taken_label || '—')}</td>
+                <td style="text-align: center; white-space: nowrap; font-weight: 700;">
+                    <span style="color: #db2777;">✂️ ${p.clips_count || 0}</span> / <span style="color: #0891b2;">📱 ${p.reels_count || 0}</span>
+                </td>
+            </tr>
+        `;
+    }).join('');
 }
 
 function switchMatrixLogTab(tab) {
@@ -604,12 +704,14 @@ function printMatrixReport() {
 
     const contentTypes = data.content_types || [];
     const ts = data.tasks_summary || { total: 0, completed: 0, in_progress: 0, pending: 0 };
+    const ps = data.program_summary || { total: 0, pre_production: 0, shoot: 0, post_production: 0, ready_digital: 0, clips: 0, reels: 0, avg_turnaround_label: '—' };
+    const progsPrint = data.program_matrix || [];
     const ds = data.duty_summary || { active_employees: 0, total_sheets: 0, total_hours: 0 };
     const tasks = data.detailed_tasks || [];
     const sheets = data.detailed_sheet_entries || [];
     const allEmpsPrint = data.employee_breakdown || [];
     const activityModePrint = document.getElementById('matrix-emp-activity-filter')?.value || 'all';
-    const hasActivityPrint = (e) => (e.total || 0) > 0 || (e.tasks_total || 0) > 0;
+    const hasActivityPrint = (e) => (e.total || 0) > 0 || (e.tasks_total || 0) > 0 || (e.programs_total || 0) > 0;
     const emps = activityModePrint === 'active'
         ? allEmpsPrint.filter(hasActivityPrint)
         : (activityModePrint === 'zero' ? allEmpsPrint.filter(e => !hasActivityPrint(e)) : allEmpsPrint);
@@ -647,9 +749,98 @@ function printMatrixReport() {
                 ${cCells}
                 <td style="font-weight:800; background:#ecfdf5; color:#047857;">${e.total || 0}</td>
                 <td style="font-weight:800; color:#1d4ed8;">${e.tasks_completed || 0} / ${e.tasks_total || 0}</td>
+                <td style="font-weight:800; color:#0f766e;">${e.programs_total > 0 ? `${e.programs_completed || 0}/${e.programs_total}${e.programs_avg_label && e.programs_avg_label !== '—' ? ' (' + esc(e.programs_avg_label) + ')' : ''}` : '0'}</td>
             </tr>
         `;
     }).join('');
+
+    // Build numbered report sections cleanly (omit Employee Breakdown & zero Content Matrix for individual reports)
+    let secNum = 0;
+    const nextSec = () => ++secNum;
+
+    const deptContentPrintHtml = (!isSingleEmp || (data.grand_total || 0) > 0) ? `
+        <h2>${nextSec()}. Department Content Matrix</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th style="text-align:left;">Department</th>
+                    ${contentTypes.map(ct => `<th>${esc(ct)}</th>`).join('')}
+                    <th>Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${deptMatrixRowsHtml}
+                <tr class="tot-row">
+                    <td style="text-align:left;">Total</td>
+                    ${contentTypes.map(ct => `<td>${data.column_totals[ct] || 0}</td>`).join('')}
+                    <td style="color:#047857;">${data.grand_total || 0}</td>
+                </tr>
+            </tbody>
+        </table>
+    ` : '';
+
+    const empBreakdownPrintHtml = !isSingleEmp ? `
+        <h2>${nextSec()}. Department &amp; Employee Performance Breakdown</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:1%; white-space:nowrap; text-align:left;">Department</th>
+                    <th style="text-align:left; white-space:nowrap;">Employee Name</th>
+                    ${contentTypes.map(ct => `<th>${esc(ct)}</th>`).join('')}
+                    <th style="background:#059669; color:#fff; white-space:nowrap;">Sheet Total</th>
+                    <th style="background:#1d4ed8; color:#fff; white-space:nowrap;">Tasks Done</th>
+                    <th style="background:#0f766e; color:#fff; white-space:nowrap;">Programs</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${empRowsHtml}
+                <tr class="tot-row">
+                    <td colspan="2" style="text-align:left;">Total</td>
+                    ${contentTypes.map(ct => `<td>${empColTotals[ct] || 0}</td>`).join('')}
+                    <td style="color:#047857;">${empSheetTotal}</td>
+                    <td style="color:#1d4ed8;">${empTDone} / ${empTAll}</td>
+                    <td style="color:#0f766e;">${ps.ready_digital} / ${ps.total}</td>
+                </tr>
+            </tbody>
+        </table>
+    ` : '';
+
+    // Programs Production Matrix HTML (for printable report)
+    const progPhaseLabel = { pre_production: 'Pre-Prod', shoot: 'Shoot', post_production: 'Post-Prod', ready_digital: 'TX & Digital' };
+    const progSectionPrintHtml = progsPrint.length > 0 ? `
+        <h2>${nextSec()}. Programs Production Matrix (${progsPrint.length} Episodes • ${ps.ready_digital} Ready • Avg Time: ${esc(ps.avg_turnaround_label || '—')})</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:1%; white-space:nowrap;">Air Date</th>
+                    <th style="text-align:left;">Program &amp; Ep</th>
+                    <th>City / Format</th>
+                    <th style="text-align:left;">Anchor / Producer</th>
+                    <th>Stage</th>
+                    <th>Revisions</th>
+                    <th>Time Taken</th>
+                    <th>Clips / Reels</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${progsPrint.map(p => `
+                    <tr>
+                        <td style="white-space:nowrap;">${esc(p.program_date)}</td>
+                        <td style="text-align:left; font-weight:700;">${esc(p.program_name)} (${esc(p.episode_no)})${p.role_for_selected ? ' — ' + esc(p.role_for_selected) : ''}</td>
+                        <td style="white-space:nowrap;">${esc(p.region)} • ${esc(p.format_type)}</td>
+                        <td style="text-align:left;">${p.anchor_name ? 'Anchor: ' + esc(p.anchor_name) : ''}${p.anchor_name && p.producer_name ? '<br>' : ''}${p.producer_name ? 'Producer: ' + esc(p.producer_name) : ''}</td>
+                        <td style="white-space:nowrap; font-weight:700;">${progPhaseLabel[p.current_phase] || 'Pre-Prod'} (${p.stages_done}/${p.stages_total})</td>
+                        <td>${p.revisions_count || 0}</td>
+                        <td style="font-weight:800; color:#0f766e; white-space:nowrap;">${esc(p.time_taken_label || '—')}</td>
+                        <td style="white-space:nowrap;">${p.clips_count || 0} / ${p.reels_count || 0}</td>
+                    </tr>
+                `).join('')}
+            </tbody>
+        </table>
+    ` : '';
+
+    const tasksSectionNum = nextSec();
+    const sheetsSectionNum = nextSec();
 
     // Detailed Tasks HTML
     const tasksRowsHtml = tasks.length > 0 ? tasks.map((tk, idx) => {
@@ -708,7 +899,7 @@ function printMatrixReport() {
         .title h1 { margin: 0; font-size: 18px; color: #0f172a; }
         .title p { margin: 2px 0 0; font-size: 12px; color: #475569; }
         .meta { text-align: right; font-size: 11.5px; color: #475569; }
-        .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(${progsPrint.length > 0 ? 4 : 3}, 1fr); gap: 10px; margin-bottom: 18px; }
         .kpi { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; background: #f8fafc; }
         .kpi-label { font-size: 10px; text-transform: uppercase; font-weight: 700; color: #64748b; }
         .kpi-val { font-size: 18px; font-weight: 800; color: #0f172a; margin-top: 2px; }
@@ -759,50 +950,19 @@ function printMatrixReport() {
             <div class="kpi-val" style="color:#6d28d9;">${sheets.length}</div>
             <div class="kpi-sub">${ds.total_sheets} daily sheet(s)</div>
         </div>
+        ${progsPrint.length > 0 ? `
+        <div class="kpi">
+            <div class="kpi-label">Programs</div>
+            <div class="kpi-val" style="color:#0f766e;">${ps.ready_digital} / ${ps.total}</div>
+            <div class="kpi-sub">Avg Time: ${esc(ps.avg_turnaround_label || '—')}</div>
+        </div>` : ''}
     </div>
 
-    <h2>1. Department Content Matrix</h2>
-    <table>
-        <thead>
-            <tr>
-                <th style="text-align:left;">Department</th>
-                ${contentTypes.map(ct => `<th>${esc(ct)}</th>`).join('')}
-                <th>Total</th>
-            </tr>
-        </thead>
-        <tbody>
-            ${deptMatrixRowsHtml}
-            <tr class="tot-row">
-                <td style="text-align:left;">Total</td>
-                ${contentTypes.map(ct => `<td>${data.column_totals[ct] || 0}</td>`).join('')}
-                <td style="color:#047857;">${data.grand_total || 0}</td>
-            </tr>
-        </tbody>
-    </table>
+    ${deptContentPrintHtml}
+    ${empBreakdownPrintHtml}
+    ${progSectionPrintHtml}
 
-    <h2>2. Department &amp; Employee Performance Breakdown</h2>
-    <table>
-        <thead>
-            <tr>
-                <th style="width:1%; white-space:nowrap; text-align:left;">Department</th>
-                <th style="text-align:left; white-space:nowrap;">Employee Name</th>
-                ${contentTypes.map(ct => `<th>${esc(ct)}</th>`).join('')}
-                <th style="background:#059669; color:#fff; white-space:nowrap;">Sheet Total</th>
-                <th style="background:#1d4ed8; color:#fff; white-space:nowrap;">Tasks Done</th>
-            </tr>
-        </thead>
-        <tbody>
-            ${empRowsHtml}
-            <tr class="tot-row">
-                <td colspan="2" style="text-align:left;">Total</td>
-                ${contentTypes.map(ct => `<td>${empColTotals[ct] || 0}</td>`).join('')}
-                <td style="color:#047857;">${empSheetTotal}</td>
-                <td style="color:#1d4ed8;">${empTDone} / ${empTAll}</td>
-            </tr>
-        </tbody>
-    </table>
-
-    <h2>3. Tasks Report (${tasks.length} Total • ${ts.completed} Completed)</h2>
+    <h2>${tasksSectionNum}. Tasks Report (${tasks.length} Total • ${ts.completed} Completed)</h2>
     <table>
         <thead>
             <tr>
@@ -817,7 +977,7 @@ function printMatrixReport() {
         <tbody>${tasksRowsHtml}</tbody>
     </table>
 
-    <h2>4. Daily WorkSheet Entries (${sheets.length} Entries)</h2>
+    <h2>${sheetsSectionNum}. Daily WorkSheet Entries (${sheets.length} Entries)</h2>
     <table>
         <thead>
             <tr>

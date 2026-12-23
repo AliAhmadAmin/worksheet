@@ -55,11 +55,14 @@
                 </div>
             </div>
 
-            <!-- Clean Sub-View Switcher (Matrix Overview vs Detailed Entries Log) -->
+            <!-- Clean Sub-View Switcher (Performance Matrix | Programs Matrix | Detailed Work Log) -->
             <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
-                <div style="display: inline-flex; gap: 4px; background: var(--bg-card); padding: 4px; border-radius: 10px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
+                <div style="display: inline-flex; gap: 4px; background: var(--bg-card); padding: 4px; border-radius: 10px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); flex-wrap: wrap;">
                     <button type="button" id="btn-mat-view-overview" class="btn btn-primary" onclick="switchMatrixMainView('overview')" style="padding: 6px 15px; font-size: 12.5px; font-weight: 700; border: none; border-radius: 7px;">
                         📊 Performance Matrix
+                    </button>
+                    <button type="button" id="btn-mat-view-programs" class="btn btn-outline" onclick="switchMatrixMainView('programs')" style="padding: 6px 15px; font-size: 12.5px; font-weight: 700; border: none; border-radius: 7px;">
+                        🎬 Programs Matrix <span id="mat-view-programs-badge" style="margin-left: 5px; font-size: 11px; padding: 1px 6px; border-radius: 10px; background: rgba(16, 185, 129, 0.15); color: #059669; font-weight: 800;">0</span>
                     </button>
                     <button type="button" id="btn-mat-view-entries" class="btn btn-outline" onclick="switchMatrixMainView('entries')" style="padding: 6px 15px; font-size: 12.5px; font-weight: 700; border: none; border-radius: 7px;">
                         📋 Tasks &amp; WorkSheet Log <span id="mat-view-entries-badge" style="margin-left: 5px; font-size: 11px; padding: 1px 6px; border-radius: 10px; background: rgba(16, 185, 129, 0.15); color: #059669; font-weight: 800;">0</span>
@@ -123,7 +126,39 @@
                 </div>
             </div>
 
-            <!-- VIEW 2: DETAILED COMBINED WORK LOG (Tasks + Daily WorkSheet Entries) -->
+            <!-- VIEW 2: PROGRAMS PRODUCTION MATRIX (Department / Individual Anchor, Producer, Host) -->
+            <div id="matrix-view-programs" style="display: none;">
+                <div class="matrix-card" style="padding: 18px 20px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                        <div>
+                            <h4 id="matrix-programs-title" style="margin: 0; font-size: 15.5px; font-weight: 800;">🎬 Program Production Matrix</h4>
+                            <span id="matrix-programs-subtitle" style="font-size: 11.5px; color: var(--text-muted);">Episode count, stage progress, revisions, and turnaround time by department or individual Anchor / Producer.</span>
+                        </div>
+                        <div id="matrix-programs-summary-pills" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;"></div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="interactive-table" style="font-size: 12.5px;">
+                            <thead>
+                                <tr>
+                                    <th style="width: 100px; white-space: nowrap;">Air Date</th>
+                                    <th>Program &amp; Episode</th>
+                                    <th style="white-space: nowrap;">City / Format</th>
+                                    <th style="white-space: nowrap;">Anchor &amp; Producer</th>
+                                    <th style="white-space: nowrap; text-align: center;">Stage (13)</th>
+                                    <th style="white-space: nowrap; text-align: center;">Revisions</th>
+                                    <th style="white-space: nowrap; text-align: center;">⏱️ Time Taken</th>
+                                    <th style="white-space: nowrap; text-align: center;">Clips / Reels</th>
+                                </tr>
+                            </thead>
+                            <tbody id="matrix-programs-tbody">
+                                <tr><td colspan="8" style="text-align: center; padding: 26px; color: var(--text-muted);">Loading programs...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 3: DETAILED COMBINED WORK LOG (Tasks + Daily WorkSheet Entries) -->
             <div id="matrix-view-entries" style="display: none;">
                 <div class="matrix-card" id="matrix-combined-log-card" style="padding: 18px 20px;">
                     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">

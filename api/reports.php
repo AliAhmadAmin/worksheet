@@ -31,6 +31,21 @@ if ($isHod) {
     $managedDeptIds = getHodManagedDepartmentIds($pdo, $currentUserId, $userDeptId);
 }
 
+// Helper to format duration in seconds cleanly (e.g. 2d 4h, 5h 20m, 18m)
+function formatReportDurationShort($seconds) {
+    $sec = (int)$seconds;
+    if ($sec <= 0) return '—';
+    if ($sec < 60) return $sec . 's';
+    $min = floor($sec / 60);
+    if ($min < 60) return $min . 'm';
+    $hr = floor($min / 60);
+    $remMin = $min % 60;
+    if ($hr < 24) return $remMin > 0 ? "{$hr}h {$remMin}m" : "{$hr}h";
+    $days = floor($hr / 24);
+    $remHr = $hr % 24;
+    return $remHr > 0 ? "{$days}d {$remHr}h" : "{$days}d";
+}
+
 // Helper to normalize content types for matching columns
 function normalizeMatrixContentType($cType) {
     $t = strtolower(trim($cType ?? ''));
@@ -284,7 +299,12 @@ switch ($action) {
                 'tasks_total' => 0,
                 'tasks_completed' => 0,
                 'tasks_in_progress' => 0,
-                'tasks_pending' => 0
+                'tasks_pending' => 0,
+                'programs_total' => 0,
+                'programs_completed' => 0,
+                'programs_avg_label' => '—',
+                'program_roles' => [],
+                '_prog_durations' => []
             ];
         }
 
@@ -409,6 +429,220 @@ switch ($action) {
             $empMap[$empId]['total'] += $count;
         }
 
+        // 4b. Query Fresh Programs Production Matrix & Anchor / Producer / Editor Turnaround Metrics
+        $programSummary = [
+            'total' => 0,
+            'pre_production' => 0,
+            'shoot' => 0,
+            'post_production' => 0,
+            'ready_digital' => 0,
+            'clips' => 0,
+            'reels' => 0,
+            'avg_turnaround_label' => '—'
+        ];
+        $programMatrix = [];
+        try {
+            $progCols = $pdo->query("SHOW COLUMNS FROM digital_fresh_programs")->fetchAll(PDO::FETCH_COLUMN);
+            $hasPipelineCols = in_array('anchor_id', $progCols, true) && in_array('producer_id', $progCols, true);
+
+            if ($hasPipelineCols) {
+                $scopedEmpIds = array_map('intval', array_keys($empMap));
+                $progWhere = ["(p.program_date BETWEEN ? AND ? OR DATE(p.created_at) BETWEEN ? AND ?)"];
+                $progParams = [$startDate, $endDate, $startDate, $endDate];
+
+                if ($filterEmpId) {
+                    $progWhere[] = "(p.anchor_id = ? OR p.producer_id = ? OR p.id IN (SELECT program_id FROM digital_program_editors WHERE employee_id = ?))";
+                    $progParams[] = $filterEmpId;
+                    $progParams[] = $filterEmpId;
+                    $progParams[] = $filterEmpId;
+                } elseif (($filterDeptId || !$isSuperAdmin) && !empty($scopedEmpIds)) {
+                    $inE = implode(',', array_fill(0, count($scopedEmpIds), '?'));
+                    $progWhere[] = "(p.anchor_id IN ($inE) OR p.producer_id IN ($inE) OR p.id IN (SELECT program_id FROM digital_program_editors WHERE employee_id IN ($inE)))";
+                    foreach ($scopedEmpIds as $eid) $progParams[] = $eid;
+                    foreach ($scopedEmpIds as $eid) $progParams[] = $eid;
+                    foreach ($scopedEmpIds as $eid) $progParams[] = $eid;
+                } elseif (($filterDeptId || !$isSuperAdmin) && empty($scopedEmpIds)) {
+                    $progWhere[] = "1=0";
+                }
+
+                $stmtProgs = $pdo->prepare("
+                    SELECT p.id, p.program_date, p.program_name, p.episode_no, p.region, p.format_type,
+                           p.anchor_id, p.producer_id, p.status, p.created_at,
+                           anc.name as anchor_name, prd.name as producer_name,
+                           (SELECT COUNT(*) FROM digital_program_links WHERE program_id = p.id AND link_type = 'clip') as clips_count,
+                           (SELECT COUNT(*) FROM digital_program_links WHERE program_id = p.id AND link_type = 'reel') as reels_count
+                    FROM digital_fresh_programs p
+                    LEFT JOIN employees anc ON p.anchor_id = anc.id
+                    LEFT JOIN employees prd ON p.producer_id = prd.id
+                    WHERE " . implode(' AND ', $progWhere) . "
+                    ORDER BY p.program_date DESC, p.id DESC
+                    LIMIT 300
+                ");
+                $stmtProgs->execute($progParams);
+                $rawProgs = $stmtProgs->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+                if (!empty($rawProgs)) {
+                    $pIds = array_map('intval', array_column($rawProgs, 'id'));
+                    $pPlace = implode(',', array_fill(0, count($pIds), '?'));
+
+                    // Stage progress batch
+                    $stagesByProg = [];
+                    $hasStageTbl = (bool)$pdo->query("SHOW TABLES LIKE 'program_stage_progress'")->fetchColumn();
+                    if ($hasStageTbl) {
+                        $stmtSp = $pdo->prepare("SELECT program_id, stage_key, status, completed_at, approved_at, updated_at FROM program_stage_progress WHERE program_id IN ($pPlace)");
+                        $stmtSp->execute($pIds);
+                        foreach ($stmtSp->fetchAll(PDO::FETCH_ASSOC) as $sr) {
+                            $stagesByProg[(int)$sr['program_id']][$sr['stage_key']] = $sr;
+                        }
+                    }
+
+                    // Revision count batch
+                    $revByProg = [];
+                    $hasMsgTbl = (bool)$pdo->query("SHOW TABLES LIKE 'program_stage_messages'")->fetchColumn();
+                    if ($hasMsgTbl) {
+                        $stmtRev = $pdo->prepare("
+                            SELECT program_id, COUNT(*) as rev_cnt
+                            FROM program_stage_messages
+                            WHERE program_id IN ($pPlace) AND message_type = 'system' AND message_text LIKE '%revision%'
+                            GROUP BY program_id
+                        ");
+                        $stmtRev->execute($pIds);
+                        foreach ($stmtRev->fetchAll(PDO::FETCH_ASSOC) as $rr) {
+                            $revByProg[(int)$rr['program_id']] = (int)$rr['rev_cnt'];
+                        }
+                    }
+
+                    // Digital editors batch
+                    $edsByProg = [];
+                    $stmtPEd = $pdo->prepare("SELECT pe.program_id, pe.employee_id, e.name FROM digital_program_editors pe JOIN employees e ON pe.employee_id = e.id WHERE pe.program_id IN ($pPlace)");
+                    $stmtPEd->execute($pIds);
+                    foreach ($stmtPEd->fetchAll(PDO::FETCH_ASSOC) as $er) {
+                        $edsByProg[(int)$er['program_id']][] = ['id' => (int)$er['employee_id'], 'name' => $er['name']];
+                    }
+
+                    $preKeys = ['topic', 'research', 'questionnaires', 'intro', 'extro', 'coordination'];
+                    $postKeys = ['data_copy', 'edit', 'promo', 'final_edit', 'preview', 'copy_transmission_digital'];
+                    $allDurations = [];
+
+                    foreach ($rawProgs as $pr) {
+                        $pid = (int)$pr['id'];
+                        $stMap = $stagesByProg[$pid] ?? [];
+                        $doneCnt = 0; $appCnt = 0; $preDone = 0; $shootDone = 0; $postDone = 0;
+                        $latestTs = null;
+                        $createdTs = !empty($pr['created_at']) ? strtotime($pr['created_at']) : null;
+
+                        foreach ($stMap as $sk => $sr) {
+                            $s = $sr['status'] ?? 'pending';
+                            if ($s === 'done' || $s === 'approved') {
+                                $doneCnt++;
+                                if (in_array($sk, $preKeys, true)) $preDone++;
+                                elseif ($sk === 'shoot') $shootDone++;
+                                elseif (in_array($sk, $postKeys, true)) $postDone++;
+                            }
+                            if ($s === 'approved') $appCnt++;
+
+                            $tsCand = !empty($sr['approved_at']) ? strtotime($sr['approved_at']) : (!empty($sr['completed_at']) ? strtotime($sr['completed_at']) : null);
+                            if ($tsCand && ($latestTs === null || $tsCand > $latestTs)) {
+                                $latestTs = $tsCand;
+                            }
+                        }
+
+                        $txStatus = $stMap['copy_transmission_digital']['status'] ?? 'pending';
+                        if ($doneCnt >= 13 || $txStatus === 'done' || $txStatus === 'approved') {
+                            $phase = 'ready_digital';
+                        } elseif ($postDone > 0 || $shootDone > 0) {
+                            $phase = 'post_production';
+                        } elseif ($preDone >= 6) {
+                            $phase = 'shoot';
+                        } else {
+                            $phase = 'pre_production';
+                        }
+
+                        $durationSec = ($createdTs && $latestTs && $latestTs > $createdTs) ? ($latestTs - $createdTs) : 0;
+                        if ($durationSec > 0) $allDurations[] = $durationSec;
+
+                        $isProgCompleted = ($phase === 'ready_digital' || $pr['status'] === 'completed');
+                        $clips = (int)$pr['clips_count'];
+                        $reels = (int)$pr['reels_count'];
+
+                        $programSummary['total']++;
+                        $programSummary[$phase]++;
+                        $programSummary['clips'] += $clips;
+                        $programSummary['reels'] += $reels;
+
+                        // Credit involved employees in $empMap (avoid double-counting if same person is anchor & producer)
+                        $empRolesOnProg = [];
+                        if (!empty($pr['anchor_id'])) {
+                            $aid = (int)$pr['anchor_id'];
+                            $empRolesOnProg[$aid][] = 'Anchor';
+                        }
+                        if (!empty($pr['producer_id'])) {
+                            $prid = (int)$pr['producer_id'];
+                            $empRolesOnProg[$prid][] = 'Producer';
+                        }
+                        foreach (($edsByProg[$pid] ?? []) as $edRow) {
+                            $empRolesOnProg[$edRow['id']][] = 'Editor';
+                        }
+
+                        foreach ($empRolesOnProg as $eId => $rList) {
+                            if (isset($empMap[$eId])) {
+                                $empMap[$eId]['programs_total']++;
+                                if ($isProgCompleted) $empMap[$eId]['programs_completed']++;
+                                if ($durationSec > 0) $empMap[$eId]['_prog_durations'][] = $durationSec;
+                                foreach ($rList as $rl) {
+                                    if (!in_array($rl, $empMap[$eId]['program_roles'], true)) {
+                                        $empMap[$eId]['program_roles'][] = $rl;
+                                    }
+                                }
+                            }
+                        }
+
+                        $roleForSelected = '';
+                        if ($filterEmpId && isset($empRolesOnProg[$filterEmpId])) {
+                            $roleForSelected = implode(' / ', $empRolesOnProg[$filterEmpId]);
+                        }
+
+                        $programMatrix[] = [
+                            'id' => $pid,
+                            'program_date' => $pr['program_date'],
+                            'program_name' => $pr['program_name'],
+                            'episode_no' => $pr['episode_no'],
+                            'region' => $pr['region'] ?: 'LHR',
+                            'format_type' => $pr['format_type'] ?: 'Studio',
+                            'anchor_name' => $pr['anchor_name'] ?: '',
+                            'producer_name' => $pr['producer_name'] ?: '',
+                            'editors_names' => implode(', ', array_column($edsByProg[$pid] ?? [], 'name')),
+                            'role_for_selected' => $roleForSelected,
+                            'stages_done' => $doneCnt,
+                            'stages_approved' => $appCnt,
+                            'stages_total' => 13,
+                            'current_phase' => $phase,
+                            'revisions_count' => $revByProg[$pid] ?? 0,
+                            'duration_sec' => $durationSec,
+                            'time_taken_label' => formatReportDurationShort($durationSec),
+                            'clips_count' => $clips,
+                            'reels_count' => $reels,
+                            'digital_status' => $pr['status']
+                        ];
+                    }
+
+                    if (!empty($allDurations)) {
+                        $programSummary['avg_turnaround_label'] = formatReportDurationShort(array_sum($allDurations) / count($allDurations));
+                    }
+                }
+            }
+        } catch (Exception $e) {}
+
+        // Finalize per-employee average turnaround label & strip internal scratch array
+        foreach ($empMap as &$emRow) {
+            if (!empty($emRow['_prog_durations'])) {
+                $avgSec = array_sum($emRow['_prog_durations']) / count($emRow['_prog_durations']);
+                $emRow['programs_avg_label'] = formatReportDurationShort($avgSec);
+            }
+            unset($emRow['_prog_durations']);
+        }
+        unset($emRow);
+
         // Summary Duty Hours
         $dutySql = "
             SELECT 
@@ -477,6 +711,8 @@ switch ($action) {
             'grand_total' => $grandTotal,
             'all_time_content' => $allTimeContent,
             'tasks_summary' => $tasksSummary,
+            'program_summary' => $programSummary,
+            'program_matrix' => $programMatrix,
             'employee_breakdown' => array_values($empMap),
             'detailed_tasks' => $detailedTasks,
             'detailed_sheet_entries' => $detailedSheetEntries,
