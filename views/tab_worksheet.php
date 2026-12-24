@@ -56,11 +56,13 @@
                         <button type="button" id="btn-self-holiday" class="btn btn-outline" style="border-color: #8b5cf6; color: #8b5cf6; font-weight: 700;" onclick="handleToggleHoliday()" title="Self-Check: Mark this date as your scheduled Day Off / Holiday">
                             🏖️ Day Off
                         </button>
-                        <button type="button" id="btn-check-in" class="btn btn-success" onclick="handleCheckIn()">
-                            🟢 Check In
+                        <button type="button" id="btn-check-in" class="btn btn-success ws-btn-checkin" onclick="handleCheckIn()">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                            <span>Check In</span>
                         </button>
-                        <button type="button" id="btn-check-out" class="btn btn-danger" style="display: none;" onclick="handleCheckOut()">
-                            🔴 Check Out
+                        <button type="button" id="btn-check-out" class="btn btn-danger ws-btn-checkout" style="display: none;" onclick="handleCheckOut()">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                            <span>Check Out</span>
                         </button>
                         <button type="button" id="btn-employee-print-sheet" class="btn btn-primary" onclick="triggerPrintSheet()">
                             🖨️ Print Sheet
@@ -146,11 +148,13 @@
 
                             <!-- Group 3: Admin Live Attendance Controls (hidden until real shift state loads) -->
                             <div class="admin-ctrl-group admin-ctrl-attendance" style="display: none;">
-                                <button type="button" id="admin-btn-check-in" class="btn btn-success" style="display: none; padding: 6px 12px; font-size: 12px; font-weight: 700;" onclick="handleAdminCheckIn()" title="Record Check-In for this employee">
-                                    🟢 Check In
+                                <button type="button" id="admin-btn-check-in" class="btn btn-success ws-btn-checkin" style="display: none; padding: 6px 13px; font-size: 12px; font-weight: 700;" onclick="handleAdminCheckIn()" title="Record Check-In for this employee">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                                    <span>Check In</span>
                                 </button>
-                                <button type="button" id="admin-btn-check-out" class="btn btn-danger" style="display: none; padding: 6px 12px; font-size: 12px; font-weight: 700;" onclick="handleAdminCheckOut()" title="Record Check-Out and complete shift for this employee">
-                                    🔴 Check Out
+                                <button type="button" id="admin-btn-check-out" class="btn btn-danger ws-btn-checkout" style="display: none; padding: 6px 13px; font-size: 12px; font-weight: 700;" onclick="handleAdminCheckOut()" title="Record Check-Out and complete shift for this employee">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                                    <span>Check Out</span>
                                 </button>
                             </div>
 

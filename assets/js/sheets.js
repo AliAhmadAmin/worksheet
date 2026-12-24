@@ -544,18 +544,18 @@ function renderWorksheetHero(sheet, empData, data = null) {
                 if (btnAdminCheckIn) btnAdminCheckIn.style.display = 'none';
                 if (btnAdminCheckOut) {
                     btnAdminCheckOut.style.display = 'inline-flex';
-                    btnAdminCheckOut.textContent = '🔴 Check Out';
+                    btnAdminCheckOut.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span>Check Out</span>';
                     btnAdminCheckOut.title = 'Record Check-Out and lock sheet for this employee';
-                    btnAdminCheckOut.className = 'btn btn-danger';
+                    btnAdminCheckOut.className = 'btn btn-danger ws-btn-checkout';
                 }
             } else {
                 // Fresh day: not checked in -> show Check In, hide Check Out
                 if (adminAttendanceGroup) adminAttendanceGroup.style.display = 'inline-flex';
                 if (btnAdminCheckIn) {
                     btnAdminCheckIn.style.display = 'inline-flex';
-                    btnAdminCheckIn.textContent = '🟢 Check In';
+                    btnAdminCheckIn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg><span>Check In</span>';
                     btnAdminCheckIn.title = 'Record Check-In for this employee';
-                    btnAdminCheckIn.className = 'btn btn-success';
+                    btnAdminCheckIn.className = 'btn btn-success ws-btn-checkin';
                 }
                 if (btnAdminCheckOut) btnAdminCheckOut.style.display = 'none';
             }
