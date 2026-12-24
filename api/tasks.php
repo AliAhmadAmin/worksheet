@@ -62,11 +62,31 @@ if (!empty($currentUserId)) {
 }
 $directDeptIds = array_values(array_unique(array_filter($directDeptIds)));
 
-if (in_array($action, ['get_tasks', 'get_task_details', 'get_assignable_employees'])) {
+if (in_array($action, ['get_tasks', 'get_task_details', 'get_assignable_employees', 'badge_count'])) {
     session_write_close();
 }
 
 switch ($action) {
+    case 'badge_count':
+        $bWhere = "COALESCE(t.status, 'pending') != 'completed'";
+        $bParams = [];
+        if ($canAssign || $canEdit) {
+            if (!$isSuperAdmin && !empty($directDeptIds)) {
+                $ph = implode(',', array_fill(0, count($directDeptIds), '?'));
+                $bWhere .= " AND (e.department_id IN ($ph) OR (t.department_id IN ($ph) AND (t.assigned_to = 0 OR t.assigned_to IS NULL)) OR t.assigned_by = ?)";
+                foreach ($directDeptIds as $dId) { $bParams[] = $dId; }
+                foreach ($directDeptIds as $dId) { $bParams[] = $dId; }
+                $bParams[] = $currentUserId;
+            }
+        } else {
+            $bWhere .= " AND t.assigned_to = ?";
+            $bParams[] = $currentUserId;
+        }
+        $stmtTb = $pdo->prepare("SELECT COUNT(*) FROM tasks t LEFT JOIN employees e ON t.assigned_to = e.id WHERE {$bWhere}");
+        $stmtTb->execute($bParams);
+        echo json_encode(['success' => true, 'pending_count' => (int)$stmtTb->fetchColumn()]);
+        break;
+
     case 'get_assignable_employees':
         // Return all active organization employees for company-wide cross-department task assignment
         $stmt = $pdo->query("

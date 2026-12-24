@@ -39,7 +39,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $action = $data['action'] ?? $action;
 }
 
+if (in_array($action, ['list', 'get', 'badge_count'], true) && session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+
 switch ($action) {
+    case 'badge_count':
+        $pendingDocCount = (int)$pdo->query("
+            SELECT COALESCE(SUM(CASE WHEN (youtube_url IS NULL OR youtube_url = '') OR (facebook_url IS NULL OR facebook_url = '') THEN 1 ELSE 0 END), 0)
+            FROM documentaries
+        ")->fetchColumn();
+        echo json_encode(['success' => true, 'pending_digital_count' => $pendingDocCount]);
+        break;
+
     case 'list':
         $search = trim($_GET['search'] ?? '');
         $typeFilter = trim($_GET['type'] ?? 'all');

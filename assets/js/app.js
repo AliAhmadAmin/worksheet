@@ -884,62 +884,92 @@ async function loadUserData(shouldLoadActiveTab = true) {
 }
 
 async function updateGlobalSidebarBadges() {
-    try {
-        // 1. News Room Handover Pending Badge
-        const newsBadges = [document.getElementById('pending-news-badge'), document.getElementById('pending-news-badge-nr')].filter(Boolean);
-        if (newsBadges.length > 0) {
-            const newsRes = await fetch('api/newsroom.php?action=list');
-            const newsData = await newsRes.json();
-            if (newsData.success && newsData.stats) {
-                const count = parseInt(newsData.stats.pending_queue) || 0;
-                newsBadges.forEach(badge => {
-                    badge.textContent = count;
-                    badge.style.display = count > 0 ? 'inline-block' : 'none';
-                });
-            }
-        }
+    const setBadges = (els, count) => {
+        const n = parseInt(count, 10) || 0;
+        els.forEach(badge => {
+            badge.textContent = n;
+            badge.style.display = n > 0 ? 'inline-block' : 'none';
+        });
+    };
 
-        // 2. Programming Handover Pending Badge
-        const progBadges = [document.getElementById('pending-programming-badge'), document.getElementById('pending-prog-badge-pg')].filter(Boolean);
-        if (progBadges.length > 0) {
-            const progRes = await fetch('api/programming.php?action=list');
-            const progData = await progRes.json();
-            if (progData.success && progData.stats) {
-                const count = parseInt(progData.stats.pending_queue) || 0;
-                progBadges.forEach(badge => {
-                    badge.textContent = count;
-                    badge.style.display = count > 0 ? 'inline-block' : 'none';
-                });
-            }
-        }
+    const jobs = [];
 
-        // 3. Leaves, Punch Corrections & Advance Salary Badges (For HOD & HR)
-        const leaveBadges = Array.from(document.querySelectorAll('.pending-leaves-badge, #pending-leaves-badge'));
-        const loanBadges = Array.from(document.querySelectorAll('.pending-loans-badge, #pending-loans-badge'));
-        const punchBadges = Array.from(document.querySelectorAll('.pending-punch-badge, #pending-punch-badge'));
-        if (leaveBadges.length > 0 || loanBadges.length > 0 || punchBadges.length > 0) {
-            const hrRes = await fetch('api/hr.php?action=get_overview');
-            const hrData = await hrRes.json();
-            if (hrData.success && hrData.overview) {
-                const leaveCount = parseInt(hrData.overview.pending_leaves) || 0;
-                leaveBadges.forEach(badge => {
-                    badge.textContent = leaveCount;
-                    badge.style.display = leaveCount > 0 ? 'inline-block' : 'none';
-                });
-                const loanCount = parseInt(hrData.overview.pending_loans) || 0;
-                loanBadges.forEach(badge => {
-                    badge.textContent = loanCount;
-                    badge.style.display = loanCount > 0 ? 'inline-block' : 'none';
-                });
-                const punchCount = parseInt(hrData.overview.pending_punch_corrections) || 0;
-                punchBadges.forEach(badge => {
-                    badge.textContent = punchCount;
-                    badge.style.display = punchCount > 0 ? 'inline-block' : 'none';
-                });
-            }
-        }
-    } catch (e) {
-        // Ignore background badge errors
+    // 1. News Room Handover Pending Badge
+    const newsBadges = [document.getElementById('pending-news-badge'), document.getElementById('pending-news-badge-nr')].filter(Boolean);
+    if (newsBadges.length > 0) {
+        jobs.push(
+            fetch('api/newsroom.php?action=list')
+                .then(r => r.json())
+                .then(d => { if (d.success && d.stats) setBadges(newsBadges, d.stats.pending_queue); })
+                .catch(() => {})
+        );
+    }
+
+    // 2. Programming Handover Pending Badge
+    const progBadges = [document.getElementById('pending-programming-badge'), document.getElementById('pending-prog-badge-pg')].filter(Boolean);
+    if (progBadges.length > 0) {
+        jobs.push(
+            fetch('api/programming.php?action=list')
+                .then(r => r.json())
+                .then(d => { if (d.success && d.stats) setBadges(progBadges, d.stats.pending_queue); })
+                .catch(() => {})
+        );
+    }
+
+    // 3. Fresh Programs Active Production Badge
+    const freshBadges = Array.from(document.querySelectorAll('.pending-fresh-programs-badge'));
+    if (freshBadges.length > 0) {
+        jobs.push(
+            fetch('api/digital_programs.php?action=badge_count')
+                .then(r => r.json())
+                .then(d => { if (d.success) setBadges(freshBadges, d.active_count); })
+                .catch(() => {})
+        );
+    }
+
+    // 4. Documentaries Pending Digital Upload Badge
+    const docBadges = Array.from(document.querySelectorAll('.pending-documentaries-badge'));
+    if (docBadges.length > 0) {
+        jobs.push(
+            fetch('api/documentaries.php?action=badge_count')
+                .then(r => r.json())
+                .then(d => { if (d.success) setBadges(docBadges, d.pending_digital_count); })
+                .catch(() => {})
+        );
+    }
+
+    // 5. Pending / Active Tasks Badge
+    const taskBadges = Array.from(document.querySelectorAll('#pending-task-badge'));
+    if (taskBadges.length > 0) {
+        jobs.push(
+            fetch('api/tasks.php?action=badge_count')
+                .then(r => r.json())
+                .then(d => { if (d.success) setBadges(taskBadges, d.pending_count); })
+                .catch(() => {})
+        );
+    }
+
+    // 6. Leaves, Punch Corrections & Advance Salary Badges (For HOD & HR)
+    const leaveBadges = Array.from(document.querySelectorAll('.pending-leaves-badge, #pending-leaves-badge'));
+    const loanBadges = Array.from(document.querySelectorAll('.pending-loans-badge, #pending-loans-badge'));
+    const punchBadges = Array.from(document.querySelectorAll('.pending-punch-badge, #pending-punch-badge'));
+    if (leaveBadges.length > 0 || loanBadges.length > 0 || punchBadges.length > 0) {
+        jobs.push(
+            fetch('api/hr.php?action=get_overview')
+                .then(r => r.json())
+                .then(d => {
+                    if (d.success && d.overview) {
+                        setBadges(leaveBadges, d.overview.pending_leaves);
+                        setBadges(loanBadges, d.overview.pending_loans);
+                        setBadges(punchBadges, d.overview.pending_punch_corrections);
+                    }
+                })
+                .catch(() => {})
+        );
+    }
+
+    if (jobs.length > 0) {
+        await Promise.allSettled(jobs);
     }
 }
 
@@ -1703,21 +1733,96 @@ window.addEventListener('focus', () => {
     }
 });
 
+function closeAccountMenu() {
+    const pop = document.getElementById('sb-account-popover');
+    const trig = document.getElementById('nav-user-badge');
+    if (pop) pop.style.display = 'none';
+    if (trig) {
+        trig.classList.remove('is-open');
+        trig.setAttribute('aria-expanded', 'false');
+    }
+}
+
+function toggleAccountMenu(ev) {
+    if (ev) ev.stopPropagation();
+    const pop = document.getElementById('sb-account-popover');
+    const trig = document.getElementById('nav-user-badge');
+    if (!pop || !trig) return;
+
+    const isOpen = pop.style.display === 'block';
+    if (isOpen) {
+        closeAccountMenu();
+        return;
+    }
+
+    if (pop.parentElement !== document.body) {
+        document.body.appendChild(pop);
+    }
+
+    trig.classList.add('is-open');
+    trig.setAttribute('aria-expanded', 'true');
+    pop.style.visibility = 'hidden';
+    pop.style.display = 'block';
+
+    const rect = trig.getBoundingClientRect();
+    const popW = Math.max(rect.width, 215);
+    pop.style.width = `${Math.round(popW)}px`;
+    const popH = pop.offsetHeight || 140;
+    const vpW = window.innerWidth || document.documentElement.clientWidth;
+
+    let top = rect.top - popH - 8;
+    if (top < 12) top = rect.bottom + 8;
+    let left = rect.left;
+    if (left + popW > vpW - 12) left = Math.max(12, vpW - popW - 12);
+
+    pop.style.top = `${Math.round(top)}px`;
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.visibility = 'visible';
+
+    if (!window._sbAccountMenuBound) {
+        window._sbAccountMenuBound = true;
+        document.addEventListener('click', (e) => {
+            const p = document.getElementById('sb-account-popover');
+            if (!p || p.style.display !== 'block') return;
+            if (!p.contains(e.target) && !e.target.closest('#nav-user-badge')) {
+                closeAccountMenu();
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeAccountMenu();
+        });
+        window.addEventListener('resize', closeAccountMenu);
+    }
+}
+
 function applyTheme(theme) {
     document.body.setAttribute('data-theme', theme);
     localStorage.setItem('worksheet_theme', theme);
     
-    // Update theme toggle icons
-    const themeIcon = theme === 'dark' ? '☀️' : '🌙';
-    const themeLabel = theme === 'dark' ? 'Light' : 'Dark';
-    
+    const isDark = theme === 'dark';
+    const themeIcon = isDark ? '☀️' : '🌙';
     const themeBtn = document.getElementById('theme-toggle-btn');
     if (themeBtn) {
         const iconSpan = themeBtn.querySelector('.theme-icon');
         const labelSpan = themeBtn.querySelector('.theme-label');
-        if (iconSpan) iconSpan.textContent = themeIcon;
-        if (labelSpan) labelSpan.textContent = themeLabel;
-        if (!iconSpan && !labelSpan) themeBtn.textContent = themeIcon;
+        const pillSpan = document.getElementById('sb-theme-pill');
+        if (themeBtn.classList.contains('sb-acct-item')) {
+            if (iconSpan) {
+                iconSpan.innerHTML = isDark
+                    ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>'
+                    : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+            }
+            if (labelSpan) labelSpan.textContent = 'Dark Mode';
+            if (pillSpan) {
+                pillSpan.textContent = isDark ? 'On' : 'Off';
+                pillSpan.classList.toggle('is-on', isDark);
+            }
+        } else {
+            const themeLabel = isDark ? 'Light' : 'Dark';
+            if (iconSpan) iconSpan.textContent = themeIcon;
+            if (labelSpan) labelSpan.textContent = themeLabel;
+            if (!iconSpan && !labelSpan) themeBtn.textContent = themeIcon;
+        }
     }
     
     document.querySelectorAll('.theme-icon-indicator').forEach(el => {
@@ -1957,6 +2062,9 @@ function openMyProfileModal() {
     if (avatarAction) avatarAction.value = 'keep';
     if (fileInput) fileInput.value = '';
 
+    const removeBtn = document.getElementById('my-profile-avatar-remove-btn');
+    const uploadLbl = document.getElementById('my-profile-avatar-upload-label');
+
     if (preview) {
         if (user.avatar) {
             preview.innerHTML = '';
@@ -1968,24 +2076,56 @@ function openMyProfileModal() {
             preview.textContent = user.name ? user.name.charAt(0).toUpperCase() : '👤';
         }
     }
+    if (removeBtn) removeBtn.style.display = user.avatar ? 'inline-flex' : 'none';
+    if (uploadLbl) uploadLbl.textContent = user.avatar ? 'Change' : 'Upload';
 
     openModal('my-profile-modal');
 }
 window.openMyProfileModal = openMyProfileModal;
 
-function handleMyProfilePhotoSelect(input) {
+function compressAvatarImageFile(file, maxDim = 320) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Failed to read image'));
+        reader.onload = (ev) => {
+            const img = new Image();
+            img.onerror = () => resolve(ev.target.result);
+            img.onload = () => {
+                let w = img.width || maxDim;
+                let h = img.height || maxDim;
+                if (w > maxDim || h > maxDim) {
+                    const ratio = Math.min(maxDim / w, maxDim / h);
+                    w = Math.max(1, Math.round(w * ratio));
+                    h = Math.max(1, Math.round(h * ratio));
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                const out = canvas.toDataURL('image/jpeg', 0.84);
+                resolve(out || ev.target.result);
+            };
+            img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+window.compressAvatarImageFile = compressAvatarImageFile;
+
+async function handleMyProfilePhotoSelect(input) {
     const file = input.files[0];
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-        showToast("Profile image size must be under 5MB.", "error");
+    const maxBytes = 500 * 1024; // 500 KB max
+    if (file.size > maxBytes) {
+        showToast("Profile photo must be under 500 KB.", "error");
         input.value = '';
         return;
     }
 
-    const reader = new FileReader();
-    reader.onload = function(e) {
-        const base64 = e.target.result;
+    try {
+        const base64 = await compressAvatarImageFile(file, 320);
         const hiddenInput = document.getElementById('my-profile-avatar-base64');
         const avatarAction = document.getElementById('my-profile-avatar-action');
         const preview = document.getElementById('my-profile-avatar-preview');
@@ -1999,8 +2139,14 @@ function handleMyProfilePhotoSelect(input) {
             preview.style.backgroundSize = 'cover';
             preview.style.backgroundPosition = 'center';
         }
-    };
-    reader.readAsDataURL(file);
+        const removeBtn = document.getElementById('my-profile-avatar-remove-btn');
+        const uploadLbl = document.getElementById('my-profile-avatar-upload-label');
+        if (removeBtn) removeBtn.style.display = 'inline-flex';
+        if (uploadLbl) uploadLbl.textContent = 'Change';
+    } catch (err) {
+        showToast("Could not process selected photo.", "error");
+        input.value = '';
+    }
 }
 window.handleMyProfilePhotoSelect = handleMyProfilePhotoSelect;
 
@@ -2019,6 +2165,10 @@ function handleRemoveMyProfilePhoto() {
         const user = AppState.currentUser || window.__INITIAL_USER__;
         preview.textContent = user && user.name ? user.name.charAt(0).toUpperCase() : '👤';
     }
+    const removeBtn = document.getElementById('my-profile-avatar-remove-btn');
+    const uploadLbl = document.getElementById('my-profile-avatar-upload-label');
+    if (removeBtn) removeBtn.style.display = 'none';
+    if (uploadLbl) uploadLbl.textContent = 'Upload';
 }
 window.handleRemoveMyProfilePhoto = handleRemoveMyProfilePhoto;
 

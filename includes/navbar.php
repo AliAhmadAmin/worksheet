@@ -172,10 +172,12 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
             <a href="fresh_programs.php" class="nav-btn <?= ($activeNavPage === 'fresh_programs') ? 'active' : '' ?>" data-tab="tab-fresh-programs" data-route="fresh_programs">
                 <span class="nav-icon">🎬</span>
                 <span class="nav-label">Fresh Programs</span>
+                <span class="nav-badge pending-fresh-programs-badge" style="display: none; background: #059669; color: #fff;">0</span>
             </a>
             <a href="documentaries.php" class="nav-btn <?= ($activeNavPage === 'documentaries') ? 'active' : '' ?>" data-tab="tab-documentaries" data-route="documentaries">
                 <span class="nav-icon">📽️</span>
                 <span class="nav-label">Documentaries</span>
+                <span class="nav-badge pending-documentaries-badge" style="display: none; background: #6366f1; color: #fff;">0</span>
             </a>
         </div>
 
@@ -274,10 +276,12 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
             <a href="fresh_programs.php" class="nav-btn <?= ($activeNavPage === 'fresh_programs') ? 'active' : '' ?>" data-tab="tab-fresh-programs" data-route="fresh_programs">
                 <span class="nav-icon">🎬</span>
                 <span class="nav-label">Fresh Programs</span>
+                <span class="nav-badge pending-fresh-programs-badge" style="display: none; background: #059669; color: #fff;">0</span>
             </a>
             <a href="documentaries.php" class="nav-btn <?= ($activeNavPage === 'documentaries') ? 'active' : '' ?>" data-tab="tab-documentaries" data-route="documentaries">
                 <span class="nav-icon">📽️</span>
                 <span class="nav-label">Documentaries</span>
+                <span class="nav-badge pending-documentaries-badge" style="display: none; background: #6366f1; color: #fff;">0</span>
             </a>
         </div>
 
@@ -486,10 +490,12 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
             <a href="fresh_programs.php" class="nav-btn <?= ($activeNavPage === 'fresh_programs') ? 'active' : '' ?>" data-tab="tab-fresh-programs" data-route="fresh_programs">
                 <span class="nav-icon">🎬</span>
                 <span class="nav-label">Fresh Programs</span>
+                <span class="nav-badge pending-fresh-programs-badge" style="display: none; background: #059669; color: #fff;">0</span>
             </a>
             <a href="documentaries.php" class="nav-btn <?= ($activeNavPage === 'documentaries') ? 'active' : '' ?>" data-tab="tab-documentaries" data-route="documentaries">
                 <span class="nav-icon">📽️</span>
                 <span class="nav-label">Documentaries</span>
+                <span class="nav-badge pending-documentaries-badge" style="display: none; background: #6366f1; color: #fff;">0</span>
             </a>
         </div>
 
@@ -673,37 +679,51 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
     <?php endif; ?>
     </nav>
 
-    <!-- Sidebar Footer: Profile Badge & Action Bar -->
-    <div class="sidebar-footer">
-        <!-- User Profile Card -->
-        <div class="user-badge-container" id="nav-user-badge" onclick="openMyProfileModal()" title="Click to view & edit your profile">
-            <div id="nav-user-avatar" class="user-avatar">
+    <!-- Sidebar Footer: Single Slim Account Trigger (Opens Account Popover) -->
+    <div class="sidebar-footer sb-footer-compact">
+        <button type="button" class="sb-account-trigger" id="nav-user-badge" onclick="toggleAccountMenu(event)" title="Account, Settings & Theme" aria-haspopup="true" aria-expanded="false">
+            <div id="nav-user-avatar" class="user-avatar sb-account-avatar">
                 <?php if ($navAvatar): ?>
                     <img src="<?= htmlspecialchars($navAvatar) ?>" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;" alt="<?= $navUserName ?>" onerror="this.outerHTML='<?= $navInitial ?>'">
                 <?php else: ?>
                     <?= $navInitial ?>
                 <?php endif; ?>
             </div>
-            <div class="user-info">
+            <div class="user-info sb-account-info">
                 <span id="nav-user-name" class="user-name" title="<?= $navUserName ?>"><?= $navUserName ?></span>
                 <span id="nav-user-role" class="user-role-tag <?= $navRoleClass ?>"><?= $navRoleTag ?></span>
             </div>
-            <span class="user-profile-arrow" title="Profile Settings">⚙️</span>
-        </div>
-
-        <!-- Sidebar Action Footer (Theme Switcher + Logout) -->
-        <div class="sidebar-bottom-actions">
-            <button type="button" id="theme-toggle-btn" class="sidebar-action-btn" title="Toggle Dark/Light Mode">
-                <span class="theme-icon">🌙</span>
-                <span class="theme-label">Theme</span>
-            </button>
-            <a href="logout.php" class="sidebar-action-btn logout-btn" onclick="return handleLogout(event)" title="Log out of session">
-                <span class="action-icon">🚪</span>
-                <span class="action-label">Logout</span>
-            </a>
-        </div>
+            <svg class="sb-account-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 15 12 20 17 15"/><polyline points="7 9 12 4 17 9"/></svg>
+        </button>
     </div>
 </aside>
+
+<!-- Floating Account Popover Menu (Profile & Settings, Theme, Sign Out) -->
+<div id="sb-account-popover" class="sb-account-popover" style="display: none;" role="menu">
+    <button type="button" class="sb-acct-item" onclick="closeAccountMenu(); openMyProfileModal();" role="menuitem">
+        <span class="sb-acct-ico sb-acct-ico-profile">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </span>
+        <span class="sb-acct-label">Profile &amp; Settings</span>
+    </button>
+
+    <button type="button" id="theme-toggle-btn" class="sb-acct-item" role="menuitem">
+        <span class="sb-acct-ico sb-acct-ico-theme theme-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </span>
+        <span class="sb-acct-label theme-label">Dark Mode</span>
+        <span id="sb-theme-pill" class="sb-theme-pill">Off</span>
+    </button>
+
+    <div class="sb-acct-divider"></div>
+
+    <a href="logout.php" class="sb-acct-item sb-acct-logout" onclick="closeAccountMenu(); return handleLogout(event);" role="menuitem">
+        <span class="sb-acct-ico sb-acct-ico-logout">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </span>
+        <span class="sb-acct-label">Logout</span>
+    </a>
+</div>
 
 <!-- Global In-App Notification Center + PWA Install & Web Push Controls -->
 <div id="dp-notif-panel" class="dp-notif-panel" style="display: none;">

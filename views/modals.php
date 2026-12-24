@@ -1710,16 +1710,16 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                 <div class="modal-body mp-body">
                     <!-- Avatar Upload & Live Preview Section -->
                     <div class="mp-avatar-card">
-                        <div id="my-profile-avatar-preview" class="user-avatar" style="width: 58px; height: 58px; font-size: 22px; flex-shrink: 0; background-size: cover; background-position: center; border: 2.5px solid var(--primary); box-shadow: 0 3px 10px rgba(0,0,0,0.08);">👤</div>
+                        <div id="my-profile-avatar-preview" class="user-avatar" style="width: 58px; height: 58px; font-size: 22px; flex-shrink: 0; background-color: var(--primary); color: #ffffff; background-size: cover; background-position: center; border: 2.5px solid var(--primary); box-shadow: 0 3px 10px rgba(0,0,0,0.08);">👤</div>
                         <div style="flex: 1; min-width: 0;">
                             <div style="font-size: 12.5px; font-weight: 800; color: var(--text-main); line-height: 1.2;">Profile Photo</div>
-                            <div style="font-size: 11px; color: var(--text-muted); margin: 2px 0 8px;">JPG or PNG, under 5 MB</div>
+                            <div style="font-size: 11px; color: var(--text-muted); margin: 2px 0 8px;">JPG, PNG or WebP · Max 500 KB</div>
                             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                                 <label class="btn btn-outline" style="padding: 4px 10px; font-size: 11.5px; font-weight: 700; border-radius: 7px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; margin: 0;">
-                                    📷 Change
+                                    📷 <span id="my-profile-avatar-upload-label">Upload</span>
                                     <input type="file" id="my-profile-avatar-file" accept="image/*" style="display: none;" onchange="handleMyProfilePhotoSelect(this)">
                                 </label>
-                                <button type="button" class="btn btn-outline" style="padding: 4px 9px; font-size: 11.5px; font-weight: 700; border-radius: 7px; color: #ef4444; border-color: rgba(239, 68, 68, 0.3);" onclick="handleRemoveMyProfilePhoto()">
+                                <button type="button" id="my-profile-avatar-remove-btn" class="btn btn-outline" style="display: none; padding: 4px 9px; font-size: 11.5px; font-weight: 700; border-radius: 7px; color: #ef4444; border-color: rgba(239, 68, 68, 0.3);" onclick="handleRemoveMyProfilePhoto()">
                                     🗑️ Remove
                                 </button>
                             </div>
@@ -2022,73 +2022,65 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
 
     <!-- MODAL: ADD DEPARTMENT (HR & ADMIN) -->
     <div id="add-department-modal" class="modal-overlay">
-        <div class="modal-card">
-            <div class="modal-header">
-                <div>
-                    <h3 style="display: flex; align-items: center; gap: 8px;">🏢 Add New Department</h3>
-                    <p style="font-size: 12px; color: var(--text-muted); margin: 2px 0 0 0;">Create an organizational department and assign a Head of Department (HOD).</p>
-                </div>
-                <button type="button" class="btn-modal-close" onclick="closeModal('add-department-modal')">✕</button>
+        <div class="modal-card dept-modal-card" style="max-width: 470px;">
+            <div class="modal-header dept-modal-header">
+                <h3>Add Department</h3>
+                <button type="button" class="btn-modal-close" onclick="closeModal('add-department-modal')" aria-label="Close">✕</button>
             </div>
             <form id="add-department-form" onsubmit="handleSaveDepartmentSubmit(event)">
-                <div class="modal-body">
-                    <div class="form-group">
-                        <label class="form-label">Department Name *</label>
+                <div class="modal-body dept-modal-body">
+                    <div class="form-group dept-field-group">
+                        <label class="shift-field-label" for="add-dept-name">Department Name *</label>
                         <input type="text" id="add-dept-name" class="input-control" placeholder="e.g. Creative Media, Digital, News Room" required>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label" style="font-weight: 700;">Parent Department (Optional - for Sub-Departments)</label>
+                    <div class="form-group dept-field-group">
+                        <label class="shift-field-label">Head of Department (HOD)</label>
+                        <div class="searchable-dropdown-wrapper" id="add-dept-hod-search-wrapper" style="position: relative;">
+                            <button type="button" id="add-dept-hod-dropdown-btn" class="input-control dept-picker-btn" onclick="toggleAddDeptHodDropdown()">
+                                <span class="dept-picker-left">
+                                    <span id="add-dept-hod-avatar" class="dept-hod-mini-avatar" style="display: none;"></span>
+                                    <span id="add-dept-hod-selected-name" class="dept-picker-text is-placeholder">No HOD appointed</span>
+                                </span>
+                                <svg class="dept-picker-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                            </button>
+                            <input type="hidden" id="add-dept-hod" value="">
+                            <div id="add-dept-hod-dropdown-menu" class="searchable-dropdown-menu dept-floating-menu" style="display: none;">
+                                <div class="dept-menu-search-wrap">
+                                    <svg class="dept-menu-search-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                                    <input type="text" id="add-dept-hod-search-input" class="input-control dept-menu-search-input" placeholder="Search employee..." oninput="filterAddDeptHodDropdown(this.value)" autocomplete="off">
+                                </div>
+                                <div id="add-dept-hod-dropdown-list" class="dept-menu-list"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group dept-field-group">
+                        <label class="shift-field-label">Parent Department <span style="font-weight: 500; text-transform: none; opacity: 0.75;">(Optional)</span></label>
                         <div class="searchable-dropdown-wrapper" id="add-dept-parent-search-wrapper" style="position: relative;">
-                            <button type="button" id="add-dept-parent-dropdown-btn" class="input-control" style="font-weight: 600; font-size: 13px; padding: 8px 12px; width: 100%; background: var(--bg-card); cursor: pointer; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleDeptParentDropdown('add')">
-                                <span id="add-dept-parent-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🏢 None (Top-Level Department)</span>
-                                <span style="font-size: 10px; color: var(--text-muted);">▼</span>
+                            <button type="button" id="add-dept-parent-dropdown-btn" class="input-control dept-picker-btn" onclick="toggleDeptParentDropdown('add')">
+                                <span id="add-dept-parent-selected-name" class="dept-picker-text">None (Top-Level Department)</span>
+                                <svg class="dept-picker-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
                             </button>
                             <input type="hidden" id="add-dept-parent" value="">
-                            <div id="add-dept-parent-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 1060; padding: 8px; text-align: left;">
-                                <div style="padding-bottom: 6px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px;">
-                                    <input type="text" id="add-dept-parent-search-input" class="input-control" placeholder="🔍 Search parent department..." style="width: 100%; padding: 6px 10px; font-size: 12.5px;" oninput="filterDeptParentDropdown('add', this.value)" autocomplete="off">
+                            <div id="add-dept-parent-dropdown-menu" class="searchable-dropdown-menu dept-floating-menu" style="display: none;">
+                                <div class="dept-menu-search-wrap">
+                                    <svg class="dept-menu-search-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                                    <input type="text" id="add-dept-parent-search-input" class="input-control dept-menu-search-input" placeholder="Search department..." oninput="filterDeptParentDropdown('add', this.value)" autocomplete="off">
                                 </div>
-                                <div id="add-dept-parent-dropdown-list" style="max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;">
-                                    <!-- Populated dynamically -->
-                                </div>
+                                <div id="add-dept-parent-dropdown-list" class="dept-menu-list"></div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label">Head of Department (HOD)</label>
-                        <div style="display: flex; align-items: center; gap: 10px; margin-top: 4px;">
-                            <div id="add-dept-hod-avatar" class="admin-inspector-avatar" style="width: 38px; height: 38px; font-size: 15px; border-radius: 50%; background: #3b82f6; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-weight: 700;">👤</div>
-                            <div class="searchable-dropdown-wrapper" id="add-dept-hod-search-wrapper" style="position: relative; flex: 1;">
-                                <button type="button" id="add-dept-hod-dropdown-btn" class="input-control" style="font-weight: 600; font-size: 13px; padding: 8px 12px; width: 100%; border-color: var(--primary); background: var(--bg-card); cursor: pointer; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleAddDeptHodDropdown()">
-                                    <span id="add-dept-hod-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">-- No HOD Appointed Yet --</span>
-                                    <span style="font-size: 10px; color: var(--text-muted);">▼</span>
-                                </button>
-                                <input type="hidden" id="add-dept-hod" value="">
-
-                                <!-- Floating Search Dropdown Menu -->
-                                <div id="add-dept-hod-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 1050; padding: 8px; text-align: left;">
-                                    <div style="padding-bottom: 6px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px;">
-                                        <input type="text" id="add-dept-hod-search-input" class="input-control" placeholder="🔍 Search employee by name, designation, email..." style="width: 100%; padding: 6px 10px; font-size: 12.5px;" oninput="filterAddDeptHodDropdown(this.value)" autocomplete="off">
-                                    </div>
-                                    <div id="add-dept-hod-dropdown-list" style="max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;">
-                                        <!-- Populated dynamically -->
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <small style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 5px;">The assigned HOD will manage teams and staff assignments within this department.</small>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Department Description / Scope</label>
-                        <textarea id="add-dept-description" class="input-control" rows="2" placeholder="Brief outline of operations, goals, or duties..."></textarea>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="shift-field-label" for="add-dept-description">Description</label>
+                        <textarea id="add-dept-description" class="input-control" rows="2" placeholder="Brief outline of operations or duties..."></textarea>
                     </div>
                 </div>
-                <div class="modal-footer">
+                <div class="modal-footer dept-modal-footer">
                     <button type="button" class="btn btn-outline" onclick="closeModal('add-department-modal')">Cancel</button>
-                    <button type="submit" class="btn btn-primary" style="font-weight: 700;">✨ Create Department</button>
+                    <button type="submit" class="emp-primary-btn">Create Department</button>
                 </div>
             </form>
         </div>
@@ -2096,73 +2088,66 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
 
     <!-- MODAL: EDIT DEPARTMENT -->
     <div id="edit-department-modal" class="modal-overlay">
-        <div class="modal-card">
-            <div class="modal-header">
-                <div>
-                    <h3 style="display: flex; align-items: center; gap: 8px;">✏️ Edit Department</h3>
-                    <p style="font-size: 12px; color: var(--text-muted); margin: 2px 0 0 0;">Update department details and leadership assignments.</p>
-                </div>
-                <button type="button" class="btn-modal-close" onclick="closeModal('edit-department-modal')">✕</button>
+        <div class="modal-card dept-modal-card" style="max-width: 470px;">
+            <div class="modal-header dept-modal-header">
+                <h3>Edit Department</h3>
+                <button type="button" class="btn-modal-close" onclick="closeModal('edit-department-modal')" aria-label="Close">✕</button>
             </div>
             <form id="edit-department-form" onsubmit="handleEditDepartmentSubmit(event)">
                 <input type="hidden" id="edit-dept-id">
-                <div class="modal-body">
-                    <div class="form-group">
-                        <label class="form-label">Department Name *</label>
+                <div class="modal-body dept-modal-body">
+                    <div class="form-group dept-field-group">
+                        <label class="shift-field-label" for="edit-dept-name">Department Name *</label>
                         <input type="text" id="edit-dept-name" class="input-control" required>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label" style="font-weight: 700;">Parent Department (Optional - for Sub-Departments)</label>
+                    <div class="form-group dept-field-group">
+                        <label class="shift-field-label">Head of Department (HOD)</label>
+                        <div class="searchable-dropdown-wrapper" id="edit-dept-hod-search-wrapper" style="position: relative;">
+                            <button type="button" id="edit-dept-hod-dropdown-btn" class="input-control dept-picker-btn" onclick="toggleEditDeptHodDropdown()">
+                                <span class="dept-picker-left">
+                                    <span id="edit-dept-hod-avatar" class="dept-hod-mini-avatar" style="display: none;"></span>
+                                    <span id="edit-dept-hod-selected-name" class="dept-picker-text is-placeholder">No HOD appointed</span>
+                                </span>
+                                <svg class="dept-picker-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                            </button>
+                            <input type="hidden" id="edit-dept-hod" value="">
+                            <div id="edit-dept-hod-dropdown-menu" class="searchable-dropdown-menu dept-floating-menu" style="display: none;">
+                                <div class="dept-menu-search-wrap">
+                                    <svg class="dept-menu-search-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                                    <input type="text" id="edit-dept-hod-search-input" class="input-control dept-menu-search-input" placeholder="Search employee..." oninput="filterEditDeptHodDropdown(this.value)" autocomplete="off">
+                                </div>
+                                <div id="edit-dept-hod-dropdown-list" class="dept-menu-list"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group dept-field-group">
+                        <label class="shift-field-label">Parent Department <span style="font-weight: 500; text-transform: none; opacity: 0.75;">(Optional)</span></label>
                         <div class="searchable-dropdown-wrapper" id="edit-dept-parent-search-wrapper" style="position: relative;">
-                            <button type="button" id="edit-dept-parent-dropdown-btn" class="input-control" style="font-weight: 600; font-size: 13px; padding: 8px 12px; width: 100%; background: var(--bg-card); cursor: pointer; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleDeptParentDropdown('edit')">
-                                <span id="edit-dept-parent-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🏢 None (Top-Level Department)</span>
-                                <span style="font-size: 10px; color: var(--text-muted);">▼</span>
+                            <button type="button" id="edit-dept-parent-dropdown-btn" class="input-control dept-picker-btn" onclick="toggleDeptParentDropdown('edit')">
+                                <span id="edit-dept-parent-selected-name" class="dept-picker-text">None (Top-Level Department)</span>
+                                <svg class="dept-picker-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
                             </button>
                             <input type="hidden" id="edit-dept-parent" value="">
-                            <div id="edit-dept-parent-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 1060; padding: 8px; text-align: left;">
-                                <div style="padding-bottom: 6px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px;">
-                                    <input type="text" id="edit-dept-parent-search-input" class="input-control" placeholder="🔍 Search parent department..." style="width: 100%; padding: 6px 10px; font-size: 12.5px;" oninput="filterDeptParentDropdown('edit', this.value)" autocomplete="off">
+                            <div id="edit-dept-parent-dropdown-menu" class="searchable-dropdown-menu dept-floating-menu" style="display: none;">
+                                <div class="dept-menu-search-wrap">
+                                    <svg class="dept-menu-search-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                                    <input type="text" id="edit-dept-parent-search-input" class="input-control dept-menu-search-input" placeholder="Search department..." oninput="filterDeptParentDropdown('edit', this.value)" autocomplete="off">
                                 </div>
-                                <div id="edit-dept-parent-dropdown-list" style="max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;">
-                                    <!-- Populated dynamically -->
-                                </div>
+                                <div id="edit-dept-parent-dropdown-list" class="dept-menu-list"></div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label">Head of Department (HOD)</label>
-                        <div style="display: flex; align-items: center; gap: 10px; margin-top: 4px;">
-                            <div id="edit-dept-hod-avatar" class="admin-inspector-avatar" style="width: 38px; height: 38px; font-size: 15px; border-radius: 50%; background: #3b82f6; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-weight: 700;">👤</div>
-                            <div class="searchable-dropdown-wrapper" id="edit-dept-hod-search-wrapper" style="position: relative; flex: 1;">
-                                <button type="button" id="edit-dept-hod-dropdown-btn" class="input-control" style="font-weight: 600; font-size: 13px; padding: 8px 12px; width: 100%; border-color: var(--primary); background: var(--bg-card); cursor: pointer; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleEditDeptHodDropdown()">
-                                    <span id="edit-dept-hod-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">-- No HOD Appointed Yet --</span>
-                                    <span style="font-size: 10px; color: var(--text-muted);">▼</span>
-                                </button>
-                                <input type="hidden" id="edit-dept-hod" value="">
-
-                                <!-- Floating Search Dropdown Menu -->
-                                <div id="edit-dept-hod-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 1050; padding: 8px; text-align: left;">
-                                    <div style="padding-bottom: 6px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px;">
-                                        <input type="text" id="edit-dept-hod-search-input" class="input-control" placeholder="🔍 Search employee by name, designation, email..." style="width: 100%; padding: 6px 10px; font-size: 12.5px;" oninput="filterEditDeptHodDropdown(this.value)" autocomplete="off">
-                                    </div>
-                                    <div id="edit-dept-hod-dropdown-list" style="max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;">
-                                        <!-- Populated dynamically -->
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Department Description / Scope</label>
-                        <textarea id="edit-dept-description" class="input-control" rows="2"></textarea>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="shift-field-label" for="edit-dept-description">Description</label>
+                        <textarea id="edit-dept-description" class="input-control" rows="2" placeholder="Brief outline of operations or duties..."></textarea>
                     </div>
                 </div>
-                <div class="modal-footer">
+                <div class="modal-footer dept-modal-footer">
                     <button type="button" class="btn btn-outline" onclick="closeModal('edit-department-modal')">Cancel</button>
-                    <button type="submit" class="btn btn-primary" style="font-weight: 700;">💾 Save Changes</button>
+                    <button type="submit" class="emp-primary-btn">Save Changes</button>
                 </div>
             </form>
         </div>

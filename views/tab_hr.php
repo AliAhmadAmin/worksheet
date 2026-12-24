@@ -397,9 +397,9 @@ $activeHrTab = $currentPage ?? 'hr';
                         <span id="hr-chart-7d-avg-pill" style="font-size: 10.5px; font-weight: 700; color: #059669; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); padding: 2px 8px; border-radius: 10px;">7d Avg: 0%</span>
                     </div>
                     <div style="display: flex; align-items: center; gap: 12px; font-size: 11px; font-weight: 600; color: var(--text-muted);">
-                        <span style="display: inline-flex; align-items: center; gap: 5px;"><span style="width: 8px; height: 8px; border-radius: 2px; background: #10b981; display: inline-block;"></span> On-Time</span>
-                        <span style="display: inline-flex; align-items: center; gap: 5px;"><span style="width: 8px; height: 8px; border-radius: 2px; background: #ef4444; display: inline-block;"></span> Late</span>
-                        <span style="display: inline-flex; align-items: center; gap: 5px;"><span style="width: 8px; height: 8px; border-radius: 2px; background: #3b82f6; display: inline-block;"></span> Leave</span>
+                        <span style="display: inline-flex; align-items: center; gap: 5px;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981; display: inline-block;"></span> On-Time</span>
+                        <span style="display: inline-flex; align-items: center; gap: 5px;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #f43f5e; display: inline-block;"></span> Late</span>
+                        <span style="display: inline-flex; align-items: center; gap: 5px;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #3b82f6; display: inline-block;"></span> Leave</span>
                     </div>
                 </div>
 

@@ -14,14 +14,14 @@ function switchEmployeeSubView(viewName) {
     if (viewName === 'departments') {
         if (dirSub) dirSub.style.display = 'none';
         if (deptSub) deptSub.style.display = '';
-        if (btnDir) { btnDir.className = 'btn btn-outline'; }
-        if (btnDept) { btnDept.className = 'btn btn-primary'; }
+        if (btnDir) btnDir.classList.remove('active');
+        if (btnDept) btnDept.classList.add('active');
         renderDepartmentsView();
     } else {
         if (dirSub) dirSub.style.display = '';
         if (deptSub) deptSub.style.display = 'none';
-        if (btnDir) { btnDir.className = 'btn btn-primary'; }
-        if (btnDept) { btnDept.className = 'btn btn-outline'; }
+        if (btnDir) btnDir.classList.add('active');
+        if (btnDept) btnDept.classList.remove('active');
         applyDirectoryFilters();
     }
 
@@ -55,36 +55,29 @@ function renderEmployeeViewControls() {
     if (currentEmployeeSubView === 'directory') {
         if (canManage || isHr) {
             controls.innerHTML += `
-                <button type="button" class="btn btn-primary" onclick="openAddEmployeeModal()">
-                    ➕ Add New Employee
+                <button type="button" class="emp-primary-btn" onclick="openAddEmployeeModal()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <span>Add Employee</span>
                 </button>
             `;
         }
-        controls.innerHTML += `
-            <button type="button" class="btn btn-outline" onclick="loadEmployeeDirectory()">
-                🔄 Refresh
-            </button>
-        `;
     } else {
         if (isSuperAdmin || isHr || itCanManageDir) {
             controls.innerHTML += `
-                <button type="button" class="btn btn-primary" onclick="openAddDepartmentModal()" style="background: #2563eb; border-color: #2563eb;">
-                    🏢 Add Department
+                <button type="button" class="emp-primary-btn" onclick="openAddDepartmentModal()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <span>Add Department</span>
                 </button>
             `;
         }
         if (isSuperAdmin || isHr || isHod || itCanManageDir) {
             controls.innerHTML += `
-                <button type="button" class="btn btn-outline" onclick="openAddTeamModal()" style="border-color: #10b981; color: #059669; font-weight: 700;">
-                    👥 Add Team
+                <button type="button" class="emp-act-btn emp-act-roles" style="height: 36px; padding: 0 13px; font-size: 12.5px;" onclick="openAddTeamModal()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <span>Add Team</span>
                 </button>
             `;
         }
-        controls.innerHTML += `
-            <button type="button" class="btn btn-outline" onclick="loadEmployeeDirectory()">
-                🔄 Refresh Hierarchy
-            </button>
-        `;
     }
 }
 
@@ -104,8 +97,8 @@ async function loadEmployeeDirectory() {
         if (totalBadge) {
             const filterDept = document.getElementById('emp-dir-filter-dept');
             const deptId = filterDept?.value;
-            const activeCount = (deptId 
-                ? (AppState.employees || []).filter(e => String(e.department_id) === String(deptId)) 
+            const activeCount = (deptId
+                ? (AppState.employees || []).filter(e => String(e.department_id) === String(deptId))
                 : (AppState.employees || [])
             ).filter(e => e.is_active != 0).length;
             totalBadge.textContent = activeCount;
@@ -245,22 +238,22 @@ function applyDirectoryFilters() {
             const cleanAutoCode = autoCode.replace(/[^a-z0-9]/g, '');
 
             return name.includes(search) ||
-                   email.includes(search) ||
-                   desig.includes(search) ||
-                   dept.includes(search) ||
-                   team.includes(search) ||
-                   role.includes(search) ||
-                   empCode.includes(search) ||
-                   autoCode.includes(search) ||
-                   (cleanSearch && cleanEmpCode.includes(cleanSearch)) ||
-                   (cleanSearch && cleanAutoCode.includes(cleanSearch));
+                email.includes(search) ||
+                desig.includes(search) ||
+                dept.includes(search) ||
+                team.includes(search) ||
+                role.includes(search) ||
+                empCode.includes(search) ||
+                autoCode.includes(search) ||
+                (cleanSearch && cleanEmpCode.includes(cleanSearch)) ||
+                (cleanSearch && cleanAutoCode.includes(cleanSearch));
         });
     }
 
     // Sync top pill badge to match active staff in currently selected department
     const totalBadge = document.getElementById('emp-total-badge');
-    const inViewEmployees = deptId 
-        ? (AppState.employees || []).filter(e => String(e.department_id) === String(deptId)) 
+    const inViewEmployees = deptId
+        ? (AppState.employees || []).filter(e => String(e.department_id) === String(deptId))
         : (AppState.employees || []);
     const activeInView = inViewEmployees.filter(e => !e.deleted_at && e.is_active != 0);
 
@@ -355,7 +348,7 @@ function renderDirectoryTable(employees) {
             roleBadge = `<span class="user-role-tag" style="background: rgba(59, 130, 246, 0.12); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.25); padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; white-space: nowrap; display: inline-block;">📄 CONTRACT</span>`;
         }
 
-        const avatarHtml = emp.avatar 
+        const avatarHtml = emp.avatar
             ? `<img src="${escapeHtml(emp.avatar)}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" alt="${escapeHtml(emp.name)}" onerror="this.outerHTML='<div class=\\'user-avatar\\' style=\\'width: 32px; height: 32px; font-size: 12px;\\'>${escapeHtml(emp.name.charAt(0).toUpperCase())}</div>';">`
             : `<div class="user-avatar" style="width: 32px; height: 32px; font-size: 12px; flex-shrink: 0;">${escapeHtml(emp.name.charAt(0).toUpperCase())}</div>`;
 
@@ -403,25 +396,26 @@ function renderDirectoryTable(employees) {
             `;
         }
 
-        const emailDisplay = emp.email 
-            ? `<code style="font-size: 12px; color: var(--text-muted);">${escapeHtml(emp.email)}</code>`
+        const emailDisplay = emp.email
+            ? `<div class="emp-email-txt">${escapeHtml(emp.email)}</div>`
             : `<span style="font-size: 11.5px; color: var(--text-muted); font-style: italic;">No login email</span>`;
 
-        const empCodeBadge = `<span style="font-family: monospace; font-size: 10.5px; font-weight: 700; color: var(--primary); background: rgba(59,130,246,0.1); padding: 1px 5px; border-radius: 4px; margin-left: 5px;">${escapeHtml(emp.emp_code || `DP-${String(emp.id).padStart(3, '0')}`)}</span>`;
+        const empCodeText = emp.emp_code || `DP-${String(emp.id).padStart(3, '0')}`;
+        const empCodeBadge = `<span class="emp-code-pill">${escapeHtml(empCodeText)}</span>`;
         const phoneDisplay = (emp.phone || emp.whatsapp_number)
-            ? `<div style="font-size: 11px; color: #16a34a; font-weight: 600; margin-top: 3px; display: flex; align-items: center; gap: 3px;">📱 <span>${escapeHtml(emp.phone || emp.whatsapp_number)}</span></div>`
-            : `<div style="font-size: 10px; color: #94a3b8; margin-top: 2px;">📱 No WhatsApp</div>`;
+            ? `<div class="emp-phone-txt">${escapeHtml(emp.phone || emp.whatsapp_number)}</div>`
+            : `<div class="emp-phone-empty">No WhatsApp</div>`;
 
         tr.innerHTML = `
             <td>
                 <div style="display: flex; align-items: center; gap: 10px;">
                     ${avatarHtml}
-                    <div>
-                        <div style="display: flex; align-items: center;">
-                            <strong>${escapeHtml(emp.name)}</strong>${empCodeBadge} ${isSelf ? '<small style="color: var(--primary); font-weight: 700; margin-left: 4px;">(You)</small>' : ''}
+                    <div style="min-width: 0;">
+                        <div class="emp-name-line">
+                            <strong>${escapeHtml(emp.name)}</strong>${isSelf ? '<span class="emp-you-tag">You</span>' : ''}
                         </div>
-                        <div style="display: flex; align-items: center; gap: 4px; margin-top: 3px; flex-wrap: wrap;">
-                            ${shiftBadge}
+                        <div style="display: flex; align-items: center; gap: 5px; margin-top: 3px; flex-wrap: wrap;">
+                            ${empCodeBadge}
                             ${statusBadge}
                         </div>
                     </div>
@@ -433,46 +427,46 @@ function renderDirectoryTable(employees) {
             </td>
             <td>${roleBadge}</td>
             <td>
-                <div style="font-weight: 500;">
+                <div style="font-weight: 500; color: var(--text-main);">
                     ${escapeHtml(emp.designation || 'Staff')}
-                    ${isInternee ? `<span style="background: rgba(147, 51, 234, 0.12); color: #9333ea; border: 1px solid rgba(147, 51, 234, 0.25); font-size: 10px; padding: 1px 6px; border-radius: 4px; font-weight: 700; margin-left: 4px;">🎓 Internee</span>` : ''}
+                    ${isInternee ? `<span style="background: rgba(147, 51, 234, 0.12); color: #9333ea; border: 1px solid rgba(147, 51, 234, 0.25); font-size: 10px; padding: 1px 6px; border-radius: 4px; font-weight: 700; margin-left: 4px;">Internee</span>` : ''}
                 </div>
             </td>
-            <td style="width: 170px; max-width: 170px; min-width: 150px; overflow: hidden;">
+            <td style="width: 165px; max-width: 165px; min-width: 140px; overflow: hidden;">
                 <div style="font-weight: 600; font-size: 12.5px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;" title="${escapeHtml(emp.department_name || 'General')}">
-                    🏢 ${escapeHtml(emp.department_name || 'General')}
+                    ${escapeHtml(emp.department_name || 'General')}
                 </div>
             </td>
             <td>
-                <div style="display: flex; align-items: center; gap: 5px; justify-content: flex-end; flex-wrap: nowrap;">
+                <div style="display: flex; align-items: center; gap: 6px; justify-content: flex-end; flex-wrap: nowrap;">
                     ${isDeleted ? `
                         ${(canEditThisEmp && (!isItAdmin || itCanManageDir)) ? `
-                            <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-color: rgba(16, 185, 129, 0.4); color: #059669; white-space: nowrap;" onclick="event.stopPropagation(); restoreEmployee(${emp.id})" title="Restore Employee back to Active Staff">
-                                ♻️ Restore
+                            <button type="button" class="emp-act-btn emp-act-restore" onclick="event.stopPropagation(); restoreEmployee(${emp.id})" title="Restore Employee back to Active Staff">
+                                Restore
                             </button>
                         ` : ''}
                         ${isSuperAdmin ? `
-                            <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-color: rgba(220, 38, 38, 0.4); color: #dc2626; white-space: nowrap;" onclick="event.stopPropagation(); permanentPurgeEmployee(${emp.id})" title="Permanently Purge Record from DB">
-                                ❌ Purge
+                            <button type="button" class="emp-act-btn emp-act-purge" onclick="event.stopPropagation(); permanentPurgeEmployee(${emp.id})" title="Permanently Purge Record from DB">
+                                Purge
                             </button>
                         ` : ''}
                     ` : `
                         ${isProtectedFromIt ? `
-                            <span style="font-size: 10.5px; color: var(--text-muted); background: var(--bg-input); border: 1px solid var(--border-color); padding: 2px 7px; border-radius: 5px; font-weight: 600; white-space: nowrap;" title="Main Admin account is protected">🔒 Protected</span>
+                            <span style="font-size: 10.5px; color: var(--text-muted); background: var(--bg-input); border: 1px solid var(--border-color); padding: 2px 7px; border-radius: 5px; font-weight: 600; white-space: nowrap;" title="Main Admin account is protected">Protected</span>
                         ` : ''}
                         ${((isSuperAdmin || isManagedByHod) && hasLogin && isActive) ? `
-                            <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-color: rgba(59, 130, 246, 0.4); color: var(--primary); white-space: nowrap;" onclick="event.stopPropagation(); openPermissionsModal(${emp.id})" title="Role & Access Delegation">
-                                🛡️ Roles
+                            <button type="button" class="emp-act-btn emp-act-roles" onclick="event.stopPropagation(); openPermissionsModal(${emp.id})" title="Role & Access Delegation">
+                                Roles
                             </button>
                         ` : ''}
                         ${(isItAdmin && !itCanManageDir && canItSupportThisEmp) ? `
-                            <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-color: rgba(6, 182, 212, 0.4); color: #0891b2; white-space: nowrap;" onclick="event.stopPropagation(); openEditEmployeeModal(${emp.id})" title="Edit Login, Biometric ID & WhatsApp">
-                                🛠️ Support
+                            <button type="button" class="emp-act-btn emp-act-support" onclick="event.stopPropagation(); openEditEmployeeModal(${emp.id})" title="Edit Login, Biometric ID & WhatsApp">
+                                Support
                             </button>
                         ` : ''}
                         ${(hasLogin && isActive && (isSuperAdmin || isHr || isManagedByHod || canItSupportThisEmp || canItManageThisEmp)) ? `
-                            <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; white-space: nowrap;" onclick="event.stopPropagation(); openPasswordModal(${emp.id})" title="Change Password">
-                                🔑 Pwd
+                            <button type="button" class="emp-act-btn emp-act-pwd" onclick="event.stopPropagation(); openPasswordModal(${emp.id})" title="Change Password">
+                                Pwd
                             </button>
                         ` : ''}
                     `}
@@ -545,104 +539,92 @@ function renderDepartmentsView() {
         const isMyDept = isSuperAdmin || isHr || itCanManageDir || (isHod && (userDeptId === deptIdNum || managedDeptIds.includes(deptIdNum)));
 
         const card = document.createElement('div');
-        card.className = 'worksheet-card';
-        card.style.margin = '0';
-        card.style.padding = '18px';
-        card.style.display = 'flex';
-        card.style.flexDirection = 'column';
-        card.style.justifyContent = 'space-between';
-        card.style.border = isMyDept ? '1px solid rgba(37, 99, 235, 0.4)' : '1px solid var(--border-color)';
-        card.style.boxShadow = isMyDept ? '0 4px 14px rgba(37, 99, 235, 0.08)' : 'none';
+        card.className = 'worksheet-card dept-org-card';
 
         let hodContent = '';
         if (dept.hod_name) {
             const hodAvatar = dept.hod_avatar
-                ? `<img src="${escapeHtml(dept.hod_avatar)}" style="width: 26px; height: 26px; border-radius: 50%; object-fit: cover;" onerror="this.outerHTML='<div class=\\'user-avatar\\' style=\\'width: 26px; height: 26px; font-size: 10px;\\'>${escapeHtml(dept.hod_name.charAt(0).toUpperCase())}</div>';">`
-                : `<div class="user-avatar" style="width: 26px; height: 26px; font-size: 10px;">${escapeHtml(dept.hod_name.charAt(0).toUpperCase())}</div>`;
+                ? `<img src="${escapeHtml(dept.hod_avatar)}" style="width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" onerror="this.outerHTML='<div class=\\'user-avatar\\' style=\\'width: 26px; height: 26px; font-size: 10px; flex-shrink: 0;\\'>${escapeHtml(dept.hod_name.charAt(0).toUpperCase())}</div>';">`
+                : `<div class="user-avatar" style="width: 26px; height: 26px; font-size: 10px; flex-shrink: 0;">${escapeHtml(dept.hod_name.charAt(0).toUpperCase())}</div>`;
 
             hodContent = `
-                <div style="display: flex; align-items: center; gap: 8px; background: rgba(245, 158, 11, 0.08); padding: 6px 10px; border-radius: 6px; border: 1px solid rgba(245, 158, 11, 0.2);">
+                <div class="dept-hod-box dept-hod-assigned">
                     ${hodAvatar}
-                    <div style="font-size: 12px; line-height: 1.2;">
-                        <span style="color: #b45309; font-weight: 700;">HOD:</span> <strong>${escapeHtml(dept.hod_name)}</strong>
+                    <div class="dept-hod-text">
+                        <span class="dept-hod-lbl">HOD:</span> <strong>${escapeHtml(dept.hod_name)}</strong>
                     </div>
                 </div>
             `;
         } else {
             hodContent = `
-                <div style="font-size: 12px; color: var(--text-muted); background: var(--bg-card-elevated); padding: 6px 10px; border-radius: 6px; border: 1px dashed var(--border-color);">
-                    👤 <em>No HOD Appointed</em>
+                <div class="dept-hod-box dept-hod-empty">
+                    <span>No HOD Appointed</span>
                 </div>
             `;
         }
 
         let teamsChipsHtml = '';
         if (deptTeams.length > 0) {
-            teamsChipsHtml = deptTeams.slice(0, 4).map(t => 
-                `<span style="display: inline-block; font-size: 11px; background: var(--bg-card-elevated); color: var(--text-main); border: 1px solid var(--border-color); padding: 3px 8px; border-radius: 5px; font-weight: 500;">
-                    👥 ${escapeHtml(t.name)} <small style="color: var(--text-muted); font-weight: 700;">(${t.member_count || 0})</small>
+            teamsChipsHtml = deptTeams.map(t =>
+                `<span class="dept-team-chip">
+                    <span>${escapeHtml(t.name)}</span>
+                    <span class="dept-team-cnt">${t.member_count || 0}</span>
                 </span>`
             ).join('');
-            if (deptTeams.length > 4) {
-                teamsChipsHtml += `<span style="font-size: 11px; color: var(--primary); font-weight: 600; padding: 3px 4px;">+${deptTeams.length - 4} more</span>`;
-            }
         } else {
-            teamsChipsHtml = `<span style="font-size: 11.5px; color: var(--text-muted); font-style: italic;">No teams created yet.</span>`;
+            teamsChipsHtml = `<span class="dept-teams-empty">No teams created yet</span>`;
         }
 
-        const unassignedBadge = dept.unassigned_count > 0
-            ? `<span style="display: inline-block; font-size: 11px; color: #b45309; background: #fef3c7; padding: 2px 7px; border-radius: 4px; font-weight: 700;">⚠️ ${dept.unassigned_count} Unassigned</span>`
-            : `<span style="display: inline-block; font-size: 11px; color: #16a34a; background: #dcfce7; padding: 2px 7px; border-radius: 4px; font-weight: 600;">✓ All Assigned</span>`;
-
         card.innerHTML = `
-            <div>
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
-                    <div>
-                        <h4 style="margin: 0; font-size: 16px; color: var(--text-main); font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                            🏢 ${escapeHtml(dept.name)}
-                            ${dept.parent_name ? `<span style="font-size: 10.5px; background: rgba(59, 130, 246, 0.12); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.25); padding: 2px 7px; border-radius: 4px; font-weight: 700;">Sub-Unit of ${escapeHtml(dept.parent_name)}</span>` : ''}
-                            ${(!dept.parent_id && (dept.sub_dept_count || 0) > 0) ? `<span style="font-size: 10.5px; background: rgba(139, 92, 246, 0.12); color: #7c3aed; border: 1px solid rgba(139, 92, 246, 0.25); padding: 2px 7px; border-radius: 4px; font-weight: 700;">🏢 Parent Division (${dept.sub_dept_count} Sub-Units)</span>` : ''}
+            <div style="min-width: 0;">
+                <div class="dept-card-head">
+                    <div style="min-width: 0;">
+                        <h4 class="dept-card-title">
+                            <span>${escapeHtml(dept.name)}</span>
+                            ${dept.parent_name ? `<span class="dept-rel-pill dept-rel-sub">Sub-Unit of ${escapeHtml(dept.parent_name)}</span>` : ''}
+                            ${(!dept.parent_id && (dept.sub_dept_count || 0) > 0) ? `<span class="dept-rel-pill dept-rel-parent">Parent Division (${dept.sub_dept_count} Sub-Units)</span>` : ''}
                         </h4>
-                        ${dept.description ? `<p style="margin: 3px 0 0 0; font-size: 12px; color: var(--text-muted);">${escapeHtml(dept.description)}</p>` : ''}
+                        ${dept.description ? `<p class="dept-card-desc">${escapeHtml(dept.description)}</p>` : ''}
                     </div>
                     ${(isSuperAdmin || isHr || itCanManageDir) ? `
-                        <div style="display: flex; gap: 4px;">
-                            <button type="button" class="btn btn-outline" style="padding: 2px 7px; font-size: 11px;" onclick="openEditDepartmentModal(${dept.id})" title="Edit Department">✏️</button>
+                        <div style="display: flex; gap: 4px; flex-shrink: 0;">
+                            <button type="button" class="dept-icon-btn" onclick="openEditDepartmentModal(${dept.id})" title="Edit Department" aria-label="Edit Department">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                            </button>
                             ${(dept.member_count == 0 && dept.team_count == 0) ? `
-                                <button type="button" class="btn-icon-del" style="padding: 2px 7px; font-size: 11px;" onclick="deleteDepartment(${dept.id})" title="Remove Department">🗑️</button>
+                                <button type="button" class="dept-icon-btn dept-icon-btn-del" onclick="deleteDepartment(${dept.id})" title="Remove Department" aria-label="Remove Department">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                                </button>
                             ` : ''}
                         </div>
                     ` : ''}
                 </div>
 
-                <div style="margin-bottom: 12px;">
+                <div style="margin-bottom: 11px;">
                     ${hodContent}
                 </div>
 
-                <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: var(--bg-card-elevated); border-radius: 6px; margin-bottom: 12px; font-size: 12px;">
-                    <div>
-                        <strong>${dept.member_count || 0}</strong> <span style="color: var(--text-muted);">Staff</span>
-                        <span style="margin: 0 5px; color: var(--border-color);">|</span>
-                        <strong>${dept.team_count || 0}</strong> <span style="color: var(--text-muted);">Teams</span>
-                    </div>
-                    <div>${unassignedBadge}</div>
+                <div class="dept-stats-strip">
+                    <span><strong>${dept.member_count || 0}</strong> Staff</span>
+                    <span class="dept-stats-sep">•</span>
+                    <span><strong>${dept.team_count || 0}</strong> Teams</span>
                 </div>
 
-                <div style="margin-bottom: 14px;">
-                    <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase;">Teams:</div>
-                    <div style="display: flex; flex-wrap: wrap; gap: 5px; align-items: center;">
+                <div class="dept-teams-block">
+                    <div class="dept-teams-label">Teams</div>
+                    <div class="dept-teams-scroll">
                         ${teamsChipsHtml}
                     </div>
                 </div>
             </div>
 
-            <div style="border-top: 1px solid var(--border-color); padding-top: 12px; margin-top: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-                <button type="button" class="btn btn-primary" style="flex: 1; font-size: 12px; font-weight: 700; padding: 6px 12px;" onclick="openDepartmentDrilldown(${dept.id})">
-                    🔍 Manage Teams & Staff (${dept.team_count || 0})
+            <div class="dept-card-footer">
+                <button type="button" class="emp-primary-btn dept-btn-manage" onclick="openDepartmentDrilldown(${dept.id})">
+                    <span>Manage Teams &amp; Staff (${dept.team_count || 0})</span>
                 </button>
                 ${(isMyDept) ? `
-                    <button type="button" class="btn btn-outline" style="font-size: 12px; font-weight: 700; padding: 6px 10px; color: #059669; border-color: #10b981;" onclick="openAddTeamModal(${dept.id})" title="Add new team to ${escapeHtml(dept.name)}">
-                        ➕ Team
+                    <button type="button" class="emp-act-btn emp-act-roles dept-btn-addteam" onclick="openAddTeamModal(${dept.id})" title="Add new team to ${escapeHtml(dept.name)}">
+                        + Team
                     </button>
                 ` : ''}
             </div>
@@ -850,52 +832,105 @@ async function assignEmployeeToTeam(empId, teamId, deptIdToRefresh) {
 // ==========================================
 
 // ==========================================
-// SEARCHABLE HOD DROPDOWNS (ADD & EDIT DEPT)
+// SEARCHABLE HOD & PARENT DEPT DROPDOWNS (ADD & EDIT DEPT)
 // ==========================================
 
-function initAddDeptHodDropdown(selectedHodId = '') {
-    const hiddenInput = document.getElementById('add-dept-hod');
-    const labelSpan = document.getElementById('add-dept-hod-selected-name');
-    const avatarBox = document.getElementById('add-dept-hod-avatar');
+function positionDeptFloatingMenu(btnEl, menuEl) {
+    if (!btnEl || !menuEl) return;
+    // Teleport to document.body so modal transform/overflow can never offset or clip position:fixed
+    if (menuEl.parentElement !== document.body) {
+        document.body.appendChild(menuEl);
+    }
+    menuEl.style.position = 'fixed';
+    menuEl.style.zIndex = '12050';
+    menuEl.style.visibility = 'hidden';
+    menuEl.style.display = 'block';
 
-    if (hiddenInput) hiddenInput.value = selectedHodId || '';
+    const rect = btnEl.getBoundingClientRect();
+    const vpH = window.innerHeight || document.documentElement.clientHeight;
+    const vpW = window.innerWidth || document.documentElement.clientWidth;
 
+    const menuW = Math.min(rect.width, vpW - 24);
+    menuEl.style.width = `${Math.round(menuW)}px`;
+
+    const menuH = Math.min(menuEl.offsetHeight || 260, 280);
+    const spaceBelow = vpH - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+
+    let top;
+    if (spaceBelow >= Math.min(menuH, 200) || spaceBelow >= spaceAbove) {
+        top = rect.bottom + 6;
+    } else {
+        top = Math.max(12, rect.top - menuH - 6);
+    }
+
+    let left = rect.left;
+    if (left + menuW > vpW - 12) left = Math.max(12, vpW - menuW - 12);
+
+    menuEl.style.top = `${Math.round(top)}px`;
+    menuEl.style.left = `${Math.round(left)}px`;
+    menuEl.style.right = 'auto';
+    menuEl.style.visibility = 'visible';
+}
+
+function closeAllDeptModalDropdowns() {
+    [
+        'add-dept-hod-dropdown-menu',
+        'edit-dept-hod-dropdown-menu',
+        'add-dept-parent-dropdown-menu',
+        'edit-dept-parent-dropdown-menu'
+    ].forEach(id => {
+        const m = document.getElementById(id);
+        if (m) m.style.display = 'none';
+    });
+}
+
+function syncDeptHodTriggerDisplay(prefix, selectedHodId) {
+    const labelSpan = document.getElementById(`${prefix}-dept-hod-selected-name`);
+    const avatarBox = document.getElementById(`${prefix}-dept-hod-avatar`);
     const emp = (AppState.employees || []).find(e => e.id == selectedHodId);
+
     if (labelSpan) {
-        labelSpan.textContent = emp ? `${emp.name} (${emp.designation || emp.department_name || 'Staff'})` : '-- No HOD Appointed Yet --';
+        if (emp) {
+            labelSpan.textContent = `${emp.name}${emp.designation ? ' — ' + emp.designation : ''}`;
+            labelSpan.classList.remove('is-placeholder');
+        } else {
+            labelSpan.textContent = 'No HOD appointed';
+            labelSpan.classList.add('is-placeholder');
+        }
     }
     if (avatarBox) {
         if (emp) {
-            const initial = emp.name ? emp.name.charAt(0).toUpperCase() : '👤';
-            avatarBox.innerHTML = emp.avatar 
+            const initial = emp.name ? emp.name.charAt(0).toUpperCase() : 'H';
+            avatarBox.style.display = 'inline-flex';
+            avatarBox.innerHTML = emp.avatar
                 ? `<img src="${escapeHtml(emp.avatar)}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" alt="${escapeHtml(emp.name)}" onerror="this.onerror=null; this.outerHTML='<span>${escapeHtml(initial)}</span>';">`
                 : `<span>${escapeHtml(initial)}</span>`;
         } else {
-            avatarBox.innerHTML = '👤';
+            avatarBox.style.display = 'none';
+            avatarBox.innerHTML = '';
         }
     }
-
-    renderAddDeptHodDropdownList(AppState.employees || []);
 }
 
-function renderAddDeptHodDropdownList(employees) {
-    const list = document.getElementById('add-dept-hod-dropdown-list');
+function renderDeptHodDropdownList(prefix, employees) {
+    const list = document.getElementById(`${prefix}-dept-hod-dropdown-list`);
     if (!list) return;
 
     list.innerHTML = '';
-    const currentVal = document.getElementById('add-dept-hod')?.value || '';
+    const currentVal = document.getElementById(`${prefix}-dept-hod`)?.value || '';
+    const onSelect = (id) => (prefix === 'add' ? selectAddDeptHod(id) : selectEditDeptHod(id));
 
     // Option 1: No HOD
     const noneItem = document.createElement('div');
-    noneItem.className = `searchable-emp-item ${!currentVal ? 'selected' : ''}`;
-    noneItem.style.cssText = `padding: 8px 10px; border-radius: var(--radius-md); cursor: pointer; display: flex; align-items: center; gap: 10px; font-size: 12.5px; transition: background 0.15s; ${!currentVal ? 'background: rgba(59, 130, 246, 0.12); font-weight: 700;' : ''}`;
-    noneItem.onclick = () => selectAddDeptHod('');
+    noneItem.className = `dept-menu-item ${!currentVal ? 'selected' : ''}`;
+    noneItem.onclick = () => onSelect('');
     noneItem.innerHTML = `
-        <div style="width: 28px; height: 28px; border-radius: 50%; background: var(--bg-card-elevated); border: 1px dashed var(--border-color); color: var(--text-muted); display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0;">—</div>
-        <div style="flex-grow: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-            <div style="color: var(--text-muted); font-style: italic;">-- No HOD Appointed Yet --</div>
+        <div class="dept-menu-avatar-none">—</div>
+        <div class="dept-menu-item-text">
+            <div class="dept-menu-item-name" style="color: var(--text-muted); font-style: italic; font-weight: 500;">No HOD appointed</div>
         </div>
-        ${!currentVal ? '<span style="color: var(--primary); font-size: 13px; font-weight: 800;">✓</span>' : ''}
+        ${!currentVal ? '<span class="dept-menu-check">✓</span>' : ''}
     `;
     list.appendChild(noneItem);
 
@@ -907,25 +942,35 @@ function renderAddDeptHodDropdownList(employees) {
     employees.forEach(emp => {
         const isSelected = currentVal == emp.id;
         const item = document.createElement('div');
-        item.className = `searchable-emp-item ${isSelected ? 'selected' : ''}`;
-        item.style.cssText = `padding: 7px 10px; border-radius: var(--radius-md); cursor: pointer; display: flex; align-items: center; gap: 10px; font-size: 12.5px; transition: background 0.15s; ${isSelected ? 'background: rgba(59, 130, 246, 0.12); font-weight: 700;' : ''}`;
-        item.onclick = () => selectAddDeptHod(emp.id);
+        item.className = `dept-menu-item ${isSelected ? 'selected' : ''}`;
+        item.onclick = () => onSelect(emp.id);
 
-        const avatarInitial = emp.name ? emp.name.charAt(0).toUpperCase() : '👤';
-        const avatarHtml = emp.avatar 
-            ? `<img src="${escapeHtml(emp.avatar)}" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" alt="${escapeHtml(emp.name)}" onerror="this.onerror=null; this.outerHTML='<div style=\\'width:28px;height:28px;border-radius:50%;background:#3b82f6;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;\\'>${escapeHtml(avatarInitial)}</div>';">`
-            : `<div style="width: 28px; height: 28px; border-radius: 50%; background: #3b82f6; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0;">${escapeHtml(avatarInitial)}</div>`;
+        const avatarInitial = emp.name ? emp.name.charAt(0).toUpperCase() : 'U';
+        const avatarHtml = emp.avatar
+            ? `<img src="${escapeHtml(emp.avatar)}" class="dept-menu-avatar-img" alt="${escapeHtml(emp.name)}" onerror="this.onerror=null; this.outerHTML='<div class=\\'dept-menu-avatar\\'>${escapeHtml(avatarInitial)}</div>';">`
+            : `<div class="dept-menu-avatar">${escapeHtml(avatarInitial)}</div>`;
 
         item.innerHTML = `
             ${avatarHtml}
-            <div style="flex-grow: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                <div style="color: var(--text-main); line-height: 1.25; font-weight: ${isSelected ? '700' : '600'};">${escapeHtml(emp.name)}</div>
-                <div style="font-size: 11px; color: var(--text-muted); font-weight: normal;">${escapeHtml(emp.designation || 'Staff')} • ${escapeHtml(emp.department_name || 'General')} ${emp.email ? '• ' + escapeHtml(emp.email) : ''}</div>
+            <div class="dept-menu-item-text">
+                <div class="dept-menu-item-name">${escapeHtml(emp.name)}</div>
+                <div class="dept-menu-item-sub">${escapeHtml(emp.designation || 'Staff')}</div>
             </div>
-            ${isSelected ? '<span style="color: var(--primary); font-size: 13px; font-weight: 800;">✓</span>' : ''}
+            ${isSelected ? '<span class="dept-menu-check">✓</span>' : ''}
         `;
         list.appendChild(item);
     });
+}
+
+function initAddDeptHodDropdown(selectedHodId = '') {
+    const hiddenInput = document.getElementById('add-dept-hod');
+    if (hiddenInput) hiddenInput.value = selectedHodId || '';
+    syncDeptHodTriggerDisplay('add', selectedHodId);
+    renderDeptHodDropdownList('add', AppState.employees || []);
+}
+
+function renderAddDeptHodDropdownList(employees) {
+    renderDeptHodDropdownList('add', employees);
 }
 
 function filterAddDeptHodDropdown(query) {
@@ -933,7 +978,7 @@ function filterAddDeptHodDropdown(query) {
     const cleanQ = q.replace(/[^a-z0-9]/g, '');
     const list = AppState.employees || [];
     if (!q) {
-        renderAddDeptHodDropdownList(list);
+        renderDeptHodDropdownList('add', list);
         return;
     }
     const filtered = list.filter(emp => {
@@ -947,131 +992,45 @@ function filterAddDeptHodDropdown(query) {
         const cleanAuto = autoCode.replace(/[^a-z0-9]/g, '');
 
         return name.includes(q) || email.includes(q) || desig.includes(q) || dept.includes(q) ||
-               code.includes(q) || autoCode.includes(q) ||
-               (cleanQ && cleanCode.includes(cleanQ)) || (cleanQ && cleanAuto.includes(cleanQ));
+            code.includes(q) || autoCode.includes(q) ||
+            (cleanQ && cleanCode.includes(cleanQ)) || (cleanQ && cleanAuto.includes(cleanQ));
     });
-    renderAddDeptHodDropdownList(filtered);
+    renderDeptHodDropdownList('add', filtered);
 }
 
 function toggleAddDeptHodDropdown() {
     const menu = document.getElementById('add-dept-hod-dropdown-menu');
+    const btn = document.getElementById('add-dept-hod-dropdown-btn');
     const input = document.getElementById('add-dept-hod-search-input');
     if (!menu) return;
 
     const isVisible = menu.style.display === 'block';
-    if (isVisible) {
-        menu.style.display = 'none';
-    } else {
-        menu.style.display = 'block';
-        if (input) {
-            input.value = '';
-            filterAddDeptHodDropdown('');
-            setTimeout(() => input.focus(), 60);
-        }
+    closeAllDeptModalDropdowns();
+    if (!isVisible) {
+        if (input) input.value = '';
+        filterAddDeptHodDropdown('');
+        positionDeptFloatingMenu(btn, menu);
+        if (input) setTimeout(() => input.focus(), 40);
     }
 }
 
 function selectAddDeptHod(empId) {
-    const menu = document.getElementById('add-dept-hod-dropdown-menu');
-    if (menu) menu.style.display = 'none';
-
+    closeAllDeptModalDropdowns();
     const hiddenInput = document.getElementById('add-dept-hod');
     if (hiddenInput) hiddenInput.value = empId;
-
-    const labelSpan = document.getElementById('add-dept-hod-selected-name');
-    const avatarBox = document.getElementById('add-dept-hod-avatar');
-    const emp = (AppState.employees || []).find(e => e.id == empId);
-
-    if (labelSpan) {
-        labelSpan.textContent = emp ? `${emp.name} (${emp.designation || emp.department_name || 'Staff'})` : '-- No HOD Appointed Yet --';
-    }
-    if (avatarBox) {
-        if (emp) {
-            const initial = emp.name ? emp.name.charAt(0).toUpperCase() : '👤';
-            avatarBox.innerHTML = emp.avatar 
-                ? `<img src="${escapeHtml(emp.avatar)}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" alt="${escapeHtml(emp.name)}" onerror="this.onerror=null; this.outerHTML='<span>${escapeHtml(initial)}</span>';">`
-                : `<span>${escapeHtml(initial)}</span>`;
-        } else {
-            avatarBox.innerHTML = '👤';
-        }
-    }
-
-    renderAddDeptHodDropdownList(AppState.employees || []);
+    syncDeptHodTriggerDisplay('add', empId);
+    renderDeptHodDropdownList('add', AppState.employees || []);
 }
 
 function initEditDeptHodDropdown(selectedHodId = '') {
     const hiddenInput = document.getElementById('edit-dept-hod');
-    const labelSpan = document.getElementById('edit-dept-hod-selected-name');
-    const avatarBox = document.getElementById('edit-dept-hod-avatar');
-
     if (hiddenInput) hiddenInput.value = selectedHodId || '';
-
-    const emp = (AppState.employees || []).find(e => e.id == selectedHodId);
-    if (labelSpan) {
-        labelSpan.textContent = emp ? `${emp.name} (${emp.designation || emp.department_name || 'Staff'})` : '-- No HOD Appointed Yet --';
-    }
-    if (avatarBox) {
-        if (emp) {
-            const initial = emp.name ? emp.name.charAt(0).toUpperCase() : '👤';
-            avatarBox.innerHTML = emp.avatar 
-                ? `<img src="${escapeHtml(emp.avatar)}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" alt="${escapeHtml(emp.name)}" onerror="this.onerror=null; this.outerHTML='<span>${escapeHtml(initial)}</span>';">`
-                : `<span>${escapeHtml(initial)}</span>`;
-        } else {
-            avatarBox.innerHTML = '👤';
-        }
-    }
-
-    renderEditDeptHodDropdownList(AppState.employees || []);
+    syncDeptHodTriggerDisplay('edit', selectedHodId);
+    renderDeptHodDropdownList('edit', AppState.employees || []);
 }
 
 function renderEditDeptHodDropdownList(employees) {
-    const list = document.getElementById('edit-dept-hod-dropdown-list');
-    if (!list) return;
-
-    list.innerHTML = '';
-    const currentVal = document.getElementById('edit-dept-hod')?.value || '';
-
-    // Default option: No HOD
-    const noneItem = document.createElement('div');
-    noneItem.className = `searchable-emp-item ${!currentVal ? 'selected' : ''}`;
-    noneItem.style.cssText = `padding: 8px 10px; border-radius: var(--radius-md); cursor: pointer; display: flex; align-items: center; gap: 10px; font-size: 12.5px; transition: background 0.15s; ${!currentVal ? 'background: rgba(59, 130, 246, 0.12); font-weight: 700;' : ''}`;
-    noneItem.onclick = () => selectEditDeptHod('');
-    noneItem.innerHTML = `
-        <div style="width: 28px; height: 28px; border-radius: 50%; background: var(--bg-card-elevated); border: 1px dashed var(--border-color); color: var(--text-muted); display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0;">—</div>
-        <div style="flex-grow: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-            <div style="color: var(--text-muted); font-style: italic;">-- No HOD Appointed Yet --</div>
-        </div>
-        ${!currentVal ? '<span style="color: var(--primary); font-size: 13px; font-weight: 800;">✓</span>' : ''}
-    `;
-    list.appendChild(noneItem);
-
-    if (!employees || employees.length === 0) {
-        list.innerHTML += '<div style="padding: 12px; text-align: center; color: var(--text-muted); font-size: 12px;">No matching employee found</div>';
-        return;
-    }
-
-    employees.forEach(emp => {
-        const isSelected = currentVal == emp.id;
-        const item = document.createElement('div');
-        item.className = `searchable-emp-item ${isSelected ? 'selected' : ''}`;
-        item.style.cssText = `padding: 7px 10px; border-radius: var(--radius-md); cursor: pointer; display: flex; align-items: center; gap: 10px; font-size: 12.5px; transition: background 0.15s; ${isSelected ? 'background: rgba(59, 130, 246, 0.12); font-weight: 700;' : ''}`;
-        item.onclick = () => selectEditDeptHod(emp.id);
-
-        const avatarInitial = emp.name ? emp.name.charAt(0).toUpperCase() : '👤';
-        const avatarHtml = emp.avatar 
-            ? `<img src="${escapeHtml(emp.avatar)}" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" alt="${escapeHtml(emp.name)}" onerror="this.onerror=null; this.outerHTML='<div style=\\'width:28px;height:28px;border-radius:50%;background:#3b82f6;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;\\'>${escapeHtml(avatarInitial)}</div>';">`
-            : `<div style="width: 28px; height: 28px; border-radius: 50%; background: #3b82f6; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0;">${escapeHtml(avatarInitial)}</div>`;
-
-        item.innerHTML = `
-            ${avatarHtml}
-            <div style="flex-grow: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                <div style="color: var(--text-main); line-height: 1.25; font-weight: ${isSelected ? '700' : '600'};">${escapeHtml(emp.name)}</div>
-                <div style="font-size: 11px; color: var(--text-muted); font-weight: normal;">${escapeHtml(emp.designation || 'Staff')} • ${escapeHtml(emp.department_name || 'General')} ${emp.email ? '• ' + escapeHtml(emp.email) : ''}</div>
-            </div>
-            ${isSelected ? '<span style="color: var(--primary); font-size: 13px; font-weight: 800;">✓</span>' : ''}
-        `;
-        list.appendChild(item);
-    });
+    renderDeptHodDropdownList('edit', employees);
 }
 
 function filterEditDeptHodDropdown(query) {
@@ -1079,7 +1038,7 @@ function filterEditDeptHodDropdown(query) {
     const cleanQ = q.replace(/[^a-z0-9]/g, '');
     const list = AppState.employees || [];
     if (!q) {
-        renderEditDeptHodDropdownList(list);
+        renderDeptHodDropdownList('edit', list);
         return;
     }
     const filtered = list.filter(emp => {
@@ -1093,79 +1052,53 @@ function filterEditDeptHodDropdown(query) {
         const cleanAuto = autoCode.replace(/[^a-z0-9]/g, '');
 
         return name.includes(q) || email.includes(q) || desig.includes(q) || dept.includes(q) ||
-               code.includes(q) || autoCode.includes(q) ||
-               (cleanQ && cleanCode.includes(cleanQ)) || (cleanQ && cleanAuto.includes(cleanQ));
+            code.includes(q) || autoCode.includes(q) ||
+            (cleanQ && cleanCode.includes(cleanQ)) || (cleanQ && cleanAuto.includes(cleanQ));
     });
-    renderEditDeptHodDropdownList(filtered);
+    renderDeptHodDropdownList('edit', filtered);
 }
 
 function toggleEditDeptHodDropdown() {
     const menu = document.getElementById('edit-dept-hod-dropdown-menu');
+    const btn = document.getElementById('edit-dept-hod-dropdown-btn');
     const input = document.getElementById('edit-dept-hod-search-input');
     if (!menu) return;
 
     const isVisible = menu.style.display === 'block';
-    if (isVisible) {
-        menu.style.display = 'none';
-    } else {
-        menu.style.display = 'block';
-        if (input) {
-            input.value = '';
-            filterEditDeptHodDropdown('');
-            setTimeout(() => input.focus(), 60);
-        }
+    closeAllDeptModalDropdowns();
+    if (!isVisible) {
+        if (input) input.value = '';
+        filterEditDeptHodDropdown('');
+        positionDeptFloatingMenu(btn, menu);
+        if (input) setTimeout(() => input.focus(), 40);
     }
 }
 
 function selectEditDeptHod(empId) {
-    const menu = document.getElementById('edit-dept-hod-dropdown-menu');
-    if (menu) menu.style.display = 'none';
-
+    closeAllDeptModalDropdowns();
     const hiddenInput = document.getElementById('edit-dept-hod');
     if (hiddenInput) hiddenInput.value = empId;
-
-    const labelSpan = document.getElementById('edit-dept-hod-selected-name');
-    const avatarBox = document.getElementById('edit-dept-hod-avatar');
-    const emp = (AppState.employees || []).find(e => e.id == empId);
-
-    if (labelSpan) {
-        labelSpan.textContent = emp ? `${emp.name} (${emp.designation || emp.department_name || 'Staff'})` : '-- No HOD Appointed Yet --';
-    }
-    if (avatarBox) {
-        if (emp) {
-            const initial = emp.name ? emp.name.charAt(0).toUpperCase() : '👤';
-            avatarBox.innerHTML = emp.avatar 
-                ? `<img src="${escapeHtml(emp.avatar)}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" alt="${escapeHtml(emp.name)}" onerror="this.onerror=null; this.outerHTML='<span>${escapeHtml(initial)}</span>';">`
-                : `<span>${escapeHtml(initial)}</span>`;
-        } else {
-            avatarBox.innerHTML = '👤';
-        }
-    }
-
-    renderEditDeptHodDropdownList(AppState.employees || []);
+    syncDeptHodTriggerDisplay('edit', empId);
+    renderDeptHodDropdownList('edit', AppState.employees || []);
 }
 
-// Global click listener to close HOD searchable dropdowns when clicking outside
+// Global click & Escape listener to close department modal dropdowns when clicking outside
 document.addEventListener('click', (e) => {
-    const addDeptWrapper = document.getElementById('add-dept-hod-search-wrapper');
-    const addDeptMenu = document.getElementById('add-dept-hod-dropdown-menu');
-    if (addDeptWrapper && addDeptMenu && !addDeptWrapper.contains(e.target)) {
-        addDeptMenu.style.display = 'none';
-    }
-
-    const editDeptWrapper = document.getElementById('edit-dept-hod-search-wrapper');
-    const editDeptMenu = document.getElementById('edit-dept-hod-dropdown-menu');
-    if (editDeptWrapper && editDeptMenu && !editDeptWrapper.contains(e.target)) {
-        editDeptMenu.style.display = 'none';
-    }
-
     ['add', 'edit'].forEach(prefix => {
+        const hWrap = document.getElementById(`${prefix}-dept-hod-search-wrapper`);
+        const hMenu = document.getElementById(`${prefix}-dept-hod-dropdown-menu`);
+        if (hWrap && hMenu && !hWrap.contains(e.target) && !hMenu.contains(e.target)) {
+            hMenu.style.display = 'none';
+        }
         const pWrap = document.getElementById(`${prefix}-dept-parent-search-wrapper`);
         const pMenu = document.getElementById(`${prefix}-dept-parent-dropdown-menu`);
-        if (pWrap && pMenu && !pWrap.contains(e.target)) {
+        if (pWrap && pMenu && !pWrap.contains(e.target) && !pMenu.contains(e.target)) {
             pMenu.style.display = 'none';
         }
     });
+});
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllDeptModalDropdowns();
 });
 
 let _deptParentOptionsCache = { add: [], edit: [] };
@@ -1196,7 +1129,7 @@ function initDeptParentDropdown(prefix, selectedParentId, excludeDeptId = null) 
 
     const matched = options.find(d => String(d.id) === selIdStr);
     if (selectedLabel) {
-        selectedLabel.textContent = matched ? `🏢 ${matched.name}` : '🏢 None (Top-Level Department)';
+        selectedLabel.textContent = matched ? matched.name : 'None (Top-Level Department)';
     }
 
     renderDeptParentDropdownList(prefix, '');
@@ -1204,16 +1137,16 @@ function initDeptParentDropdown(prefix, selectedParentId, excludeDeptId = null) 
 
 function toggleDeptParentDropdown(prefix) {
     const menu = document.getElementById(`${prefix}-dept-parent-dropdown-menu`);
+    const btn = document.getElementById(`${prefix}-dept-parent-dropdown-btn`);
     const searchInput = document.getElementById(`${prefix}-dept-parent-search-input`);
     if (!menu) return;
     const isOpen = menu.style.display === 'block';
-    menu.style.display = isOpen ? 'none' : 'block';
+    closeAllDeptModalDropdowns();
     if (!isOpen) {
-        if (searchInput) {
-            searchInput.value = '';
-            renderDeptParentDropdownList(prefix, '');
-            setTimeout(() => searchInput.focus(), 30);
-        }
+        if (searchInput) searchInput.value = '';
+        renderDeptParentDropdownList(prefix, '');
+        positionDeptFloatingMenu(btn, menu);
+        if (searchInput) setTimeout(() => searchInput.focus(), 40);
     }
 }
 
@@ -1234,11 +1167,9 @@ function renderDeptParentDropdownList(prefix, query = '') {
     if (!q || 'none top-level main department'.includes(q)) {
         const noneItem = document.createElement('div');
         const isSel = !currentVal;
-        noneItem.style.cssText = `padding: 7px 10px; border-radius: var(--radius-md); cursor: pointer; font-size: 12.5px; font-weight: ${isSel ? '700' : '600'}; color: ${isSel ? 'var(--primary)' : 'var(--text-muted)'}; background: ${isSel ? 'rgba(16, 185, 129, 0.1)' : 'transparent'}; display: flex; align-items: center; justify-content: space-between;`;
-        noneItem.innerHTML = `<span>🏢 None (Top-Level Department)</span>${isSel ? '<span>✓</span>' : ''}`;
-        noneItem.onmouseenter = () => { if (!isSel) noneItem.style.background = 'var(--bg-input)'; };
-        noneItem.onmouseleave = () => { if (!isSel) noneItem.style.background = 'transparent'; };
-        noneItem.onclick = () => selectDeptParentOption(prefix, '', '🏢 None (Top-Level Department)');
+        noneItem.className = `dept-menu-item ${isSel ? 'selected' : ''}`;
+        noneItem.innerHTML = `<div class="dept-menu-item-text"><div class="dept-menu-item-name" style="color: ${isSel ? 'var(--primary)' : 'var(--text-muted)'};">None (Top-Level Department)</div></div>${isSel ? '<span class="dept-menu-check">✓</span>' : ''}`;
+        noneItem.onclick = () => selectDeptParentOption(prefix, '', 'None (Top-Level Department)');
         listEl.appendChild(noneItem);
     }
 
@@ -1252,12 +1183,10 @@ function renderDeptParentDropdownList(prefix, query = '') {
     filtered.forEach(d => {
         const isSel = String(d.id) === String(currentVal);
         const item = document.createElement('div');
-        item.style.cssText = `padding: 7px 10px; border-radius: var(--radius-md); cursor: pointer; font-size: 12.5px; font-weight: ${isSel ? '700' : '600'}; color: ${isSel ? 'var(--primary)' : 'var(--text-main)'}; background: ${isSel ? 'rgba(16, 185, 129, 0.1)' : 'transparent'}; display: flex; align-items: center; justify-content: space-between; gap: 8px;`;
-        const subMeta = d.hod_name ? `<small style="font-size: 10.5px; color: var(--text-muted); font-weight: 500;">HOD: ${escapeHtml(d.hod_name)}</small>` : '';
-        item.innerHTML = `<div style="display: flex; flex-direction: column; min-width: 0;"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🏢 ${escapeHtml(d.name)}</span>${subMeta}</div>${isSel ? '<span style="color: var(--primary); font-weight: 800;">✓</span>' : ''}`;
-        item.onmouseenter = () => { if (!isSel) item.style.background = 'var(--bg-input)'; };
-        item.onmouseleave = () => { if (!isSel) item.style.background = 'transparent'; };
-        item.onclick = () => selectDeptParentOption(prefix, String(d.id), `🏢 ${d.name}`);
+        item.className = `dept-menu-item ${isSel ? 'selected' : ''}`;
+        const subMeta = d.hod_name ? `<div class="dept-menu-item-sub">HOD: ${escapeHtml(d.hod_name)}</div>` : '';
+        item.innerHTML = `<div class="dept-menu-item-text"><div class="dept-menu-item-name">${escapeHtml(d.name)}</div>${subMeta}</div>${isSel ? '<span class="dept-menu-check">✓</span>' : ''}`;
+        item.onclick = () => selectDeptParentOption(prefix, String(d.id), d.name);
         listEl.appendChild(item);
     });
 }
@@ -1649,7 +1578,7 @@ function populateModalDeptTeamSelects(deptSelectId, teamSelectId, selectedDeptId
             deptEl.appendChild(opt);
         });
 
-        deptEl.onchange = function() {
+        deptEl.onchange = function () {
             filterModalTeamsByDepartment(this.value, teamSelectId, null);
         };
     }
@@ -1666,7 +1595,7 @@ function filterModalTeamsByDepartment(deptId, teamSelectId, selectedTeamId) {
 
     if (!deptId) return;
 
-    const filteredTeams = (AppState.teams || []).filter(t => 
+    const filteredTeams = (AppState.teams || []).filter(t =>
         t.department_id && parseInt(t.department_id, 10) === parseInt(deptId, 10)
     );
 
@@ -1727,19 +1656,17 @@ window.togglePasswordInputVisibility = togglePasswordInputVisibility;
 // EMPLOYEE CRUD MODALS & SUBMISSIONS
 // ==========================================
 
-function handleAvatarFileSelect(input, previewId, base64HiddenId, mode = 'add') {
+async function handleAvatarFileSelect(input, previewId, base64HiddenId, mode = 'add') {
     const file = input.files[0];
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-        showToast("Image size must be under 5MB.", "error");
+    if (file.size > 500 * 1024) {
+        showToast("Profile image must be under 500 KB.", "error");
         input.value = '';
         return;
     }
 
-    const reader = new FileReader();
-    reader.onload = function(e) {
-        const base64 = e.target.result;
+    const applyPreview = (base64) => {
         const hiddenInput = document.getElementById(base64HiddenId);
         if (hiddenInput) hiddenInput.value = base64;
         const preview = document.getElementById(previewId);
@@ -1752,6 +1679,19 @@ function handleAvatarFileSelect(input, previewId, base64HiddenId, mode = 'add') 
         }
         const clearBtn = document.getElementById(`${mode}-emp-avatar-clear-btn`);
         if (clearBtn) clearBtn.style.display = 'inline-flex';
+    };
+
+    if (typeof window.compressAvatarImageFile === 'function') {
+        try {
+            const compressed = await window.compressAvatarImageFile(file, 320);
+            applyPreview(compressed);
+            return;
+        } catch (e) {}
+    }
+
+    const reader = new FileReader();
+    reader.onload = function (e) {
+        applyPreview(e.target.result);
     };
     reader.readAsDataURL(file);
 }
@@ -2020,7 +1960,7 @@ function openAddEmployeeModal() {
 
     const fixedAllowInput = document.getElementById('add-emp-fixed-allowance');
     if (fixedAllowInput) fixedAllowInput.value = '';
-    
+
     clearAvatarPreview('add');
 
     const shiftSelect = document.getElementById('add-emp-shift-hours');

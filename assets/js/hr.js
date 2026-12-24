@@ -616,39 +616,50 @@ function renderHr7DayTrendChart(trendData, activeStaff) {
         return;
     }
 
-    // Calculate average attendance % across days that have punches (or all 7 days)
     const activeDays = trendData.filter(d => (d.present || 0) > 0);
     const avgBase = activeDays.length > 0 ? activeDays : trendData;
     const avgPct = Math.round(avgBase.reduce((acc, d) => acc + (parseInt(d.attendance_pct) || 0), 0) / avgBase.length);
     if (avgPill) avgPill.textContent = `7d Avg: ${avgPct}%`;
 
     const maxStack = Math.max(10, ...trendData.map(d => (parseInt(d.on_time) || 0) + (parseInt(d.late) || 0) + (parseInt(d.on_leave) || 0)));
-    const yMax = Math.ceil(maxStack / 10) * 10;
+    const stepRaw = maxStack / 4;
+    const niceStep = stepRaw <= 5 ? 5 : stepRaw <= 10 ? 10 : stepRaw <= 25 ? 25 : stepRaw <= 50 ? 50 : Math.ceil(stepRaw / 25) * 25;
+    const yMax = niceStep * 4;
 
-    const W = 640;
+    const containerW = Math.max(420, Math.round(container.clientWidth || 620));
+    const W = containerW;
     const H = 205;
-    const padL = 34;
-    const padR = 14;
-    const padT = 26;
-    const padB = 34;
+    const padL = 36;
+    const padR = 46;
+    const padT = 24;
+    const padB = 36;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
     const slotW = plotW / trendData.length;
-    const barW = Math.min(38, Math.max(20, slotW * 0.44));
+    const barW = Math.min(32, Math.max(18, Math.round(slotW * 0.38)));
+
+    const roundedTopPath = (x, y, w, h, r) => {
+        const rad = Math.min(r, w / 2, h);
+        return `M${x.toFixed(1)},${(y + h).toFixed(1)} L${x.toFixed(1)},${(y + rad).toFixed(1)} Q${x.toFixed(1)},${y.toFixed(1)} ${(x + rad).toFixed(1)},${y.toFixed(1)} L${(x + w - rad).toFixed(1)},${y.toFixed(1)} Q${(x + w).toFixed(1)},${y.toFixed(1)} ${(x + w).toFixed(1)},${(y + rad).toFixed(1)} L${(x + w).toFixed(1)},${(y + h).toFixed(1)} Z`;
+    };
 
     let gridHtml = '';
     const steps = 4;
     for (let i = 0; i <= steps; i++) {
-        const yVal = Math.round((yMax / steps) * i);
+        const yVal = niceStep * i;
         const yPos = padT + plotH - (plotH * (i / steps));
         gridHtml += `
-            <line x1="${padL}" y1="${yPos.toFixed(1)}" x2="${W - padR}" y2="${yPos.toFixed(1)}" stroke="rgba(148, 163, 184, 0.18)" stroke-dasharray="${i === 0 ? '0' : '3 3'}" />
-            <text x="${padL - 7}" y="${(yPos + 3.5).toFixed(1)}" text-anchor="end" fill="var(--text-dim, #94a3b8)" font-size="10" font-weight="600">${yVal}</text>
+            <line x1="${padL}" y1="${yPos.toFixed(1)}" x2="${W - padR}" y2="${yPos.toFixed(1)}"
+                  stroke="${i === 0 ? 'rgba(148, 163, 184, 0.35)' : 'rgba(148, 163, 184, 0.16)'}"
+                  stroke-width="${i === 0 ? '1.1' : '1'}"
+                  stroke-dasharray="${i === 0 ? '0' : '3 3'}" />
+            <text x="${padL - 9}" y="${(yPos + 3.5).toFixed(1)}" text-anchor="end"
+                  fill="var(--text-dim, #94a3b8)" font-size="10.5" font-weight="600">${yVal}</text>
         `;
     }
 
+    let clipDefs = '';
     let barsHtml = '';
-    let lineCoords = [];
     let sumPresent = 0;
     let activeCount = 0;
 
@@ -667,17 +678,21 @@ function renderHr7DayTrendChart(trendData, activeStaff) {
             activeCount++;
         }
 
+        const totalH = (totalStacked / yMax) * plotH;
         const hOnTime = (onTime / yMax) * plotH;
         const hLate = (late / yMax) * plotH;
         const hLeave = (onLeave / yMax) * plotH;
 
-        const yOnTime = padT + plotH - hOnTime;
+        const baseBottom = padT + plotH;
+        const topY = baseBottom - totalH;
+        const yOnTime = baseBottom - hOnTime;
         const yLate = yOnTime - hLate;
         const yLeave = yLate - hLeave;
-        const topY = Math.min(yOnTime, yLate, yLeave);
-        const lineY = padT + plotH - (present / yMax) * plotH;
 
-        lineCoords.push({ x: cx, y: lineY });
+        const clipId = `hr-bar-clip-${idx}`;
+        if (totalH > 0) {
+            clipDefs += `<clipPath id="${clipId}"><path d="${roundedTopPath(bx, topY, barW, totalH, 6)}" /></clipPath>`;
+        }
 
         const isToday = d.day_label === 'Today';
         const tipPayload = encodeURIComponent(JSON.stringify({
@@ -686,39 +701,69 @@ function renderHr7DayTrendChart(trendData, activeStaff) {
             onTime, late, onLeave, present, pct, activeStaff
         }));
 
+        // Subtle 1.5px white divider between segments so stack reads as one sharp column
+        const sepLate = (hOnTime > 0 && hLate > 0) ? `<line x1="${bx.toFixed(1)}" y1="${yOnTime.toFixed(1)}" x2="${(bx + barW).toFixed(1)}" y2="${yOnTime.toFixed(1)}" stroke="var(--bg-card, #ffffff)" stroke-width="1.6" />` : '';
+        const sepLeave = ((hOnTime > 0 || hLate > 0) && hLeave > 0) ? `<line x1="${bx.toFixed(1)}" y1="${yLate.toFixed(1)}" x2="${(bx + barW).toFixed(1)}" y2="${yLate.toFixed(1)}" stroke="var(--bg-card, #ffffff)" stroke-width="1.6" />` : '';
+
         barsHtml += `
             <g class="hr-svg-bar-group"
                onclick="window.location.href='attendance.php'"
                onmouseenter="showHrTrendTooltip(event, '${tipPayload}')"
                onmousemove="showHrTrendTooltip(event, '${tipPayload}')"
                onmouseleave="hideHrTrendTooltip()">
-                <rect class="hr-svg-bar-bg" x="${(cx - slotW * 0.42).toFixed(1)}" y="${padT}" width="${(slotW * 0.84).toFixed(1)}" height="${plotH}" rx="8" fill="transparent" />
-                ${totalStacked === 0 ? `<rect x="${bx.toFixed(1)}" y="${(padT + plotH - 3).toFixed(1)}" width="${barW.toFixed(1)}" height="3" rx="1.5" fill="rgba(148,163,184,0.28)" />` : ''}
-                ${hOnTime > 0 ? `<rect x="${bx.toFixed(1)}" y="${yOnTime.toFixed(1)}" width="${barW.toFixed(1)}" height="${hOnTime.toFixed(1)}" rx="${(hLate === 0 && hLeave === 0) ? 6 : 2}" fill="#10b981" />` : ''}
-                ${hLate > 0 ? `<rect x="${bx.toFixed(1)}" y="${yLate.toFixed(1)}" width="${barW.toFixed(1)}" height="${hLate.toFixed(1)}" rx="${hLeave === 0 ? 6 : 2}" fill="#f43f5e" />` : ''}
-                ${hLeave > 0 ? `<rect x="${bx.toFixed(1)}" y="${yLeave.toFixed(1)}" width="${barW.toFixed(1)}" height="${hLeave.toFixed(1)}" rx="6" fill="#3b82f6" />` : ''}
-                ${totalStacked > 0 ? `<text x="${cx.toFixed(1)}" y="${Math.max(13, topY - 10).toFixed(1)}" text-anchor="middle" fill="var(--text-main, #334155)" font-size="10.5" font-weight="800" style="paint-order: stroke; stroke: var(--bg-card, #ffffff); stroke-width: 3.5px; stroke-linejoin: round;">${present}</text>` : ''}
-                <text x="${cx.toFixed(1)}" y="${(H - 16).toFixed(1)}" text-anchor="middle" fill="${isToday ? '#059669' : 'var(--text-main, #475569)'}" font-size="11" font-weight="${isToday ? '800' : '700'}">${escapeHtml(d.day_label)}</text>
+                <rect class="hr-svg-bar-bg"
+                      x="${(cx - slotW * 0.42).toFixed(1)}" y="${(padT - 4).toFixed(1)}"
+                      width="${(slotW * 0.84).toFixed(1)}" height="${(plotH + 4).toFixed(1)}"
+                      rx="8" fill="${isToday ? 'rgba(16, 185, 129, 0.055)' : 'transparent'}" />
+                ${totalStacked === 0 ? `<rect x="${bx.toFixed(1)}" y="${(baseBottom - 3).toFixed(1)}" width="${barW.toFixed(1)}" height="3" rx="1.5" fill="rgba(148,163,184,0.28)" />` : `
+                    <g clip-path="url(#${clipId})">
+                        ${hOnTime > 0 ? `<rect x="${bx.toFixed(1)}" y="${yOnTime.toFixed(1)}" width="${barW.toFixed(1)}" height="${(hOnTime + 0.5).toFixed(1)}" fill="url(#hrGradOnTime)" />` : ''}
+                        ${hLate > 0 ? `<rect x="${bx.toFixed(1)}" y="${yLate.toFixed(1)}" width="${barW.toFixed(1)}" height="${(hLate + 0.5).toFixed(1)}" fill="url(#hrGradLate)" />` : ''}
+                        ${hLeave > 0 ? `<rect x="${bx.toFixed(1)}" y="${yLeave.toFixed(1)}" width="${barW.toFixed(1)}" height="${(hLeave + 0.5).toFixed(1)}" fill="url(#hrGradLeave)" />` : ''}
+                        ${sepLate}
+                        ${sepLeave}
+                    </g>
+                `}
+                ${totalStacked > 0 ? `<text x="${cx.toFixed(1)}" y="${Math.max(14, topY - 7).toFixed(1)}" text-anchor="middle" fill="${isToday ? '#059669' : 'var(--text-main, #1e293b)'}" font-size="11" font-weight="800">${present}</text>` : ''}
+                <text x="${cx.toFixed(1)}" y="${(H - 17).toFixed(1)}" text-anchor="middle" fill="${isToday ? '#059669' : 'var(--text-main, #334155)'}" font-size="11" font-weight="${isToday ? '800' : '700'}">${escapeHtml(d.day_label)}</text>
                 <text x="${cx.toFixed(1)}" y="${(H - 4).toFixed(1)}" text-anchor="middle" fill="var(--text-dim, #94a3b8)" font-size="9.5" font-weight="600">${escapeHtml(d.short_date)}</text>
             </g>
         `;
     });
 
-    const avgPresent = activeCount > 0 ? (sumPresent / activeCount) : 0;
+    const avgPresent = activeCount > 0 ? Math.round(sumPresent / activeCount) : 0;
     const avgY = padT + plotH - (avgPresent / yMax) * plotH;
     const avgLineHtml = avgPresent > 0 ? `
-        <line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${W - padR}" y2="${avgY.toFixed(1)}" stroke="#0ea5e9" stroke-width="1.25" stroke-dasharray="4 4" opacity="0.55" style="pointer-events: none;" />
+        <g style="pointer-events: none;">
+            <line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${W - padR}" y2="${avgY.toFixed(1)}"
+                  stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.5" />
+            <rect x="${(W - padR + 4).toFixed(1)}" y="${(avgY - 8.5).toFixed(1)}" width="38" height="17" rx="5"
+                  fill="var(--bg-card-elevated, #f1f5f9)" stroke="rgba(100, 116, 139, 0.25)" stroke-width="1" />
+            <text x="${(W - padR + 23).toFixed(1)}" y="${(avgY + 3.2).toFixed(1)}" text-anchor="middle"
+                  fill="var(--text-muted, #64748b)" font-size="9.5" font-weight="700">Avg ${avgPresent}</text>
+        </g>
     ` : '';
-    const linePointsStr = lineCoords.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-    const dotsHtml = lineCoords.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.2" fill="#0ea5e9" stroke="var(--bg-card, #ffffff)" stroke-width="1.8" style="pointer-events: none;" />`).join('');
 
     container.innerHTML = `
-        <svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="none" style="overflow: visible; display: block;">
+        <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" style="overflow: visible; display: block;">
+            <defs>
+                <linearGradient id="hrGradOnTime" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#10b981" />
+                    <stop offset="100%" stop-color="#059669" />
+                </linearGradient>
+                <linearGradient id="hrGradLate" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#fb7185" />
+                    <stop offset="100%" stop-color="#f43f5e" />
+                </linearGradient>
+                <linearGradient id="hrGradLeave" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#60a5fa" />
+                    <stop offset="100%" stop-color="#3b82f6" />
+                </linearGradient>
+                ${clipDefs}
+            </defs>
             ${gridHtml}
-            ${avgLineHtml}
             ${barsHtml}
-            <polyline fill="none" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.65" points="${linePointsStr}" style="pointer-events: none;" />
-            ${dotsHtml}
+            ${avgLineHtml}
         </svg>
     `;
 }

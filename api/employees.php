@@ -414,11 +414,16 @@ switch ($action) {
             exit;
         }
 
-        // Handle Base64 avatar upload
-        if (!empty($avatar) && preg_match('/^data:image\/(\w+);base64,/', $avatar, $type)) {
+        // Handle Base64 avatar upload (strict 500 KB max)
+        if (!empty($avatar) && preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,/i', $avatar, $type)) {
             $dataImg = substr($avatar, strpos($avatar, ',') + 1);
             $dataImg = base64_decode($dataImg);
             if ($dataImg !== false) {
+                if (strlen($dataImg) > 500 * 1024) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Profile photo must be under 500 KB.']);
+                    exit;
+                }
                 $uploadDir = __DIR__ . '/../uploads/avatars/';
                 if (!is_dir($uploadDir)) {
                     mkdir($uploadDir, 0777, true);
@@ -539,10 +544,15 @@ switch ($action) {
 
         if ($avatarAction === 'remove') {
             $finalAvatar = null;
-        } elseif (!empty($avatar) && preg_match('/^data:image\/(\w+);base64,/', $avatar, $type)) {
+        } elseif (!empty($avatar) && preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,/i', $avatar, $type)) {
             $dataImg = substr($avatar, strpos($avatar, ',') + 1);
             $dataImg = base64_decode($dataImg);
             if ($dataImg !== false) {
+                if (strlen($dataImg) > 500 * 1024) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Profile photo must be under 500 KB.']);
+                    exit;
+                }
                 $uploadDir = __DIR__ . '/../uploads/avatars/';
                 if (!is_dir($uploadDir)) {
                     mkdir($uploadDir, 0777, true);
@@ -804,11 +814,16 @@ switch ($action) {
             exit;
         }
 
-        // Handle Base64 avatar upload
-        if (!empty($avatar) && preg_match('/^data:image\/(\w+);base64,/', $avatar, $type)) {
+        // Handle Base64 avatar upload (strict 500 KB max)
+        if (!empty($avatar) && preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,/i', $avatar, $type)) {
             $dataImg = substr($avatar, strpos($avatar, ',') + 1);
             $dataImg = base64_decode($dataImg);
             if ($dataImg !== false) {
+                if (strlen($dataImg) > 500 * 1024) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Profile photo must be under 500 KB.']);
+                    exit;
+                }
                 $uploadDir = __DIR__ . '/../uploads/avatars/';
                 if (!is_dir($uploadDir)) {
                     mkdir($uploadDir, 0777, true);
