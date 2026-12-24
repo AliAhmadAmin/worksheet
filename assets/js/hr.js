@@ -5695,8 +5695,12 @@ function printSalarySlip(item) {
             .sig-row { display: flex; justify-content: space-between; margin-top: 45px; padding: 0 15px; }
             .sig-line { width: 190px; border-top: 1.5px solid #475569; text-align: center; padding-top: 6px; font-size: 11.5px; font-weight: 700; color: #475569; }
             
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
             @media print {
-                body { padding: 0; }
+                body { padding: 10mm 12mm; margin: 0; }
                 .slip-card { border: none; padding: 0; }
                 .no-print { display: none; }
             }

@@ -407,13 +407,15 @@ body {
 @media print {
     @page {
         size: A4 portrait;
-        margin: 8mm 10mm;
+        margin: 0;
     }
 
     body {
         background: #ffffff !important;
         color: #000000 !important;
         font-size: 9.5pt;
+        margin: 0 !important;
+        padding: 0 !important;
     }
 
     .no-print {
@@ -424,7 +426,7 @@ body {
         width: 100% !important;
         min-height: auto !important;
         margin: 0 !important;
-        padding: 0 !important;
+        padding: 8mm 10mm !important;
         box-shadow: none !important;
         border-radius: 0 !important;
     }

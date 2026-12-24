@@ -1094,8 +1094,12 @@ function printMatrixReport() {
         tr:nth-child(even) td { background: #f8fafc; }
         .tot-row td { background: #ecfdf5 !important; font-weight: 800; border-top: 2px solid #059669; }
         .footer { margin-top: 24px; padding-top: 10px; border-top: 1px solid #cbd5e1; display: flex; justify-content: space-between; font-size: 11px; color: #64748b; }
+        @page {
+            size: A4 portrait;
+            margin: 0;
+        }
         @media print {
-            body { margin: 10mm; }
+            body { margin: 0; padding: 10mm 12mm; }
             .no-print { display: none; }
             h2 { page-break-after: avoid; }
             tr { page-break-inside: avoid; }
@@ -3182,7 +3186,7 @@ function printAttendanceReport() {
             <style>
                 @page {
                     size: A4 portrait;
-                    margin: 12mm 12mm 14mm 12mm;
+                    margin: 0;
                 }
                 * {
                     box-sizing: border-box;
@@ -3196,7 +3200,7 @@ function printAttendanceReport() {
                     color: #0f172a;
                     background: #ffffff;
                     margin: 0;
-                    padding: 0;
+                    padding: 10mm 12mm;
                 }
                 .report-header {
                     display: flex;

@@ -3095,18 +3095,25 @@ body.dark-theme .login-card-fresh {
 @media print {
     @page {
         size: A4 portrait;
-        margin: 10mm 12mm;
+        margin: 0;
     }
 
-    html, body {
+    html {
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    body {
         background: #ffffff !important;
         color: #000000 !important;
-        padding: 0 !important;
+        padding: 10mm 12mm !important;
         margin: 0 !important;
         display: block !important;
         width: 100% !important;
         min-width: 100% !important;
         overflow: visible !important;
+        box-sizing: border-box !important;
     }
 
     .app-sidebar,

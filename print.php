@@ -161,7 +161,7 @@ $emptyRowsNeeded = $entryCount < 8 ? (8 - $entryCount) : 0;
     <style>
         @page {
             size: A4 portrait;
-            margin: 10mm 12mm 10mm 12mm;
+            margin: 0;
         }
 
         *, *::before, *::after {
@@ -658,7 +658,7 @@ $emptyRowsNeeded = $entryCount < 8 ? (8 - $entryCount) : 0;
                 width: 100% !important;
                 max-width: 100% !important;
                 margin: 0 !important;
-                padding: 0 !important;
+                padding: 10mm 12mm !important;
             }
         }
     </style>
