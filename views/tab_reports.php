@@ -158,20 +158,100 @@
                 </div>
             </div>
 
-            <!-- VIEW 3: DETAILED COMBINED WORK LOG (Tasks + Daily WorkSheet Entries) -->
+            <!-- VIEW 3: DETAILED COMBINED WORK LOG (Tasks + Daily WorkSheet Entries — Load-on-Scroll + Search & Filters) -->
             <div id="matrix-view-entries" style="display: none;">
+                <style>
+                    .mat-log-toolbar {
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                        flex-wrap: wrap;
+                        gap: 10px;
+                        margin-bottom: 12px;
+                    }
+                    .mat-log-controls {
+                        display: flex;
+                        align-items: center;
+                        gap: 8px;
+                        flex-wrap: wrap;
+                        padding: 9px 12px;
+                        background: var(--bg-card-elevated);
+                        border: 1px solid var(--border-color);
+                        border-radius: 10px;
+                        margin-bottom: 12px;
+                    }
+                    .mat-log-search-wrap {
+                        position: relative;
+                        flex: 1;
+                        min-width: 200px;
+                        display: flex;
+                        align-items: center;
+                    }
+                    .mat-log-search-wrap input {
+                        width: 100%;
+                        height: 34px;
+                        padding: 0 28px 0 10px;
+                        font-size: 12.5px;
+                        border-radius: 8px;
+                        background: var(--bg-card);
+                    }
+                    .mat-log-subfilter {
+                        height: 34px;
+                        padding: 0 10px;
+                        font-size: 12px;
+                        font-weight: 600;
+                        border-radius: 8px;
+                        background: var(--bg-card);
+                        min-width: 150px;
+                    }
+                    .mat-log-footer {
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        gap: 10px;
+                        padding: 14px 12px 4px;
+                        font-size: 12px;
+                        color: var(--text-muted);
+                    }
+                    @media (max-width: 768px) {
+                        #matrix-combined-log-card { padding: 12px !important; }
+                        .mat-log-controls { flex-direction: column; align-items: stretch; padding: 9px; }
+                        .mat-log-search-wrap { min-width: 0; width: 100%; }
+                        .mat-log-subfilter { width: 100%; }
+                        .mat-log-source-pills { width: 100%; display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+                        .mat-log-source-pills button { padding: 6px 4px !important; font-size: 11px !important; text-align: center; justify-content: center; }
+                    }
+                </style>
                 <div class="matrix-card" id="matrix-combined-log-card" style="padding: 18px 20px;">
-                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+                    <div class="mat-log-toolbar">
                         <div>
                             <h4 id="matrix-combined-log-title" style="margin: 0; font-size: 15.5px; font-weight: 800;">📋 Detailed Work Entries (Tasks &amp; WorkSheet)</h4>
-                            <span id="matrix-combined-log-subtitle" style="font-size: 11.5px; color: var(--text-muted);">All tasks and daily worksheet entries included when printing this report.</span>
+                            <span id="matrix-combined-log-subtitle" style="font-size: 11.5px; color: var(--text-muted);">Scroll to load more entries automatically.</span>
                         </div>
-                        <div style="display: inline-flex; gap: 4px; background: var(--bg-input); padding: 3px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                        <div class="mat-log-source-pills" style="display: inline-flex; gap: 4px; background: var(--bg-input); padding: 3px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
                             <button type="button" id="btn-mat-log-all" class="btn btn-primary" onclick="switchMatrixLogTab('all')" style="padding: 4px 11px; font-size: 11.5px; font-weight: 700; border: none;">All (<span id="mat-log-cnt-all">0</span>)</button>
                             <button type="button" id="btn-mat-log-tasks" class="btn btn-outline" onclick="switchMatrixLogTab('tasks')" style="padding: 4px 11px; font-size: 11.5px; font-weight: 700; border: none;">🎯 Tasks (<span id="mat-log-cnt-tasks">0</span>)</button>
                             <button type="button" id="btn-mat-log-sheets" class="btn btn-outline" onclick="switchMatrixLogTab('sheets')" style="padding: 4px 11px; font-size: 11.5px; font-weight: 700; border: none;">📝 WorkSheet (<span id="mat-log-cnt-sheets">0</span>)</button>
                         </div>
                     </div>
+
+                    <!-- Inline Search & Smart Type/Status Filter Bar -->
+                    <div class="mat-log-controls">
+                        <div class="mat-log-search-wrap">
+                            <input type="text" id="mat-log-search-input" class="input-control" placeholder="🔍 Search title, link, employee, department..." oninput="handleMatrixLogSearchInput(this.value)" autocomplete="off">
+                            <button type="button" id="mat-log-search-clear" onclick="clearMatrixLogSearch()" style="display: none; position: absolute; right: 7px; background: transparent; border: none; font-size: 12px; cursor: pointer; color: var(--text-muted); line-height: 1;" title="Clear search">✕</button>
+                        </div>
+                        <select id="mat-log-type-filter" class="input-control mat-log-subfilter" onchange="handleMatrixLogSubFilterChange()" title="Filter by WorkSheet Content Type">
+                            <option value="">📂 All Content Types</option>
+                        </select>
+                        <select id="mat-log-status-filter" class="input-control mat-log-subfilter" onchange="handleMatrixLogSubFilterChange()" style="display: none;" title="Filter by Task Status">
+                            <option value="">⚡ All Task Statuses</option>
+                            <option value="completed">✅ Completed</option>
+                            <option value="in_progress">⚡ In Progress</option>
+                            <option value="pending">⏳ Pending</option>
+                        </select>
+                    </div>
+
                     <div class="table-responsive">
                         <table class="interactive-table" style="font-size: 12.5px;">
                             <thead>
@@ -189,6 +269,10 @@
                             </tbody>
                         </table>
                     </div>
+
+                    <!-- Infinite Scroll Sentinel & Load More Footer -->
+                    <div id="matrix-log-sentinel" style="height: 2px; width: 100%;"></div>
+                    <div id="matrix-log-footer" class="mat-log-footer" style="display: none;"></div>
                 </div>
             </div>
         </section>

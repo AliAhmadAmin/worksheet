@@ -34,6 +34,15 @@ window.formatLateDuration = formatLateDuration;
 let _matrixLastReportData = null;
 let _matrixLogActiveTab = 'all';
 let _matrixMainView = 'overview';
+let _matrixLogOffset = 0;
+let _matrixLogHasMore = false;
+let _matrixLogLoading = false;
+let _matrixLogDirty = true;
+let _matrixLogReqSeq = 0;
+let _matrixLogSearchTimer = null;
+let _matrixLogObserver = null;
+let _matrixLogShownCount = 0;
+let _matrixLogActiveTotal = 0;
 
 function setMatrixDatePreset(preset) {
     const startEl = document.getElementById('report-start-date');
@@ -95,6 +104,13 @@ function switchMatrixMainView(view) {
     };
     styleBadge('mat-view-programs-badge', _matrixMainView === 'programs');
     styleBadge('mat-view-entries-badge', _matrixMainView === 'entries');
+
+    if (_matrixMainView === 'entries') {
+        initMatrixLogScrollObserver();
+        if (_matrixLogDirty) {
+            loadMatrixWorkLogPage(true);
+        }
+    }
 }
 window.switchMatrixMainView = switchMatrixMainView;
 
@@ -322,7 +338,8 @@ function renderMatrixKpis(data) {
 
     const ts = data.tasks_summary || { total: 0, completed: 0, in_progress: 0, pending: 0 };
     const ds = data.duty_summary || { active_employees: 0, total_sheets: 0, total_hours: 0 };
-    const entriesCount = (data.detailed_sheet_entries || []).length;
+    const dc = data.detailed_counts || {};
+    const entriesCount = (dc.sheets_total !== undefined) ? dc.sheets_total : (data.detailed_sheet_entries || []).length;
 
     if (contentEl) contentEl.textContent = Number(data.grand_total || 0).toLocaleString();
     if (tasksDoneEl) tasksDoneEl.textContent = `${ts.completed} / ${ts.total}`;
@@ -571,20 +588,233 @@ function renderProgramsMatrix(data) {
     }).join('');
 }
 
+function syncMatrixLogSubFilterVisibility() {
+    const typeSel = document.getElementById('mat-log-type-filter');
+    const statusSel = document.getElementById('mat-log-status-filter');
+    if (_matrixLogActiveTab === 'tasks') {
+        if (typeSel) { typeSel.style.display = 'none'; typeSel.value = ''; }
+        if (statusSel) statusSel.style.display = '';
+    } else if (_matrixLogActiveTab === 'sheets') {
+        if (typeSel) typeSel.style.display = '';
+        if (statusSel) { statusSel.style.display = 'none'; statusSel.value = ''; }
+    } else {
+        if (typeSel) typeSel.style.display = '';
+        if (statusSel) { statusSel.style.display = 'none'; statusSel.value = ''; }
+    }
+}
+
 function switchMatrixLogTab(tab) {
     _matrixLogActiveTab = tab || 'all';
     ['all', 'tasks', 'sheets'].forEach(t => {
         const btn = document.getElementById(`btn-mat-log-${t}`);
         if (btn) btn.className = (t === _matrixLogActiveTab) ? 'btn btn-primary' : 'btn btn-outline';
     });
-    if (_matrixLastReportData) {
-        renderCombinedWorkLog(_matrixLastReportData);
-    }
+    syncMatrixLogSubFilterVisibility();
+    loadMatrixWorkLogPage(true);
 }
 window.switchMatrixLogTab = switchMatrixLogTab;
 
-function renderCombinedWorkLog(data) {
+function handleMatrixLogSearchInput(val) {
+    const clr = document.getElementById('mat-log-search-clear');
+    if (clr) clr.style.display = (val && val.trim()) ? 'inline-block' : 'none';
+    if (_matrixLogSearchTimer) clearTimeout(_matrixLogSearchTimer);
+    _matrixLogSearchTimer = setTimeout(() => {
+        loadMatrixWorkLogPage(true);
+    }, 280);
+}
+window.handleMatrixLogSearchInput = handleMatrixLogSearchInput;
+
+function clearMatrixLogSearch() {
+    const inp = document.getElementById('mat-log-search-input');
+    const clr = document.getElementById('mat-log-search-clear');
+    if (inp) inp.value = '';
+    if (clr) clr.style.display = 'none';
+    loadMatrixWorkLogPage(true);
+}
+window.clearMatrixLogSearch = clearMatrixLogSearch;
+
+function handleMatrixLogSubFilterChange() {
+    loadMatrixWorkLogPage(true);
+}
+window.handleMatrixLogSubFilterChange = handleMatrixLogSubFilterChange;
+
+function initMatrixLogScrollObserver() {
+    const sentinel = document.getElementById('matrix-log-sentinel');
+    if (!sentinel || _matrixLogObserver || !('IntersectionObserver' in window)) return;
+    _matrixLogObserver = new IntersectionObserver((entries) => {
+        if (!entries.some(e => e.isIntersecting)) return;
+        if (_matrixMainView !== 'entries') return;
+        if (_matrixLogHasMore && !_matrixLogLoading) {
+            loadMatrixWorkLogPage(false);
+        }
+    }, { root: null, rootMargin: '260px 0px' });
+    _matrixLogObserver.observe(sentinel);
+}
+
+function renderMatrixLogRowHtml(item, isSingleEmp) {
+    if (item.item_type === 'task') {
+        const dateStr = (item.display_date || '').substring(0, 10);
+        const st = (item.status_val || 'pending').toLowerCase();
+        const stBadge = st === 'completed'
+            ? '<span class="badge" style="background: rgba(16, 185, 129, 0.14); color: #059669; font-weight: 700; font-size: 11px;">✅ Completed</span>'
+            : (st === 'in_progress'
+                ? '<span class="badge" style="background: rgba(59, 130, 246, 0.14); color: #2563eb; font-weight: 700; font-size: 11px;">⚡ In Progress</span>'
+                : '<span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #d97706; font-weight: 700; font-size: 11px;">⏳ Pending</span>');
+        const linkHtml = item.link_url ? `<div style="margin-top: 3px;"><a href="${escapeHtml(item.link_url)}" target="_blank" rel="noopener" style="font-size: 11px; color: var(--primary); word-break: break-all;">🔗 ${escapeHtml(item.link_url.length > 60 ? item.link_url.slice(0, 60) + '…' : item.link_url)}</a></div>` : '';
+        const descHtml = item.desc_text ? `<div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">${escapeHtml(item.desc_text)}</div>` : '';
+        const timeMeta = item.display_time ? `<div style="font-size: 10.5px; color: var(--text-muted);">${escapeHtml(item.display_time)}</div>` : '';
+        return `
+            <tr>
+                <td style="white-space: nowrap;"><strong>${escapeHtml(dateStr)}</strong>${timeMeta}</td>
+                <td><span class="badge" style="background: rgba(37, 99, 235, 0.12); color: #2563eb; font-weight: 700; font-size: 11px;">🎯 Task</span></td>
+                ${isSingleEmp ? '' : `<td style="font-weight: 600;">${escapeHtml(item.employee_name || '')}</td>`}
+                <td>
+                    <div style="font-weight: 600; font-size: 12px;">${escapeHtml(item.dept_label || '-')}</div>
+                    <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(item.type_label || 'Task')}</div>
+                </td>
+                <td><strong>${escapeHtml(item.title_text || '')}</strong>${descHtml}${linkHtml}</td>
+                <td style="text-align: center;">${stBadge}</td>
+            </tr>
+        `;
+    } else {
+        const titleHtml = (item.title_text && String(item.title_text).trim())
+            ? `<div>${escapeHtml(item.title_text)}</div>`
+            : '';
+        const linkHtml = item.link_url ? `<div style="${titleHtml ? 'margin-top: 3px;' : ''}"><a href="${escapeHtml(item.link_url)}" target="_blank" rel="noopener" style="font-size: 11px; color: var(--primary); word-break: break-all;">🔗 ${escapeHtml(item.link_url.length > 60 ? item.link_url.slice(0, 60) + '…' : item.link_url)}</a></div>` : '';
+        return `
+            <tr>
+                <td style="white-space: nowrap;"><strong>${escapeHtml(item.display_date || '')}</strong><div style="font-size: 10.5px; color: var(--text-muted);">${escapeHtml(item.display_time || '')}</div></td>
+                <td><span class="badge" style="background: rgba(16, 185, 129, 0.12); color: #059669; font-weight: 700; font-size: 11px;">📝 Sheet</span></td>
+                ${isSingleEmp ? '' : `<td style="font-weight: 600;">${escapeHtml(item.employee_name || '')}</td>`}
+                <td>
+                    <div style="font-weight: 600; font-size: 12px;">${escapeHtml(item.dept_label || '-')}</div>
+                    <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(item.type_label || 'Entry')}</div>
+                </td>
+                <td>${titleHtml}${linkHtml || (!titleHtml ? '<span style="color: var(--text-muted);">—</span>' : '')}</td>
+                <td style="text-align: center;"><span class="badge" style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); color: var(--text-main); font-weight: 700; font-size: 11px;">Qty: ${parseInt(item.qty_val || 1, 10)}</span></td>
+            </tr>
+        `;
+    }
+}
+
+function updateMatrixLogFooter() {
+    const footer = document.getElementById('matrix-log-footer');
+    const subEl = document.getElementById('matrix-combined-log-subtitle');
+    const data = _matrixLastReportData;
+    if (subEl && data) {
+        subEl.textContent = `Showing ${_matrixLogShownCount.toLocaleString()} of ${_matrixLogActiveTotal.toLocaleString()} matching entr${_matrixLogActiveTotal === 1 ? 'y' : 'ies'} (${data.start_date} to ${data.end_date}).`;
+    }
+    if (!footer) return;
+    if (_matrixLogLoading) {
+        footer.style.display = 'flex';
+        footer.innerHTML = `<span style="font-weight: 600; color: var(--primary);">⏳ Loading more entries...</span>`;
+        return;
+    }
+    if (_matrixLogActiveTotal === 0) {
+        footer.style.display = 'none';
+        footer.innerHTML = '';
+        return;
+    }
+    footer.style.display = 'flex';
+    if (_matrixLogHasMore) {
+        const rem = Math.max(0, _matrixLogActiveTotal - _matrixLogShownCount);
+        footer.innerHTML = `
+            <span>Loaded <strong>${_matrixLogShownCount.toLocaleString()}</strong> of <strong>${_matrixLogActiveTotal.toLocaleString()}</strong></span>
+            <button type="button" class="btn btn-outline" onclick="loadMatrixWorkLogPage(false)" style="padding: 4px 12px; font-size: 11.5px; font-weight: 700; border-radius: 8px;">Load next ${Math.min(50, rem)} ↓</button>
+        `;
+    } else {
+        footer.innerHTML = `<span style="color: #059669; font-weight: 700;">✓ All ${_matrixLogActiveTotal.toLocaleString()} entries loaded</span>`;
+    }
+}
+
+async function loadMatrixWorkLogPage(reset = true) {
     const tbody = document.getElementById('matrix-combined-log-tbody');
+    if (!tbody || !_matrixLastReportData) return;
+    if (_matrixLogLoading && !reset) return;
+
+    const data = _matrixLastReportData;
+    const isSingleEmp = !!data.filter_employee_id;
+    const reqId = ++_matrixLogReqSeq;
+
+    if (reset) {
+        _matrixLogOffset = 0;
+        _matrixLogShownCount = 0;
+        _matrixLogHasMore = false;
+        _matrixLogDirty = false;
+        tbody.innerHTML = `<tr><td colspan="${isSingleEmp ? 5 : 6}" style="text-align: center; padding: 26px; color: var(--text-muted);">Loading entries...</td></tr>`;
+    }
+
+    _matrixLogLoading = true;
+    updateMatrixLogFooter();
+
+    const deptId = document.getElementById('matrix-dept-filter')?.value || 'all';
+    const empId = document.getElementById('matrix-emp-filter')?.value || 'all';
+    const search = (document.getElementById('mat-log-search-input')?.value || '').trim();
+    const contentType = document.getElementById('mat-log-type-filter')?.value || '';
+    const taskStatus = document.getElementById('mat-log-status-filter')?.value || '';
+
+    const params = new URLSearchParams({
+        action: 'work_log_page',
+        start_date: data.start_date || '',
+        end_date: data.end_date || '',
+        department_id: deptId,
+        employee_id: empId,
+        source: _matrixLogActiveTab,
+        offset: String(_matrixLogOffset),
+        limit: '50'
+    });
+    if (search) params.set('search', search);
+    if (contentType) params.set('content_type', contentType);
+    if (taskStatus) params.set('task_status', taskStatus);
+
+    try {
+        const res = await fetch(`api/reports.php?${params.toString()}`);
+        const json = await res.json();
+        if (reqId !== _matrixLogReqSeq) return; // Stale request ignored
+
+        if (!json.success) {
+            if (reset) tbody.innerHTML = `<tr><td colspan="${isSingleEmp ? 5 : 6}" style="text-align: center; padding: 24px; color: #dc2626;">Could not load entries.</td></tr>`;
+            _matrixLogHasMore = false;
+            return;
+        }
+
+        const items = json.items || [];
+        const counts = json.counts || {};
+        _matrixLogActiveTotal = Number(counts.active_total ?? 0);
+        _matrixLogOffset = Number(json.next_offset ?? (_matrixLogOffset + items.length));
+        _matrixLogHasMore = !!json.has_more;
+
+        const cntAll = document.getElementById('mat-log-cnt-all');
+        const cntTasks = document.getElementById('mat-log-cnt-tasks');
+        const cntSheets = document.getElementById('mat-log-cnt-sheets');
+        if (cntAll && counts.all !== undefined) cntAll.textContent = Number(counts.all).toLocaleString();
+        if (cntTasks && counts.tasks !== undefined) cntTasks.textContent = Number(counts.tasks).toLocaleString();
+        if (cntSheets && counts.sheets !== undefined) cntSheets.textContent = Number(counts.sheets).toLocaleString();
+
+        if (reset) tbody.innerHTML = '';
+
+        if (items.length === 0 && _matrixLogShownCount === 0) {
+            tbody.innerHTML = `<tr><td colspan="${isSingleEmp ? 5 : 6}" style="text-align: center; padding: 28px; color: var(--text-muted);">No matching tasks or worksheet entries found.</td></tr>`;
+        } else if (items.length > 0) {
+            const rowsHtml = items.map(it => renderMatrixLogRowHtml(it, isSingleEmp)).join('');
+            tbody.insertAdjacentHTML('beforeend', rowsHtml);
+            _matrixLogShownCount += items.length;
+        }
+    } catch (err) {
+        if (reqId !== _matrixLogReqSeq) return;
+        console.error('Work log page error:', err);
+        if (reset) tbody.innerHTML = `<tr><td colspan="${isSingleEmp ? 5 : 6}" style="text-align: center; padding: 24px; color: #dc2626;">Network error loading entries.</td></tr>`;
+        _matrixLogHasMore = false;
+    } finally {
+        if (reqId === _matrixLogReqSeq) {
+            _matrixLogLoading = false;
+            updateMatrixLogFooter();
+        }
+    }
+}
+window.loadMatrixWorkLogPage = loadMatrixWorkLogPage;
+
+function renderCombinedWorkLog(data) {
     const titleEl = document.getElementById('matrix-combined-log-title');
     const subEl = document.getElementById('matrix-combined-log-subtitle');
     const thEmp = document.getElementById('mat-log-th-emp');
@@ -592,16 +822,18 @@ function renderCombinedWorkLog(data) {
     const cntTasks = document.getElementById('mat-log-cnt-tasks');
     const cntSheets = document.getElementById('mat-log-cnt-sheets');
     const viewBadge = document.getElementById('mat-view-entries-badge');
-    if (!tbody) return;
+    const typeSel = document.getElementById('mat-log-type-filter');
 
-    const tasks = data.detailed_tasks || [];
-    const sheets = data.detailed_sheet_entries || [];
+    const dc = data.detailed_counts || {};
+    const trueTasksTotal = (dc.tasks_total !== undefined) ? Number(dc.tasks_total) : (data.detailed_tasks || []).length;
+    const trueSheetsTotal = (dc.sheets_total !== undefined) ? Number(dc.sheets_total) : (data.detailed_sheet_entries || []).length;
+    const trueCombinedTotal = trueTasksTotal + trueSheetsTotal;
     const isSingleEmp = !!data.filter_employee_id;
 
-    if (cntTasks) cntTasks.textContent = tasks.length;
-    if (cntSheets) cntSheets.textContent = sheets.length;
-    if (cntAll) cntAll.textContent = tasks.length + sheets.length;
-    if (viewBadge) viewBadge.textContent = tasks.length + sheets.length;
+    if (cntTasks) cntTasks.textContent = trueTasksTotal.toLocaleString();
+    if (cntSheets) cntSheets.textContent = trueSheetsTotal.toLocaleString();
+    if (cntAll) cntAll.textContent = trueCombinedTotal.toLocaleString();
+    if (viewBadge) viewBadge.textContent = trueCombinedTotal.toLocaleString();
 
     if (titleEl) {
         titleEl.textContent = isSingleEmp && data.selected_employee
@@ -609,80 +841,31 @@ function renderCombinedWorkLog(data) {
             : '📋 Detailed Work Entries (Tasks & WorkSheet)';
     }
     if (subEl) {
-        subEl.textContent = `Showing ${tasks.length} task(s) and ${sheets.length} worksheet entr${sheets.length === 1 ? 'y' : 'ies'} from ${data.start_date} to ${data.end_date}.`;
+        subEl.textContent = `${trueCombinedTotal.toLocaleString()} total entr${trueCombinedTotal === 1 ? 'y' : 'ies'} (${trueTasksTotal.toLocaleString()} tasks, ${trueSheetsTotal.toLocaleString()} worksheet) from ${data.start_date} to ${data.end_date}.`;
     }
     if (thEmp) {
         thEmp.style.display = isSingleEmp ? 'none' : '';
     }
 
-    const rows = [];
-    if (_matrixLogActiveTab === 'all' || _matrixLogActiveTab === 'tasks') {
-        tasks.forEach(tk => {
-            const sortDate = (tk.completed_at || tk.created_at || '').substring(0, 19);
-            rows.push({ type: 'task', sortDate, item: tk });
-        });
-    }
-    if (_matrixLogActiveTab === 'all' || _matrixLogActiveTab === 'sheets') {
-        sheets.forEach(sh => {
-            const sortDate = `${sh.sheet_date || ''} 12:00:00`;
-            rows.push({ type: 'sheet', sortDate, item: sh });
-        });
-    }
-
-    rows.sort((a, b) => (b.sortDate || '').localeCompare(a.sortDate || ''));
-
-    if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="${isSingleEmp ? 5 : 6}" style="text-align: center; padding: 26px; color: var(--text-muted);">No tasks or worksheet entries recorded in this date range.</td></tr>`;
-        return;
-    }
-
-    tbody.innerHTML = rows.map(r => {
-        if (r.type === 'task') {
-            const tk = r.item;
-            const dateStr = (tk.completed_at || tk.created_at || '').substring(0, 10);
-            const st = (tk.status || 'pending').toLowerCase();
-            const stBadge = st === 'completed'
-                ? '<span class="badge" style="background: rgba(16, 185, 129, 0.14); color: #059669; font-weight: 700; font-size: 11px;">✅ Completed</span>'
-                : (st === 'in_progress'
-                    ? '<span class="badge" style="background: rgba(59, 130, 246, 0.14); color: #2563eb; font-weight: 700; font-size: 11px;">⚡ In Progress</span>'
-                    : '<span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #d97706; font-weight: 700; font-size: 11px;">⏳ Pending</span>');
-            const linkHtml = tk.link ? `<div style="margin-top: 3px;"><a href="${escapeHtml(tk.link)}" target="_blank" rel="noopener" style="font-size: 11px; color: var(--primary); word-break: break-all;">🔗 ${escapeHtml(tk.link.length > 60 ? tk.link.slice(0, 60) + '…' : tk.link)}</a></div>` : '';
-            const descHtml = tk.description ? `<div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">${escapeHtml(tk.description)}</div>` : '';
-            const dueMeta = tk.due_date ? `<div style="font-size: 10.5px; color: var(--text-muted);">Due: ${escapeHtml(tk.due_date)}</div>` : '';
-            return `
-                <tr>
-                    <td style="white-space: nowrap;"><strong>${escapeHtml(dateStr)}</strong>${dueMeta}</td>
-                    <td><span class="badge" style="background: rgba(37, 99, 235, 0.12); color: #2563eb; font-weight: 700; font-size: 11px;">🎯 Task</span></td>
-                    ${isSingleEmp ? '' : `<td style="font-weight: 600;">${escapeHtml(tk.employee_name || '')}</td>`}
-                    <td>
-                        <div style="font-weight: 600; font-size: 12px;">${escapeHtml(tk.department || tk.employee_department || '-')}</div>
-                        <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(tk.content_type || 'Task')}</div>
-                    </td>
-                    <td><strong>${escapeHtml(tk.title || '')}</strong>${descHtml}${linkHtml}</td>
-                    <td style="text-align: center;">${stBadge}</td>
-                </tr>
-            `;
-        } else {
-            const sh = r.item;
-            const titleHtml = (sh.title && String(sh.title).trim())
-                ? `<div>${escapeHtml(sh.title)}</div>`
-                : '';
-            const linkHtml = sh.link ? `<div style="${titleHtml ? 'margin-top: 3px;' : ''}"><a href="${escapeHtml(sh.link)}" target="_blank" rel="noopener" style="font-size: 11px; color: var(--primary); word-break: break-all;">🔗 ${escapeHtml(sh.link.length > 60 ? sh.link.slice(0, 60) + '…' : sh.link)}</a></div>` : '';
-            return `
-                <tr>
-                    <td style="white-space: nowrap;"><strong>${escapeHtml(sh.sheet_date || '')}</strong><div style="font-size: 10.5px; color: var(--text-muted);">${escapeHtml(sh.time_slot || '')}</div></td>
-                    <td><span class="badge" style="background: rgba(16, 185, 129, 0.12); color: #059669; font-weight: 700; font-size: 11px;">📝 Sheet</span></td>
-                    ${isSingleEmp ? '' : `<td style="font-weight: 600;">${escapeHtml(sh.employee_name || '')}</td>`}
-                    <td>
-                        <div style="font-weight: 600; font-size: 12px;">${escapeHtml(sh.department || '-')}</div>
-                        <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(sh.content_type || '-')}</div>
-                    </td>
-                    <td>${titleHtml}${linkHtml || (!titleHtml ? '<span style="color: var(--text-muted);">—</span>' : '')}</td>
-                    <td style="text-align: center;"><span class="badge" style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); color: var(--text-main); font-weight: 700; font-size: 11px;">Qty: ${parseInt(sh.count_val || 1, 10)}</span></td>
-                </tr>
-            `;
+    // Populate Content Type dropdown from current report's configured content types
+    if (typeSel) {
+        const prevVal = typeSel.value;
+        const cTypes = Array.isArray(data.content_types) ? data.content_types : [];
+        typeSel.innerHTML = '<option value="">📂 All Content Types</option>' +
+            cTypes.map(ct => `<option value="${escapeHtml(ct)}">${escapeHtml(ct)}</option>`).join('');
+        if (prevVal && cTypes.includes(prevVal)) {
+            typeSel.value = prevVal;
         }
-    }).join('');
+    }
+
+    syncMatrixLogSubFilterVisibility();
+    initMatrixLogScrollObserver();
+    _matrixLogDirty = true;
+
+    // Only fetch rows immediately if the user is currently viewing the Log tab (lazy-loads otherwise!)
+    if (_matrixMainView === 'entries') {
+        loadMatrixWorkLogPage(true);
+    }
 }
 
 function printMatrixReport() {

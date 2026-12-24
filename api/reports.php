@@ -308,14 +308,47 @@ switch ($action) {
             ];
         }
 
-        // Query Tasks performance & detailed task entries in date range
+        // Query Tasks performance (EXACT uncapped aggregate) & detailed task entries in date range
         $tasksSummary = ['total' => 0, 'completed' => 0, 'in_progress' => 0, 'pending' => 0];
         $detailedTasks = [];
         try {
-            $taskLimit = $filterEmpId ? 1000 : 400;
+            $taskDateWhere = "(
+                DATE(COALESCE(tk.start_date, tk.created_at)) BETWEEN ? AND ?
+                OR (tk.completed_at IS NOT NULL AND DATE(tk.completed_at) BETWEEN ? AND ?)
+            )";
+
+            // 1. Exact uncapped counts per employee & status (never affected by display LIMIT)
+            $stmtTaskAgg = $pdo->prepare("
+                SELECT tk.assigned_to, LOWER(COALESCE(tk.status, 'pending')) AS st, COUNT(*) AS cnt
+                FROM tasks tk
+                JOIN employees e ON tk.assigned_to = e.id
+                {$empWhere}
+                  AND {$taskDateWhere}
+                GROUP BY tk.assigned_to, LOWER(COALESCE(tk.status, 'pending'))
+            ");
+            $stmtTaskAgg->execute([$startDate, $endDate, $startDate, $endDate]);
+            foreach ($stmtTaskAgg->fetchAll(PDO::FETCH_ASSOC) ?: [] as $aggRow) {
+                $eId = (int)$aggRow['assigned_to'];
+                $st = $aggRow['st'];
+                $cnt = (int)$aggRow['cnt'];
+                $tasksSummary['total'] += $cnt;
+                if ($st === 'completed') $tasksSummary['completed'] += $cnt;
+                elseif ($st === 'in_progress') $tasksSummary['in_progress'] += $cnt;
+                else $tasksSummary['pending'] += $cnt;
+
+                if (isset($empMap[$eId])) {
+                    $empMap[$eId]['tasks_total'] += $cnt;
+                    if ($st === 'completed') $empMap[$eId]['tasks_completed'] += $cnt;
+                    elseif ($st === 'in_progress') $empMap[$eId]['tasks_in_progress'] += $cnt;
+                    else $empMap[$eId]['tasks_pending'] += $cnt;
+                }
+            }
+
+            // 2. Detailed task rows (full list for single-employee print; lean fallback for all-staff since UI paginates via work_log_page)
+            $taskLimit = $filterEmpId ? 1000 : 100;
             $stmtTasks = $pdo->prepare("
                 SELECT tk.id, tk.assigned_to, tk.title, tk.description, tk.link, tk.content_type, tk.department,
-                       tk.priority, tk.status, tk.due_date, tk.completed_at, tk.created_at,
+                       tk.priority, tk.status, tk.start_date, tk.due_date, tk.completed_at, tk.created_at,
                        e.name as employee_name, COALESCE(NULLIF(p.emp_code, ''), NULLIF(e.emp_code, '')) as emp_code,
                        d.name as employee_department, tm.name as team_name,
                        ab.name as assigned_by_name
@@ -326,37 +359,39 @@ switch ($action) {
                 LEFT JOIN teams tm ON e.team_id = tm.id
                 LEFT JOIN employees ab ON tk.assigned_by = ab.id
                 {$empWhere}
-                  AND (
-                      DATE(tk.created_at) BETWEEN ? AND ?
-                      OR (tk.completed_at IS NOT NULL AND DATE(tk.completed_at) BETWEEN ? AND ?)
-                  )
-                ORDER BY COALESCE(tk.completed_at, tk.created_at) DESC, tk.id DESC
+                  AND {$taskDateWhere}
+                ORDER BY COALESCE(tk.completed_at, tk.start_date, tk.created_at) DESC, tk.id DESC
                 LIMIT {$taskLimit}
             ");
             $stmtTasks->execute([$startDate, $endDate, $startDate, $endDate]);
             $detailedTasks = $stmtTasks->fetchAll(PDO::FETCH_ASSOC) ?: [];
-
-            foreach ($detailedTasks as $tk) {
-                $eId = (int)$tk['assigned_to'];
-                $st = strtolower($tk['status'] ?? 'pending');
-                $tasksSummary['total']++;
-                if ($st === 'completed') $tasksSummary['completed']++;
-                elseif ($st === 'in_progress') $tasksSummary['in_progress']++;
-                else $tasksSummary['pending']++;
-
-                if (isset($empMap[$eId])) {
-                    $empMap[$eId]['tasks_total']++;
-                    if ($st === 'completed') $empMap[$eId]['tasks_completed']++;
-                    elseif ($st === 'in_progress') $empMap[$eId]['tasks_in_progress']++;
-                    else $empMap[$eId]['tasks_pending']++;
-                }
-            }
         } catch (Exception $e) {}
 
-        // Query Detailed WorkSheet Entries in date range (exclude empty draft rows & include custom_data fallback)
+        // Query Detailed WorkSheet Entries in date range (EXACT uncapped total count + capped preview rows)
         $detailedSheetEntries = [];
+        $totalSheetEntriesCount = 0;
         try {
-            $sheetLimit = $filterEmpId ? 1000 : 400;
+            $sheetNonEmptyWhere = "(
+                TRIM(COALESCE(se.title, '')) != ''
+                OR TRIM(COALESCE(se.link, '')) != ''
+                OR (se.custom_data IS NOT NULL AND TRIM(se.custom_data) NOT IN ('', '{}', '[]', 'null'))
+            )";
+
+            // 1. Exact uncapped total count of non-empty worksheet entries in range
+            $stmtEntriesCnt = $pdo->prepare("
+                SELECT COUNT(*)
+                FROM sheet_entries se
+                JOIN daily_sheets ds ON se.sheet_id = ds.id
+                JOIN employees e ON ds.employee_id = e.id
+                {$empWhere}
+                  AND ds.sheet_date BETWEEN ? AND ?
+                  AND {$sheetNonEmptyWhere}
+            ");
+            $stmtEntriesCnt->execute([$startDate, $endDate]);
+            $totalSheetEntriesCount = (int)$stmtEntriesCnt->fetchColumn();
+
+            // 2. Detailed preview rows (full list for single-employee print; lean fallback for all-staff since UI paginates via work_log_page)
+            $sheetLimit = $filterEmpId ? 1000 : 100;
             $stmtEntries = $pdo->prepare("
                 SELECT se.id, ds.sheet_date, se.time_slot, se.content_type, se.department, se.title, se.link,
                        se.custom_data, COALESCE(se.count_val, 1) as count_val, se.created_at,
@@ -371,16 +406,13 @@ switch ($action) {
                 LEFT JOIN teams tm ON e.team_id = tm.id
                 {$empWhere}
                   AND ds.sheet_date BETWEEN ? AND ?
-                  AND (
-                      TRIM(COALESCE(se.title, '')) != ''
-                      OR TRIM(COALESCE(se.link, '')) != ''
-                      OR (se.custom_data IS NOT NULL AND TRIM(se.custom_data) NOT IN ('', '{}', '[]', 'null'))
-                  )
+                  AND {$sheetNonEmptyWhere}
                 ORDER BY ds.sheet_date DESC, se.id DESC
                 LIMIT {$sheetLimit}
             ");
             $stmtEntries->execute([$startDate, $endDate]);
             $rawSheetEntries = $stmtEntries->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            $skippedBlankCustom = 0;
             foreach ($rawSheetEntries as $seRow) {
                 $titleVal = trim((string)($seRow['title'] ?? ''));
                 $linkVal = trim((string)($seRow['link'] ?? ''));
@@ -398,11 +430,15 @@ switch ($action) {
                     }
                 }
                 if ($titleVal === '' && $linkVal === '') {
+                    $skippedBlankCustom++;
                     continue; // Skip blank rows with empty custom_data objects
                 }
                 $seRow['title'] = $titleVal;
                 unset($seRow['custom_data']);
                 $detailedSheetEntries[] = $seRow;
+            }
+            if ($skippedBlankCustom > 0) {
+                $totalSheetEntriesCount = max(count($detailedSheetEntries), $totalSheetEntriesCount - $skippedBlankCustom);
             }
         } catch (Exception $e) {}
 
@@ -716,6 +752,13 @@ switch ($action) {
             'employee_breakdown' => array_values($empMap),
             'detailed_tasks' => $detailedTasks,
             'detailed_sheet_entries' => $detailedSheetEntries,
+            'detailed_counts' => [
+                'tasks_total' => (int)$tasksSummary['total'],
+                'tasks_shown' => count($detailedTasks),
+                'sheets_total' => (int)$totalSheetEntriesCount,
+                'sheets_shown' => count($detailedSheetEntries),
+                'combined_total' => (int)$tasksSummary['total'] + (int)$totalSheetEntriesCount
+            ],
             'duty_summary' => [
                 'active_employees' => (int)($dutySummary['active_employees'] ?? 0),
                 'total_sheets' => (int)($dutySummary['total_sheets'] ?? 0),
@@ -1041,6 +1084,238 @@ switch ($action) {
 
         fclose($output);
         exit;
+
+    case 'work_log_page':
+        $reqDept = $_GET['department_id'] ?? 'all';
+        $reqEmp = $_GET['employee_id'] ?? 'all';
+        $source = strtolower(trim($_GET['source'] ?? 'all'));
+        if (!in_array($source, ['all', 'tasks', 'sheets'], true)) $source = 'all';
+        $search = trim((string)($_GET['search'] ?? ''));
+        $contentTypeFilter = trim((string)($_GET['content_type'] ?? ''));
+        $taskStatusFilter = strtolower(trim((string)($_GET['task_status'] ?? '')));
+        if (!in_array($taskStatusFilter, ['', 'pending', 'in_progress', 'completed'], true)) {
+            $taskStatusFilter = '';
+        }
+        $offset = max(0, (int)($_GET['offset'] ?? 0));
+        $limit = max(10, min(100, (int)($_GET['limit'] ?? 50)));
+
+        // Resolve strict department / employee scope identically to `matrix`
+        $filterDeptId = null;
+        $filterEmpId = null;
+        if ($reqDept !== 'all' && (int)$reqDept > 0) {
+            $reqDeptId = (int)$reqDept;
+            if ($isSuperAdmin || in_array($reqDeptId, $managedDeptIds, true)) {
+                $filterDeptId = $reqDeptId;
+            }
+        }
+        if ($reqEmp !== 'all' && (int)$reqEmp > 0) {
+            $candEmpId = (int)$reqEmp;
+            $stmtChkE = $pdo->prepare("SELECT id, department_id FROM employees WHERE id = ?");
+            $stmtChkE->execute([$candEmpId]);
+            $candEmp = $stmtChkE->fetch(PDO::FETCH_ASSOC);
+            if ($candEmp && ($isSuperAdmin || in_array((int)$candEmp['department_id'], $managedDeptIds, true) || $candEmpId === (int)$currentUserId)) {
+                $filterEmpId = $candEmpId;
+            }
+        }
+
+        if ($filterEmpId) {
+            $empWhere = "WHERE e.is_active = 1 AND e.id = " . intval($filterEmpId);
+        } elseif ($filterDeptId) {
+            $empWhere = "WHERE e.is_active = 1 AND e.department_id = " . intval($filterDeptId);
+        } elseif (!$isSuperAdmin && !empty($managedDeptIds)) {
+            $inDStr = implode(',', array_map('intval', $managedDeptIds));
+            $empWhere = "WHERE e.is_active = 1 AND e.department_id IN ({$inDStr})";
+        } else {
+            $empWhere = "WHERE e.is_active = 1";
+        }
+
+        // Build Tasks WHERE + params
+        $taskDateWhere = "(
+            DATE(COALESCE(tk.start_date, tk.created_at)) BETWEEN ? AND ?
+            OR (tk.completed_at IS NOT NULL AND DATE(tk.completed_at) BETWEEN ? AND ?)
+        )";
+        $taskExtraWhere = "";
+        $taskParams = [$startDate, $endDate, $startDate, $endDate];
+        if ($taskStatusFilter !== '') {
+            $taskExtraWhere .= " AND LOWER(COALESCE(tk.status, 'pending')) = ?";
+            $taskParams[] = $taskStatusFilter;
+        }
+        if ($search !== '') {
+            $like = '%' . $search . '%';
+            $taskExtraWhere .= " AND (tk.title LIKE ? OR tk.description LIKE ? OR tk.link LIKE ? OR e.name LIKE ? OR COALESCE(tk.department, d.name, '') LIKE ? OR COALESCE(tk.content_type, '') LIKE ?)";
+            array_push($taskParams, $like, $like, $like, $like, $like, $like);
+        }
+
+        // Build WorkSheet WHERE + params
+        $sheetNonEmptyWhere = "(
+            TRIM(COALESCE(se.title, '')) != ''
+            OR TRIM(COALESCE(se.link, '')) != ''
+            OR (se.custom_data IS NOT NULL AND TRIM(se.custom_data) NOT IN ('', '{}', '[]', 'null'))
+        )";
+        $sheetExtraWhere = "";
+        $sheetParams = [$startDate, $endDate];
+        if ($contentTypeFilter !== '' && strtolower($contentTypeFilter) !== 'all') {
+            $sheetExtraWhere .= " AND LOWER(TRIM(COALESCE(se.content_type, ''))) = LOWER(?)";
+            $sheetParams[] = $contentTypeFilter;
+        }
+        if ($search !== '') {
+            $like = '%' . $search . '%';
+            $sheetExtraWhere .= " AND (se.title LIKE ? OR se.link LIKE ? OR se.custom_data LIKE ? OR e.name LIKE ? OR COALESCE(se.department, d.name, '') LIKE ? OR COALESCE(se.content_type, '') LIKE ?)";
+            array_push($sheetParams, $like, $like, $like, $like, $like, $like);
+        }
+
+        // If user filtered by a specific sheet content_type while on 'all', only sheets match that content_type (unless task matches)
+        $includeTasks = ($source === 'all' || $source === 'tasks') && ($contentTypeFilter === '' || strtolower($contentTypeFilter) === 'all');
+        $includeSheets = ($source === 'all' || $source === 'sheets') && ($taskStatusFilter === '');
+
+        // Compute exact filtered counts
+        $tasksMatching = 0;
+        if ($contentTypeFilter === '' || strtolower($contentTypeFilter) === 'all') {
+            $stmtTc = $pdo->prepare("
+                SELECT COUNT(*)
+                FROM tasks tk
+                JOIN employees e ON tk.assigned_to = e.id
+                LEFT JOIN departments d ON e.department_id = d.id
+                {$empWhere}
+                  AND {$taskDateWhere}
+                  {$taskExtraWhere}
+            ");
+            $stmtTc->execute($taskParams);
+            $tasksMatching = (int)$stmtTc->fetchColumn();
+        }
+
+        $sheetsMatching = 0;
+        if ($taskStatusFilter === '') {
+            $stmtSc = $pdo->prepare("
+                SELECT COUNT(*)
+                FROM sheet_entries se
+                JOIN daily_sheets ds ON se.sheet_id = ds.id
+                JOIN employees e ON ds.employee_id = e.id
+                LEFT JOIN departments d ON e.department_id = d.id
+                {$empWhere}
+                  AND ds.sheet_date BETWEEN ? AND ?
+                  AND {$sheetNonEmptyWhere}
+                  {$sheetExtraWhere}
+            ");
+            $stmtSc->execute($sheetParams);
+            $sheetsMatching = (int)$stmtSc->fetchColumn();
+        }
+
+        $activeTotal = ($source === 'tasks')
+            ? $tasksMatching
+            : (($source === 'sheets') ? $sheetsMatching : ($tasksMatching + $sheetsMatching));
+
+        // Fetch unified paginated slice
+        $taskSelectSql = "
+            SELECT
+                'task' AS item_type,
+                tk.id AS item_id,
+                COALESCE(tk.completed_at, tk.start_date, tk.created_at) AS sort_ts,
+                DATE(COALESCE(tk.completed_at, tk.start_date, tk.created_at)) AS display_date,
+                COALESCE(DATE_FORMAT(COALESCE(tk.start_date, tk.created_at), '%h:%i %p'), '') AS display_time,
+                tk.assigned_to AS employee_id,
+                e.name AS employee_name,
+                COALESCE(NULLIF(tk.department, ''), d.name, '-') AS dept_label,
+                COALESCE(NULLIF(tk.content_type, ''), 'Task') AS type_label,
+                COALESCE(tk.title, '') AS title_text,
+                COALESCE(tk.description, '') AS desc_text,
+                COALESCE(tk.link, '') AS link_url,
+                NULL AS custom_data,
+                COALESCE(tk.status, 'pending') AS status_val,
+                1 AS qty_val,
+                tk.due_date AS due_date
+            FROM tasks tk
+            JOIN employees e ON tk.assigned_to = e.id
+            LEFT JOIN departments d ON e.department_id = d.id
+            {$empWhere}
+              AND {$taskDateWhere}
+              {$taskExtraWhere}
+        ";
+
+        $sheetSelectSql = "
+            SELECT
+                'sheet' AS item_type,
+                se.id AS item_id,
+                CONCAT(ds.sheet_date, ' ', COALESCE(TIME(se.created_at), '12:00:00')) AS sort_ts,
+                ds.sheet_date AS display_date,
+                COALESCE(se.time_slot, '') AS display_time,
+                e.id AS employee_id,
+                e.name AS employee_name,
+                COALESCE(NULLIF(se.department, ''), d.name, '-') AS dept_label,
+                COALESCE(NULLIF(se.content_type, ''), 'Entry') AS type_label,
+                COALESCE(se.title, '') AS title_text,
+                '' AS desc_text,
+                COALESCE(se.link, '') AS link_url,
+                se.custom_data AS custom_data,
+                '' AS status_val,
+                COALESCE(se.count_val, 1) AS qty_val,
+                NULL AS due_date
+            FROM sheet_entries se
+            JOIN daily_sheets ds ON se.sheet_id = ds.id
+            JOIN employees e ON ds.employee_id = e.id
+            LEFT JOIN departments d ON e.department_id = d.id
+            {$empWhere}
+              AND ds.sheet_date BETWEEN ? AND ?
+              AND {$sheetNonEmptyWhere}
+              {$sheetExtraWhere}
+        ";
+
+        $pageItems = [];
+        if ($includeTasks && $includeSheets) {
+            $unionSql = "SELECT * FROM (({$taskSelectSql}) UNION ALL ({$sheetSelectSql})) AS combined_log ORDER BY sort_ts DESC, item_id DESC LIMIT {$limit} OFFSET {$offset}";
+            $stmtPage = $pdo->prepare($unionSql);
+            $stmtPage->execute(array_merge($taskParams, $sheetParams));
+            $pageItems = $stmtPage->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } elseif ($includeTasks) {
+            $sqlPage = "{$taskSelectSql} ORDER BY sort_ts DESC, item_id DESC LIMIT {$limit} OFFSET {$offset}";
+            $stmtPage = $pdo->prepare($sqlPage);
+            $stmtPage->execute($taskParams);
+            $pageItems = $stmtPage->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } elseif ($includeSheets) {
+            $sqlPage = "{$sheetSelectSql} ORDER BY sort_ts DESC, item_id DESC LIMIT {$limit} OFFSET {$offset}";
+            $stmtPage = $pdo->prepare($sqlPage);
+            $stmtPage->execute($sheetParams);
+            $pageItems = $stmtPage->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        }
+
+        // Format custom_data cleanly for sheet rows
+        $formattedItems = [];
+        foreach ($pageItems as $row) {
+            if ($row['item_type'] === 'sheet' && trim((string)$row['title_text']) === '' && !empty($row['custom_data'])) {
+                $cd = json_decode($row['custom_data'], true);
+                if (is_array($cd)) {
+                    $parts = [];
+                    foreach ($cd as $ck => $cv) {
+                        $cvStr = is_scalar($cv) ? trim((string)$cv) : '';
+                        if ($cvStr !== '') {
+                            $parts[] = ucwords(str_replace('_', ' ', (string)$ck)) . ': ' . $cvStr;
+                        }
+                    }
+                    $row['title_text'] = implode(' • ', $parts);
+                }
+            }
+            unset($row['custom_data']);
+            $formattedItems[] = $row;
+        }
+
+        $nextOffset = $offset + count($pageItems);
+        $hasMore = ($nextOffset < $activeTotal) && (count($pageItems) > 0);
+
+        echo json_encode([
+            'success' => true,
+            'items' => $formattedItems,
+            'offset' => $offset,
+            'limit' => $limit,
+            'next_offset' => $nextOffset,
+            'has_more' => $hasMore,
+            'counts' => [
+                'tasks' => $tasksMatching,
+                'sheets' => $sheetsMatching,
+                'all' => $tasksMatching + $sheetsMatching,
+                'active_total' => $activeTotal
+            ]
+        ]);
+        break;
 
     default:
         http_response_code(400);
