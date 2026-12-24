@@ -1009,8 +1009,11 @@
                         </td>
                         <td style="text-align: center; white-space: nowrap;">${digitalHtml}</td>
                         <td style="white-space: nowrap;">
-                            <div style="font-weight: 700; font-size: 12px; color: var(--text-main);">${formatShortDate(prog.program_date)}</div>
-                            ${extraLinks.length ? `<div style="display: flex; gap: 8px; margin-top: 4px;">${extraLinks.join('')}</div>` : `<div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${escapeHtml(prog.broadcast_day || '')}</div>`}
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <span style="font-weight: 700; font-size: 12px; color: var(--text-main);">${formatShortDate(prog.program_date)}</span>
+                                ${prog.air_time ? `<span style="font-size: 10.5px; font-weight: 700; color: #059669; background: rgba(16, 185, 129, 0.12); padding: 1px 6px; border-radius: 5px;">🕒 ${escapeHtml(formatAirTime12h(prog.air_time))}</span>` : ''}
+                            </div>
+                            <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${escapeHtml(prog.broadcast_day || '')}${extraLinks.length ? ` <span style="margin-left: 6px;">${extraLinks.join(' ')}</span>` : ''}</div>
                         </td>
                     </tr>
                 `;
@@ -1028,6 +1031,7 @@
                                 <div style="display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap;">
                                     <span class="region-badge region-${escapeHtml(region)}">${escapeHtml(region)}</span>
                                     <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">${escapeHtml(formatType)}</span>
+                                    ${prog.air_time ? `<span style="font-size: 10.5px; font-weight: 700; color: #059669; background: rgba(16, 185, 129, 0.12); padding: 1px 6px; border-radius: 5px;">🕒 ${escapeHtml(formatAirTime12h(prog.air_time))}</span>` : ''}
                                 </div>
                             </div>
                             <button type="button" onclick="openProgramWorkspace(${prog.id}, '${escapeHtml(prog.next_stage_key || 'topic')}')" class="btn btn-primary" style="padding: 7px 13px; font-size: 12px; font-weight: 700; border-radius: 8px; background: #10b981; border: none; white-space: nowrap; flex-shrink: 0;">
@@ -1260,7 +1264,7 @@
             const rows = [
                 ['# Episode', `<span style="background: rgba(59,130,246,0.14); color: #2563eb; padding: 1px 7px; border-radius: 5px;">${escapeHtml(p.episode_no || '—')}</span>`],
                 ['🌍 City / Format', `<span class="region-badge region-${escapeHtml(p.region || 'LHR')}">${escapeHtml(p.region || 'LHR')}</span> <span style="margin-left: 4px;">${escapeHtml(p.format_type || 'Studio')}</span>`],
-                ['📅 Air Date', escapeHtml(formatFriendlyDate(p.program_date) || '—')],
+                ['📅 Air Date & Time', escapeHtml((formatFriendlyDate(p.program_date) || '—') + (p.air_time ? ' • ' + formatAirTime12h(p.air_time) : ''))],
                 ['🎤 Anchor', escapeHtml(p.anchor_name || '—')],
                 ['🎬 Producer', escapeHtml(p.producer_name || '—')],
                 ['🎥 Cameraman', escapeHtml(p.cameraman_name || '—')]
@@ -2892,6 +2896,30 @@
     };
 
     // Add / Edit Program Modal
+    function formatAirTime12h(hhmm) {
+        if (!hhmm) return '';
+        const m = String(hhmm).trim().match(/^(\d{1,2}):(\d{2})/);
+        if (!m) return String(hhmm);
+        let h = parseInt(m[1], 10);
+        const min = m[2];
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        return `${h}:${min} ${ampm}`;
+    }
+
+    function buildAirDateTimeLocal(dateStr, airTimeStr) {
+        const d = (dateStr && /^\d{4}-\d{2}-\d{2}/.test(String(dateStr)))
+            ? String(dateStr).substring(0, 10)
+            : getTodayDateStr();
+        if (airTimeStr && /^\d{2}:\d{2}/.test(String(airTimeStr))) {
+            return `${d}T${String(airTimeStr).substring(0, 5)}`;
+        }
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        return `${d}T${hh}:${mm}`;
+    }
+
     window.openAssignProgramModal = function (progId = null) {
         const titleEl = document.getElementById('modal-assign-title');
         const idEl = document.getElementById('assign-prog-id');
@@ -2911,7 +2939,7 @@
             if (!prog) return;
             titleEl.textContent = 'Edit Fresh Program';
             idEl.value = prog.id;
-            dateEl.value = prog.program_date;
+            dateEl.value = buildAirDateTimeLocal(prog.program_date, prog.air_time);
             setProgramPickerValue(prog.program_name || '');
             epEl.value = prog.episode_no || '';
             if (regionEl) regionEl.value = prog.region || 'LHR';
@@ -2926,7 +2954,7 @@
         } else {
             titleEl.textContent = 'Add Fresh Program';
             idEl.value = '';
-            dateEl.value = selectedDate || getTodayDateStr();
+            dateEl.value = buildAirDateTimeLocal(selectedDate || getTodayDateStr(), '');
             setProgramPickerValue('');
             epEl.value = '';
             if (regionEl) regionEl.value = 'LHR';
@@ -2955,7 +2983,12 @@
         e.preventDefault();
 
         const id = document.getElementById('assign-prog-id').value;
-        const progDate = document.getElementById('assign-prog-date').value;
+        const rawProgDateTime = document.getElementById('assign-prog-date').value || '';
+        const [progDatePart, airTimePart] = rawProgDateTime.includes('T')
+            ? rawProgDateTime.split('T')
+            : [rawProgDateTime, ''];
+        const progDate = progDatePart || getTodayDateStr();
+        const airTime = airTimePart ? airTimePart.substring(0, 5) : '';
         const progName = document.getElementById('assign-prog-name').value.trim();
         const episodeNo = document.getElementById('assign-prog-episode').value.trim();
         const region = document.getElementById('assign-prog-region')?.value || 'LHR';
@@ -2982,6 +3015,7 @@
                     action: 'save_program',
                     id: id ? parseInt(id, 10) : 0,
                     program_date: progDate,
+                    air_time: airTime,
                     program_name: progName,
                     episode_no: episodeNo,
                     region: region,

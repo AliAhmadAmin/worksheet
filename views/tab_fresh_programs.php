@@ -1587,7 +1587,7 @@ $currentEmpId = (int)($authUser['id'] ?? 0);
                                 <th style="width: 1%; white-space: nowrap; text-align: left;">Anchor &amp; Producer</th>
                                 <th style="width: 1%; white-space: nowrap; text-align: center;">Workspace</th>
                                 <th style="width: 1%; white-space: nowrap; text-align: center;">Digital (Post-Edit)</th>
-                                <th style="text-align: left; white-space: nowrap;">Air Date &amp; Notes</th>
+                                <th style="text-align: left; white-space: nowrap;">Air Date &amp; Time</th>
                             </tr>
                         </thead>
                         <tbody id="fresh-programs-tbody">
@@ -1815,8 +1815,8 @@ $currentEmpId = (int)($authUser['id'] ?? 0);
 
                 <div class="fp-form-grid-2">
                     <div>
-                        <label style="display: block; font-size: 11.5px; font-weight: 700; color: var(--text-muted); margin-bottom: 4px;">📅 Air Date *</label>
-                        <input type="date" id="assign-prog-date" class="input-control" required style="width: 100%; font-size: 13px; height: 36px; border-radius: 6px;">
+                        <label style="display: block; font-size: 11.5px; font-weight: 700; color: var(--text-muted); margin-bottom: 4px;">📅 Air Date &amp; Time *</label>
+                        <input type="datetime-local" id="assign-prog-date" class="input-control" required style="width: 100%; font-size: 12.5px; height: 36px; border-radius: 6px; font-weight: 600;">
                     </div>
                     <div>
                         <label style="display: block; font-size: 11.5px; font-weight: 700; color: var(--text-muted); margin-bottom: 4px;"># Episode Number *</label>

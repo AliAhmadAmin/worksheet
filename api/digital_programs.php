@@ -97,6 +97,9 @@ function ensureProgramPipelineSchema(PDO $pdo) {
         if (!in_array('cameraman_id', $cols, true)) {
             $pdo->exec("ALTER TABLE digital_fresh_programs ADD COLUMN cameraman_id INT NULL AFTER producer_id");
         }
+        if (!in_array('air_time', $cols, true)) {
+            $pdo->exec("ALTER TABLE digital_fresh_programs ADD COLUMN air_time VARCHAR(16) NULL AFTER program_date");
+        }
 
         $pdo->exec("
             CREATE TABLE IF NOT EXISTS program_stage_progress (
@@ -431,13 +434,14 @@ function autoRollOverProgram($pdo, $progId, $currentUserId) {
 
     $stmtIns = $pdo->prepare("
         INSERT INTO digital_fresh_programs (
-            program_date, program_name, episode_no, region, format_type, anchor_id, producer_id, cameraman_id,
+            program_date, air_time, program_name, episode_no, region, format_type, anchor_id, producer_id, cameraman_id,
             source_url, status, is_locked, notes, assigned_by, broadcast_day, is_recurring
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?, 1)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?, 1)
     ");
     $stmtIns->execute([
         $nextDate,
+        !empty($prog['air_time']) ? $prog['air_time'] : null,
         $prog['program_name'],
         $nextEp,
         $prog['region'] ?? 'LHR',
@@ -1684,7 +1688,18 @@ switch ($action) {
         }
 
         $id = !empty($data['id']) ? (int)$data['id'] : 0;
-        $progDate = trim($data['program_date'] ?? date('Y-m-d'));
+        $rawProgDate = trim($data['program_date'] ?? date('Y-m-d'));
+        $rawAirTime = trim($data['air_time'] ?? '');
+        if (strpos($rawProgDate, 'T') !== false) {
+            [$dPart, $tPart] = explode('T', $rawProgDate, 2);
+            $progDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $dPart) ? $dPart : date('Y-m-d');
+            if ($rawAirTime === '' && preg_match('/^\d{2}:\d{2}/', $tPart, $tm)) {
+                $rawAirTime = $tm[0];
+            }
+        } else {
+            $progDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', substr($rawProgDate, 0, 10)) ? substr($rawProgDate, 0, 10) : date('Y-m-d');
+        }
+        $airTime = preg_match('/^\d{2}:\d{2}/', $rawAirTime, $tm2) ? $tm2[0] : null;
         $progName = trim($data['program_name'] ?? '');
         $episodeNo = trim($data['episode_no'] ?? '');
         $region = strtoupper(trim($data['region'] ?? 'LHR'));
@@ -1712,21 +1727,21 @@ switch ($action) {
         if ($id > 0) {
             $stmtUp = $pdo->prepare("
                 UPDATE digital_fresh_programs
-                SET program_date = ?, program_name = ?, episode_no = ?, region = ?, format_type = ?,
+                SET program_date = ?, air_time = ?, program_name = ?, episode_no = ?, region = ?, format_type = ?,
                     anchor_id = ?, producer_id = ?, cameraman_id = ?, source_url = ?, notes = ?, broadcast_day = ?, is_recurring = ?
                 WHERE id = ?
             ");
-            $stmtUp->execute([$progDate, $progName, $episodeNo, $region, $formatType, $anchorId, $producerId, $cameramanId, $sourceUrl, $notes, $broadcastDay, $isRecurring, $id]);
+            $stmtUp->execute([$progDate, $airTime, $progName, $episodeNo, $region, $formatType, $anchorId, $producerId, $cameramanId, $sourceUrl, $notes, $broadcastDay, $isRecurring, $id]);
             $progId = $id;
         } else {
             $stmtIns = $pdo->prepare("
                 INSERT INTO digital_fresh_programs (
-                    program_date, program_name, episode_no, region, format_type, anchor_id, producer_id, cameraman_id,
+                    program_date, air_time, program_name, episode_no, region, format_type, anchor_id, producer_id, cameraman_id,
                     source_url, status, is_locked, notes, assigned_by, broadcast_day, is_recurring
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?, ?)
             ");
-            $stmtIns->execute([$progDate, $progName, $episodeNo, $region, $formatType, $anchorId, $producerId, $cameramanId, $sourceUrl, $notes, $currentUserId, $broadcastDay, $isRecurring]);
+            $stmtIns->execute([$progDate, $airTime, $progName, $episodeNo, $region, $formatType, $anchorId, $producerId, $cameramanId, $sourceUrl, $notes, $currentUserId, $broadcastDay, $isRecurring]);
             $progId = (int)$pdo->lastInsertId();
         }
 
