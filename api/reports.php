@@ -135,6 +135,7 @@ switch ($action) {
             JOIN daily_sheets ds ON se.sheet_id = ds.id
             JOIN employees e ON ds.employee_id = e.id
             WHERE ds.sheet_date BETWEEN ? AND ?
+              AND COALESCE(se.entry_type, 'work') != 'break'
         ";
         $sqlParams = [$startDate, $endDate];
         if ($filterEmpId) {
@@ -264,7 +265,7 @@ switch ($action) {
             FROM employees e
             LEFT JOIN teams t ON e.team_id = t.id
             LEFT JOIN daily_sheets ds ON ds.employee_id = e.id AND ds.sheet_date BETWEEN ? AND ?
-            LEFT JOIN sheet_entries se ON se.sheet_id = ds.id
+            LEFT JOIN sheet_entries se ON se.sheet_id = ds.id AND COALESCE(se.entry_type, 'work') != 'break'
             {$empWhere}
             GROUP BY t.name, e.id, e.name, se.content_type
             ORDER BY t.id ASC, e.name ASC
@@ -372,9 +373,12 @@ switch ($action) {
         $totalSheetEntriesCount = 0;
         try {
             $sheetNonEmptyWhere = "(
-                TRIM(COALESCE(se.title, '')) != ''
-                OR TRIM(COALESCE(se.link, '')) != ''
-                OR (se.custom_data IS NOT NULL AND TRIM(se.custom_data) NOT IN ('', '{}', '[]', 'null'))
+                COALESCE(se.entry_type, 'work') != 'break'
+                AND (
+                    TRIM(COALESCE(se.title, '')) != ''
+                    OR TRIM(COALESCE(se.link, '')) != ''
+                    OR (se.custom_data IS NOT NULL AND TRIM(se.custom_data) NOT IN ('', '{}', '[]', 'null'))
+                )
             )";
 
             // 1. Exact uncapped total count of non-empty worksheet entries in range
@@ -714,7 +718,7 @@ switch ($action) {
                 FROM sheet_entries se
                 JOIN daily_sheets ds ON se.sheet_id = ds.id
                 JOIN employees e ON ds.employee_id = e.id
-                WHERE e.department_id = ?
+                WHERE e.department_id = ? AND COALESCE(se.entry_type, 'work') != 'break'
             ");
             $allTimeStmt->execute([$filterDeptId]);
             $allTimeContent = (int)$allTimeStmt->fetchColumn();
@@ -725,12 +729,12 @@ switch ($action) {
                 FROM sheet_entries se
                 JOIN daily_sheets ds ON se.sheet_id = ds.id
                 JOIN employees e ON ds.employee_id = e.id
-                WHERE e.department_id IN ($inD)
+                WHERE e.department_id IN ($inD) AND COALESCE(se.entry_type, 'work') != 'break'
             ");
             $allTimeStmt->execute($managedDeptIds);
             $allTimeContent = (int)$allTimeStmt->fetchColumn();
         } else {
-            $allTimeContent = (int)$pdo->query("SELECT COALESCE(SUM(count_val), COUNT(*)) FROM sheet_entries")->fetchColumn();
+            $allTimeContent = (int)$pdo->query("SELECT COALESCE(SUM(count_val), COUNT(*)) FROM sheet_entries WHERE COALESCE(entry_type, 'work') != 'break'")->fetchColumn();
         }
 
         echo json_encode([
@@ -824,6 +828,7 @@ switch ($action) {
             JOIN daily_sheets ds ON se.sheet_id = ds.id
             JOIN employees e ON ds.employee_id = e.id
             WHERE ds.sheet_date BETWEEN ? AND ?
+              AND COALESCE(se.entry_type, 'work') != 'break'
         ";
         $deptSqlParams = [$startDate, $endDate];
         if ($filterEmpId) {
@@ -973,7 +978,7 @@ switch ($action) {
             FROM employees e
             LEFT JOIN teams t ON e.team_id = t.id
             LEFT JOIN daily_sheets ds ON ds.employee_id = e.id AND ds.sheet_date BETWEEN ? AND ?
-            LEFT JOIN sheet_entries se ON se.sheet_id = ds.id
+            LEFT JOIN sheet_entries se ON se.sheet_id = ds.id AND COALESCE(se.entry_type, 'work') != 'break'
             {$empExportWhere}
             GROUP BY t.name, e.name, se.content_type
             ORDER BY t.id ASC, e.name ASC
@@ -1058,7 +1063,7 @@ switch ($action) {
                 FROM sheet_entries se
                 JOIN daily_sheets ds ON se.sheet_id = ds.id
                 JOIN employees e ON ds.employee_id = e.id
-                {$empExportWhere} AND ds.sheet_date BETWEEN ? AND ?
+                {$empExportWhere} AND ds.sheet_date BETWEEN ? AND ? AND COALESCE(se.entry_type, 'work') != 'break'
                 ORDER BY ds.sheet_date DESC, se.id DESC
             ");
             $stmtCsvSheets->execute([$startDate, $endDate]);
@@ -1148,9 +1153,12 @@ switch ($action) {
 
         // Build WorkSheet WHERE + params
         $sheetNonEmptyWhere = "(
-            TRIM(COALESCE(se.title, '')) != ''
-            OR TRIM(COALESCE(se.link, '')) != ''
-            OR (se.custom_data IS NOT NULL AND TRIM(se.custom_data) NOT IN ('', '{}', '[]', 'null'))
+            COALESCE(se.entry_type, 'work') != 'break'
+            AND (
+                TRIM(COALESCE(se.title, '')) != ''
+                OR TRIM(COALESCE(se.link, '')) != ''
+                OR (se.custom_data IS NOT NULL AND TRIM(se.custom_data) NOT IN ('', '{}', '[]', 'null'))
+            )
         )";
         $sheetExtraWhere = "";
         $sheetParams = [$startDate, $endDate];

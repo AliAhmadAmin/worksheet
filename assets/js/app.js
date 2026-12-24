@@ -1032,19 +1032,15 @@ function renderAdminEmpDropdownList(employees) {
             ? `<span style="font-size: 10px; background: rgba(59, 130, 246, 0.15); color: var(--primary); padding: 1px 6px; border-radius: 4px; font-weight: 700; margin-left: 6px;">My Sheet</span>`
             : '';
 
-        const codeBadge = `<span style="font-family: monospace; font-size: 10px; font-weight: 700; color: #0284c7; background: rgba(2, 132, 199, 0.1); padding: 1px 4px; border-radius: 3px; margin-left: 6px;">${escapeHtml(emp.emp_code || `DP-${String(emp.id).padStart(3, '0')}`)}</span>`;
-
         item.innerHTML = `
             ${avatarHtml}
             <div style="flex-grow: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
                 <div style="color: var(--text-main); line-height: 1.2; display: flex; align-items: center;">
                     <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(emp.name)}</span>
-                    ${codeBadge}
                     ${roleBadge}
                 </div>
                 <div style="font-size: 10.5px; color: var(--text-muted); font-weight: normal; display: flex; align-items: center; gap: 6px; margin-top: 1px;">
-                    <span>${escapeHtml(emp.designation || 'Staff')}</span>
-                    ${emp.department_name ? `<span style="font-size: 9.5px; background: rgba(59, 130, 246, 0.1); color: var(--primary); padding: 0.5px 5px; border-radius: 3px; font-weight: 700;">🏢 ${escapeHtml(emp.department_name)}</span>` : ''}
+                    <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(emp.designation || 'Staff')}</span>
                 </div>
             </div>
             ${isSelected ? '<span style="color: var(--primary); font-size: 12px; font-weight: 800;">✓</span>' : ''}

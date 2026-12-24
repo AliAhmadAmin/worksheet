@@ -512,7 +512,7 @@ try {
                 </div>
 
                 <!-- ================= VIEW 1: LIVE ATTENDANCE ROSTER ================= -->
-                <div id="att-view-live-section">
+                <div id="att-view-live-section" class="att-initial-loading">
                     <!-- Compact Filter Bar for Live Roster -->
                     <div class="att-live-filter-bar" style="background: var(--bg-card-elevated); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; box-shadow: var(--shadow-sm);">
                         <div class="att-live-filter-left" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1;">
@@ -625,12 +625,18 @@ try {
                                 </tr>
                             </thead>
                             <tbody id="live-attendance-tbody">
-                                <!-- Populated via reports.js -->
+                                <tr class="ws-skel-row"><td colspan="8"><div class="ws-skel-bar"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="8"><div class="ws-skel-bar" style="width: 92%;"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="8"><div class="ws-skel-bar" style="width: 86%;"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="8"><div class="ws-skel-bar" style="width: 95%;"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="8"><div class="ws-skel-bar" style="width: 78%;"></div></td></tr>
                             </tbody>
                         </table>
                     </div>
                     <div id="live-attendance-mobile-cards" class="att-live-mobile-cards">
-                        <!-- Native Mobile Staff Attendance Cards populated via reports.js -->
+                        <div class="att-mcard"><div class="ws-skel-bar" style="width: 60%; margin-bottom: 8px;"></div><div class="ws-skel-bar" style="height: 36px;"></div></div>
+                        <div class="att-mcard"><div class="ws-skel-bar" style="width: 55%; margin-bottom: 8px;"></div><div class="ws-skel-bar" style="height: 36px;"></div></div>
+                        <div class="att-mcard"><div class="ws-skel-bar" style="width: 65%; margin-bottom: 8px;"></div><div class="ws-skel-bar" style="height: 36px;"></div></div>
                     </div>
                 </div>
 

@@ -243,10 +243,12 @@
 
     // Initialize on DOM Ready (+ handle deep-links from notifications e.g. ?open_prog=7&stage=research)
     document.addEventListener('DOMContentLoaded', async () => {
-        await loadStaffAndEditors();
         renderWeekSelectorBar();
-        await loadCalendarMonthData();
-        await loadFreshPrograms();
+        await Promise.all([
+            loadFreshPrograms(),
+            loadCalendarMonthData(),
+            loadStaffAndEditors()
+        ]);
 
         const params = new URLSearchParams(window.location.search);
         const openProgId = parseInt(params.get('open_prog') || '0', 10);
@@ -712,6 +714,7 @@
 
         if (searchQuery) url += `&search=${encodeURIComponent(searchQuery)}`;
 
+        const fpTabEl = document.getElementById('tab-fresh-programs');
         try {
             const res = await fetch(url);
             const data = await res.json();
@@ -732,6 +735,8 @@
         } catch (e) {
             console.error('Failed to load fresh programs:', e);
             tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #dc2626; padding: 30px;">Network error loading programs. Please retry.</td></tr>`;
+        } finally {
+            if (fpTabEl) fpTabEl.classList.remove('fp-initial-loading');
         }
     }
     window.loadFreshPrograms = loadFreshPrograms;

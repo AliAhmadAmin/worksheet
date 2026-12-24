@@ -980,6 +980,13 @@ function ensureDepartmentAndTeamsSchema($pdo) {
         } catch (Exception $e) {}
 
         try {
+            $checkET = $pdo->query("SHOW COLUMNS FROM sheet_entries LIKE 'entry_type'")->fetch();
+            if (!$checkET) {
+                $pdo->exec("ALTER TABLE sheet_entries ADD COLUMN entry_type VARCHAR(20) NOT NULL DEFAULT 'work' AFTER sheet_id");
+            }
+        } catch (Exception $e) {}
+
+        try {
             $checkEAL = $pdo->query("SHOW COLUMNS FROM department_worksheet_columns LIKE 'editable_after_lock'")->fetch();
             if (!$checkEAL) {
                 $pdo->exec("ALTER TABLE department_worksheet_columns ADD COLUMN editable_after_lock TINYINT DEFAULT 0 AFTER is_core");
@@ -1142,11 +1149,13 @@ function initDatabaseSchema($pdo) {
     CREATE TABLE IF NOT EXISTS sheet_entries (
         id INT AUTO_INCREMENT PRIMARY KEY,
         sheet_id INT NOT NULL,
+        entry_type VARCHAR(20) NOT NULL DEFAULT 'work',
         time_slot VARCHAR(100) NOT NULL,
         content_type VARCHAR(100) NOT NULL,
         department VARCHAR(100) NOT NULL,
         link VARCHAR(255),
         title TEXT NOT NULL,
+        custom_data LONGTEXT NULL,
         count_val INT DEFAULT 1,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (sheet_id) REFERENCES daily_sheets(id) ON DELETE CASCADE

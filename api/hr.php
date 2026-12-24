@@ -39,6 +39,15 @@ $isHod = !$isAdmin && !$isItAdminApi && ($currentUserRole === 'hod' || $currentU
 $canManageHr = !$isItAdminApi && ($isAdmin || (!empty($currentUserObj['can_manage_hr']) && !$isHod));
 $userDeptId = (int)($currentUserObj['department_id'] ?? 0);
 
+// Release PHP session lock immediately on read endpoints so parallel page API requests never block
+if (in_array($action, [
+    'get_overview', 'get_leaves', 'get_punch_day_snapshot', 'get_punch_corrections',
+    'get_profiles', 'get_profile', 'get_loans', 'get_notices', 'get_fines',
+    'get_show_cause_notices', 'get_payroll', 'get_claims'
+], true) && session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+
 /**
  * Ensure hr_leaves supports extended leave types (short_leave, half_day, alt_off, swapped_off),
  * fractional days_count (0.25, 0.50), leave_session, and reference_date.

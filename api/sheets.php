@@ -722,8 +722,8 @@ switch ($action) {
             $delEntries->execute([$sheetId]);
 
             $insEntry = $pdo->prepare("
-                INSERT INTO sheet_entries (sheet_id, time_slot, content_type, department, link, title, custom_data, count_val) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO sheet_entries (sheet_id, entry_type, time_slot, content_type, department, link, title, custom_data, count_val) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ");
 
             $idx = 0;
@@ -737,21 +737,28 @@ switch ($action) {
 
                 $prevRow = isset($prevRows[$idx]) ? $prevRows[$idx] : null;
 
+                $entryType = (strtolower(trim($row['entry_type'] ?? 'work')) === 'break') ? 'break' : 'work';
+                if ($isSheetLocked && !$isAdminOrHod && $prevRow) {
+                    $entryType = (strtolower(trim($prevRow['entry_type'] ?? 'work')) === 'break') ? 'break' : 'work';
+                }
+
                 $timeSlot = trim($row['time_slot'] ?? '');
-                $contentType = trim($row['content_type'] ?? 'FB Videos');
-                $department = trim($row['department'] ?? 'Digital');
+                $contentType = ($entryType === 'break') ? '' : trim($row['content_type'] ?? 'FB Videos');
+                $department = ($entryType === 'break') ? '' : trim($row['department'] ?? 'Digital');
                 $title = trim($row['title'] ?? '');
-                $rawLink = trim($row['link'] ?? '');
+                $rawLink = ($entryType === 'break') ? '' : trim($row['link'] ?? '');
                 $link = ($rawLink === 'upload') ? '' : $rawLink;
 
                 // Extract custom column values
-                $customData = $row['custom_data'] ?? [];
+                $customData = ($entryType === 'break') ? [] : ($row['custom_data'] ?? []);
                 if (!is_array($customData)) {
                     $customData = json_decode($customData, true) ?: [];
                 }
-                foreach ($row as $k => $v) {
-                    if (!in_array($k, ['id', 'sheet_id', 'time_slot', 'content_type', 'department', 'link', 'title', 'count_val', 'custom_data', 'created_at'])) {
-                        $customData[$k] = $v;
+                if ($entryType !== 'break') {
+                    foreach ($row as $k => $v) {
+                        if (!in_array($k, ['id', 'sheet_id', 'entry_type', 'time_slot', 'content_type', 'department', 'link', 'title', 'count_val', 'custom_data', 'created_at'])) {
+                            $customData[$k] = $v;
+                        }
                     }
                 }
 
@@ -760,25 +767,33 @@ switch ($action) {
                     if (!isset($allowedPostLockKeys['time_slot'])) {
                         $timeSlot = $prevRow['time_slot'];
                     }
-                    if (!isset($allowedPostLockKeys['content_type'])) {
-                        $contentType = $prevRow['content_type'];
-                    }
-                    if (!isset($allowedPostLockKeys['department'])) {
-                        $department = $prevRow['department'];
-                    }
-                    if (!isset($allowedPostLockKeys['title'])) {
+                    if ($entryType === 'break') {
+                        $contentType = '';
+                        $department = '';
+                        $link = '';
                         $title = $prevRow['title'];
-                    }
-                    if (!isset($allowedPostLockKeys['link'])) {
-                        $link = $prevRow['link'];
-                    }
+                        $customData = [];
+                    } else {
+                        if (!isset($allowedPostLockKeys['content_type'])) {
+                            $contentType = $prevRow['content_type'];
+                        }
+                        if (!isset($allowedPostLockKeys['department'])) {
+                            $department = $prevRow['department'];
+                        }
+                        if (!isset($allowedPostLockKeys['title'])) {
+                            $title = $prevRow['title'];
+                        }
+                        if (!isset($allowedPostLockKeys['link'])) {
+                            $link = $prevRow['link'];
+                        }
 
-                    // For custom data, keep previous values for disallowed keys
-                    $prevCustom = !empty($prevRow['custom_data']) ? json_decode($prevRow['custom_data'], true) : [];
-                    if (is_array($prevCustom)) {
-                        foreach ($prevCustom as $pk => $pv) {
-                            if (!isset($allowedPostLockKeys[$pk])) {
-                                $customData[$pk] = $pv;
+                        // For custom data, keep previous values for disallowed keys
+                        $prevCustom = !empty($prevRow['custom_data']) ? json_decode($prevRow['custom_data'], true) : [];
+                        if (is_array($prevCustom)) {
+                            foreach ($prevCustom as $pk => $pv) {
+                                if (!isset($allowedPostLockKeys[$pk])) {
+                                    $customData[$pk] = $pv;
+                                }
                             }
                         }
                     }
@@ -792,15 +807,15 @@ switch ($action) {
                 }
                 $customDataJson = !empty($customData) ? json_encode($customData) : null;
 
-                // A valid real work unit must have a description or link or time slot or custom data
+                // A valid row must have a description, link, time slot, or custom data
                 if (empty($title) && empty($link) && empty($timeSlot) && !$hasCustomVal) {
                     $idx++;
                     continue; // skip completely blank rows
                 }
 
-                $countVal = 1; // 1 real unit of work per entry row
+                $countVal = ($entryType === 'break') ? 0 : 1; // Break rows never count as work output
 
-                $insEntry->execute([$sheetId, $timeSlot, $contentType, $department, $link, $title, $customDataJson, $countVal]);
+                $insEntry->execute([$sheetId, $entryType, $timeSlot, $contentType, $department, $link, $title, $customDataJson, $countVal]);
                 $idx++;
             }
 

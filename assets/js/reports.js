@@ -1685,6 +1685,10 @@ function startLiveRosterPoller() {
 }
 
 let _liveAttendanceUrlParamsApplied = false;
+let _liveAttendanceInFlightKey = null;
+let _liveAttendanceLastKey = null;
+let _liveAttendanceLastTs = 0;
+
 async function loadLiveAttendance(forceSync = false) {
     const tbody = document.getElementById('live-attendance-tbody');
     if (!tbody) return;
@@ -1710,6 +1714,14 @@ async function loadLiveAttendance(forceSync = false) {
 
     const targetDate = document.getElementById('attendance-board-date')?.value || new Date().toISOString().split('T')[0];
     const deptFilter = document.getElementById('live-att-dept-filter')?.value || 'all';
+    const reqKey = `${targetDate}|${deptFilter}`;
+
+    // Deduplicate overlapping initial calls (DOMContentLoaded + navigateToTab)
+    if (!forceSync) {
+        if (_liveAttendanceInFlightKey === reqKey) return;
+        if (_liveAttendanceLastKey === reqKey && (Date.now() - _liveAttendanceLastTs) < 1200 && currentLiveAttendanceData) return;
+    }
+    _liveAttendanceInFlightKey = reqKey;
 
     let url = `api/attendance.php?action=live_board&date=${targetDate}`;
     if (deptFilter !== 'all') {
@@ -1719,12 +1731,15 @@ async function loadLiveAttendance(forceSync = false) {
         url += `&sync=1&force=1`;
     }
 
+    const liveSection = document.getElementById('att-view-live-section');
     try {
         const res = await fetch(url);
         const data = await res.json();
 
         if (!data.success) return;
 
+        _liveAttendanceLastKey = reqKey;
+        _liveAttendanceLastTs = Date.now();
         currentLiveAttendanceData = data;
         currentLiveAttendanceEmployees = data.employees || [];
 
@@ -1778,6 +1793,11 @@ async function loadLiveAttendance(forceSync = false) {
 
     } catch (err) {
         console.error("Error loading live attendance:", err);
+    } finally {
+        if (_liveAttendanceInFlightKey === reqKey) {
+            _liveAttendanceInFlightKey = null;
+        }
+        if (liveSection) liveSection.classList.remove('att-initial-loading');
     }
 }
 
@@ -2736,7 +2756,7 @@ function renderMultiEmployeeAttendanceMatrix(data) {
 }
 
 async function handleExcuseLateQuick(empId, date) {
-    const reason = prompt("Enter reason for excusing late arrival (e.g. Traffic, Rain, Official Work, Approved by HOD):", "Approved by HOD");
+    const reason = await showExcuseLateModal({ date });
     if (reason === null) return;
 
     try {
@@ -2754,6 +2774,9 @@ async function handleExcuseLateQuick(empId, date) {
         if (data.success) {
             showToast(data.message || "Late arrival excused successfully.", "success");
             loadAttendanceReport(empId);
+            if (typeof loadDailyWorksheet === 'function' && document.getElementById('worksheet-table-body')) {
+                loadDailyWorksheet(false);
+            }
         } else {
             showToast(data.message || "Failed to excuse late.", "error");
         }
@@ -4239,8 +4262,78 @@ async function handleTrackingOptionDelete(id, name) {
     }
 }
 
+function showExcuseLateModal({ empName = '', lateMinutes = 0, date = '' } = {}) {
+    return new Promise((resolve) => {
+        const existing = document.getElementById('excuse-late-dialog-overlay');
+        if (existing) existing.remove();
+
+        const m = parseInt(lateMinutes, 10) || 0;
+        const durStr = m >= 60
+            ? (m % 60 > 0 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${Math.floor(m / 60)}h`)
+            : (m > 0 ? `${m}m` : '');
+
+        const metaParts = [];
+        if (empName) metaParts.push(`<strong>${escapeHtml(empName)}</strong>`);
+        if (durStr) metaParts.push(`<span style="color:#dc2626;font-weight:700;">Late ${escapeHtml(durStr)}</span>`);
+        if (date) metaParts.push(`<span>${escapeHtml(date)}</span>`);
+
+        const overlay = document.createElement('div');
+        overlay.id = 'excuse-late-dialog-overlay';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.48);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px;';
+
+        overlay.innerHTML = `
+            <div role="dialog" aria-modal="true" style="width:100%;max-width:410px;background:var(--bg-card,#ffffff);border:1px solid var(--border-color,#e2e8f0);border-radius:14px;box-shadow:0 20px 45px rgba(15,23,42,0.22);overflow:hidden;animation:wsBreakMenuFade 0.14s ease-out;">
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border-color,#e2e8f0);">
+                    <div style="font-size:15px;font-weight:800;color:var(--text-main,#0f172a);">Excuse Late Arrival</div>
+                    <button type="button" id="excuse-late-close-x" style="background:transparent;border:none;color:var(--text-muted,#64748b);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px;" aria-label="Close">&times;</button>
+                </div>
+                <form id="excuse-late-dialog-form" style="padding:16px 18px 18px;">
+                    ${metaParts.length ? `<div style="font-size:12.5px;color:var(--text-muted,#64748b);margin-bottom:12px;display:flex;align-items:center;flex-wrap:wrap;gap:6px;">${metaParts.join('<span style="opacity:0.45;">•</span>')}</div>` : ''}
+                    <input type="text" id="excuse-late-reason-input" class="input-control" autocomplete="off" placeholder="Type excuse here..." value="" style="width:100%;padding:10px 12px;font-size:13px;border-radius:9px;" />
+                    <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:16px;">
+                        <button type="button" id="excuse-late-cancel-btn" class="btn btn-outline" style="padding:7px 14px;font-size:12.5px;font-weight:600;">Cancel</button>
+                        <button type="submit" class="btn btn-success" style="padding:7px 16px;font-size:12.5px;font-weight:700;">Excuse Late</button>
+                    </div>
+                </form>
+            </div>
+        `;
+
+        document.body.appendChild(overlay);
+        const inputEl = overlay.querySelector('#excuse-late-reason-input');
+        const formEl = overlay.querySelector('#excuse-late-dialog-form');
+
+        let settled = false;
+        const cleanup = (val) => {
+            if (settled) return;
+            settled = true;
+            document.removeEventListener('keydown', onKey);
+            overlay.remove();
+            resolve(val);
+        };
+        const onKey = (e) => {
+            if (e.key === 'Escape') cleanup(null);
+        };
+        document.addEventListener('keydown', onKey);
+
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) cleanup(null);
+        });
+        overlay.querySelector('#excuse-late-close-x').addEventListener('click', () => cleanup(null));
+        overlay.querySelector('#excuse-late-cancel-btn').addEventListener('click', () => cleanup(null));
+        formEl.addEventListener('submit', (e) => {
+            e.preventDefault();
+            cleanup(inputEl ? inputEl.value : '');
+        });
+
+        setTimeout(() => {
+            if (inputEl) inputEl.focus();
+        }, 30);
+    });
+}
+window.showExcuseLateModal = showExcuseLateModal;
+
 async function handleExcuseLate(empId, date, empName, lateMinutes) {
-    const reason = prompt(`Excuse late arrival for ${empName} (${lateMinutes} mins late)?\nEnter reason or press OK for default:`, "Approved shift swap / Official emergency");
+    const reason = await showExcuseLateModal({ empName, lateMinutes, date });
     if (reason === null) return;
 
     try {
@@ -4257,9 +4350,11 @@ async function handleExcuseLate(empId, date, empName, lateMinutes) {
         const data = await res.json();
         if (data.success) {
             showToast(`Late arrival excused for ${empName}!`, "success");
-            loadLiveAttendance();
-            if (typeof loadCurrentSheet === 'function') {
-                loadCurrentSheet(false);
+            if (typeof loadLiveAttendance === 'function' && document.getElementById('live-attendance-tbody')) {
+                loadLiveAttendance();
+            }
+            if (typeof loadDailyWorksheet === 'function' && document.getElementById('worksheet-table-body')) {
+                loadDailyWorksheet(false);
             }
         } else {
             showToast(data.message || "Failed to excuse late arrival.", "error");

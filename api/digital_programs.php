@@ -41,6 +41,11 @@ if (!$currentUserId) {
     exit;
 }
 
+// Release PHP session lock immediately on read endpoints so parallel requests (list + calendar + editors + notifications) never block each other
+if (in_array($action, ['list', 'calendar_counts', 'get_workspace', 'poll_stage_messages', 'get_editors'], true) && session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+
 /**
  * Exact 13 Broadcast Production Stages
  */

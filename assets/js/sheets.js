@@ -214,7 +214,13 @@ async function loadDailyWorksheet(allowOvernightRedirect = true) {
     });
 
     AppState.isLoadingSheet = true;
+    const wsTabEl = document.getElementById('tab-worksheet');
     try {
+        // Kick off tracking options in parallel with get_sheet to avoid sequential waterfall delay
+        const knownEmp = (AppState.employees || []).find(e => e.id == empId);
+        const preDeptId = knownEmp?.department_id || AppState.currentUser?.department_id || 2;
+        const preTrackingPromise = loadTrackingOptions(preDeptId);
+
         const res = await fetch(`api/sheets.php?action=get_sheet&employee_id=${empId}&date=${date}`);
         const data = await res.json();
 
@@ -248,13 +254,20 @@ async function loadDailyWorksheet(allowOvernightRedirect = true) {
         } else {
             await loadWorksheetColumns(deptId);
         }
-        await loadTrackingOptions(deptId);
 
+        // Render hero, lock badge & holiday view immediately before waiting on tracking options
         renderWorksheetHero(data.sheet, data.employee, data);
-        renderWorksheetTable(data.entries, data.can_edit);
         renderWorksheetSummary(data.sheet);
         updateLockBadge(data.is_locked, data.can_edit);
         renderHolidayView(data);
+
+        if (parseInt(deptId, 10) === parseInt(preDeptId, 10)) {
+            await preTrackingPromise;
+        } else {
+            await loadTrackingOptions(deptId);
+        }
+
+        renderWorksheetTable(data.entries, data.can_edit);
 
         // Update save indicator with this sheet's specific saved status & timestamp
         if (data.is_locked) {
@@ -293,6 +306,7 @@ async function loadDailyWorksheet(allowOvernightRedirect = true) {
         showToast("Error retrieving worksheet data.", "error");
     } finally {
         AppState.isLoadingSheet = false;
+        if (wsTabEl) wsTabEl.classList.remove('ws-initial-loading');
     }
 }
 
@@ -392,35 +406,54 @@ function renderWorksheetHero(sheet, empData, data = null) {
         // Render Inspector Late Arrival / Shift Status Badge
         const lateBadgeEl = document.getElementById('admin-meta-late-badge');
         if (lateBadgeEl) {
+            const fmtLateDur = (mins) => {
+                const m = parseInt(mins, 10) || 0;
+                if (m >= 60) {
+                    const h = Math.floor(m / 60);
+                    const r = m % 60;
+                    return r > 0 ? `${h}h ${r}m` : `${h}h`;
+                }
+                return `${m}m`;
+            };
+            lateBadgeEl.onclick = null;
+            lateBadgeEl.style.cursor = 'default';
             if (!sheet?.check_in_time) {
                 lateBadgeEl.style.display = 'none';
             } else if (empData.shift_policy === 'flexible') {
                 lateBadgeEl.style.display = 'inline-flex';
-                lateBadgeEl.className = 'badge';
+                lateBadgeEl.className = 'badge ws-late-pill';
                 lateBadgeEl.style.background = 'rgba(59, 130, 246, 0.12)';
                 lateBadgeEl.style.color = '#2563eb';
-                lateBadgeEl.textContent = '🟢 Flexible';
+                lateBadgeEl.textContent = 'Flexible';
                 lateBadgeEl.title = 'Flexible hours: exempt from lateness tracking';
             } else if (sheet.is_late == 1) {
+                const durLabel = fmtLateDur(sheet.late_minutes);
                 lateBadgeEl.style.display = 'inline-flex';
                 if (sheet.late_excused == 1) {
-                    lateBadgeEl.className = 'badge';
+                    lateBadgeEl.className = 'badge ws-late-pill';
                     lateBadgeEl.style.background = 'rgba(16, 185, 129, 0.12)';
-                    lateBadgeEl.style.color = '#10b981';
-                    lateBadgeEl.textContent = `✓ Excused (${sheet.late_minutes}m)`;
+                    lateBadgeEl.style.color = '#059669';
+                    lateBadgeEl.textContent = `✓ Excused (${durLabel})`;
                     lateBadgeEl.title = `Late excused: ${sheet.late_excused_reason || 'Approved'}`;
                 } else {
-                    lateBadgeEl.className = 'badge';
+                    lateBadgeEl.className = 'badge ws-late-pill ws-late-pill-clickable';
                     lateBadgeEl.style.background = 'rgba(239, 68, 68, 0.12)';
-                    lateBadgeEl.style.color = '#ef4444';
-                    lateBadgeEl.innerHTML = `⏱️ Late ${sheet.late_minutes}m <button type="button" onclick="handleExcuseLate(${empData.id}, '${AppState.selectedDate}', '${escapeHtml(empData.name)}', ${sheet.late_minutes})" style="background: transparent; border: none; color: #ef4444; font-weight: 800; cursor: pointer; padding: 0 0 0 4px; text-decoration: underline;" title="Click to excuse late arrival">Excuse</button>`;
-                    lateBadgeEl.title = `Shift: ${sheet.effective_shift_timing || schedShift || 'Standard'}. Arrived late by ${sheet.late_minutes} minutes.`;
+                    lateBadgeEl.style.color = '#dc2626';
+                    lateBadgeEl.textContent = `Late ${durLabel}`;
+                    const canExcuse = !(isViewingOtherEmployee() && !canManageInspectedSheet());
+                    if (canExcuse) {
+                        lateBadgeEl.style.cursor = 'pointer';
+                        lateBadgeEl.title = `Arrived late by ${durLabel} (Shift: ${sheet.effective_shift_timing || schedShift || 'Standard'}). Click to excuse late arrival.`;
+                        lateBadgeEl.onclick = () => handleExcuseLate(empData.id, AppState.selectedDate, empData.name, sheet.late_minutes);
+                    } else {
+                        lateBadgeEl.title = `Shift: ${sheet.effective_shift_timing || schedShift || 'Standard'}. Arrived late by ${durLabel}.`;
+                    }
                 }
             } else {
                 lateBadgeEl.style.display = 'inline-flex';
-                lateBadgeEl.className = 'badge';
+                lateBadgeEl.className = 'badge ws-late-pill';
                 lateBadgeEl.style.background = 'rgba(16, 185, 129, 0.12)';
-                lateBadgeEl.style.color = '#10b981';
+                lateBadgeEl.style.color = '#059669';
                 lateBadgeEl.textContent = '✓ On Time';
                 lateBadgeEl.title = `On time for shift: ${sheet.effective_shift_timing || schedShift || 'Scheduled'}`;
             }
@@ -482,6 +515,7 @@ function renderWorksheetHero(sheet, empData, data = null) {
         const btnAdminCheckOut = document.getElementById('admin-btn-check-out');
         const adminAttendanceGroup = btnAdminCheckIn ? btnAdminCheckIn.closest('.admin-ctrl-attendance') : null;
         const adminHolidayBtn = document.getElementById('admin-btn-toggle-holiday');
+        const adminEditShiftBtn = document.getElementById('admin-btn-edit-shift');
 
         const isOther = isViewingOtherEmployee();
         const canManage = canManageInspectedSheet();
@@ -489,13 +523,15 @@ function renderWorksheetHero(sheet, empData, data = null) {
         const canCheck = canMarkHodChecked();
 
         if (isReadOnlyInspection) {
-            // Read-only inspection mode: hide attendance punches and holiday toggle
+            // Read-only inspection mode: hide attendance punches, shift edit and holiday toggle
             if (btnAdminCheckIn) btnAdminCheckIn.style.display = 'none';
             if (btnAdminCheckOut) btnAdminCheckOut.style.display = 'none';
             if (adminAttendanceGroup) adminAttendanceGroup.style.display = 'none';
             if (adminHolidayBtn) adminHolidayBtn.style.display = 'none';
+            if (adminEditShiftBtn) adminEditShiftBtn.style.display = 'none';
         } else {
             if (adminHolidayBtn) adminHolidayBtn.style.display = '';
+            if (adminEditShiftBtn) adminEditShiftBtn.style.display = '';
 
             if (checkIn && checkOut) {
                 // Shift is completed: hide attendance punch buttons from top controls
@@ -631,6 +667,7 @@ function renderWorksheetHero(sheet, empData, data = null) {
             }
 
             if (inspectorSubtitle) {
+                inspectorSubtitle.style.display = 'block';
                 if (isHodChecked) {
                     inspectorSubtitle.innerHTML = `★ <strong style="color: #047857;">Dual Approval Complete</strong>: Verified by ${escapeHtml(subCheckerName)} & Final Approved by ${escapeHtml(checkerName)}${checkedAt ? ` on ${escapeHtml(checkedAt)}` : ''}. Ready for HR.`;
                 } else if (isSubHodChecked) {
@@ -684,6 +721,7 @@ function renderWorksheetHero(sheet, empData, data = null) {
                     verifiedHeaderBadge.title = `Checked & verified by ${checkerName} on ${checkedAt}`;
                 }
                 if (inspectorSubtitle) {
+                    inspectorSubtitle.style.display = 'block';
                     inspectorSubtitle.innerHTML = `✅ <strong style="color: #10b981;">Checked & Approved</strong> by ${escapeHtml(checkerName)}${checkedAt ? ` on ${escapeHtml(checkedAt)}` : ''}. Ready for printing with official seal.`;
                 }
                 if (inspectorBox) {
@@ -701,9 +739,11 @@ function renderWorksheetHero(sheet, empData, data = null) {
                 }
                 if (inspectorSubtitle) {
                     if (isReadOnlyInspection) {
-                        inspectorSubtitle.innerHTML = `👁️ <strong style="color: var(--primary);">Inspection Mode</strong>: You are reviewing this worksheet with read-only access. Editing entries requires "Lock & Unlock Sheets" access.`;
+                        inspectorSubtitle.style.display = 'block';
+                        inspectorSubtitle.innerHTML = `👁️ <strong style="color: var(--primary);">Inspection Mode</strong>: Read-only access (view &amp; print).`;
                     } else {
-                        inspectorSubtitle.textContent = 'Reviewing, editing, and managing daily work entries for team members.';
+                        inspectorSubtitle.style.display = 'none';
+                        inspectorSubtitle.textContent = '';
                     }
                 }
                 if (inspectorBox) {
@@ -717,9 +757,11 @@ function renderWorksheetHero(sheet, empData, data = null) {
                 }
                 if (inspectorSubtitle) {
                     if (isReadOnlyInspection) {
-                        inspectorSubtitle.innerHTML = `👁️ <strong style="color: var(--primary);">Inspection Mode</strong>: You are reviewing this worksheet with read-only access. Editing entries requires "Lock & Unlock Sheets" access.`;
+                        inspectorSubtitle.style.display = 'block';
+                        inspectorSubtitle.innerHTML = `👁️ <strong style="color: var(--primary);">Inspection Mode</strong>: Read-only access (view &amp; print).`;
                     } else {
-                        inspectorSubtitle.textContent = 'Reviewing, editing, and managing daily work entries for team members.';
+                        inspectorSubtitle.style.display = 'none';
+                        inspectorSubtitle.textContent = '';
                     }
                 }
                 if (inspectorBox) {
@@ -1032,9 +1074,14 @@ function updateLockBadge(isLocked, canEdit) {
         : 'Worksheet is completely locked.';
 
     if (adminLockBadge) {
-        adminLockBadge.className = badgeClass;
-        adminLockBadge.innerHTML = badgeText;
-        if (isLocked) adminLockBadge.title = postLockHint;
+        if (adminLockBadge.classList.contains('ws-status-dot-badge')) {
+            adminLockBadge.className = `ws-status-dot-badge ${isLocked ? 'locked' : 'unlocked'}`;
+            adminLockBadge.innerHTML = `<span class="ws-dot"></span>${isLocked ? 'Locked' : 'Active'}`;
+        } else {
+            adminLockBadge.className = badgeClass;
+            adminLockBadge.innerHTML = badgeText;
+        }
+        adminLockBadge.title = isLocked ? postLockHint : 'Sheet is active and unlocked';
     }
     if (empLockBadge) {
         empLockBadge.className = badgeClass;
@@ -1050,16 +1097,30 @@ function updateLockBadge(isLocked, canEdit) {
         if (!hasPermission('can_unlock_sheets')) {
             adminLockCtrl.style.display = 'none';
         } else {
-            adminLockCtrl.style.display = 'inline-flex';
-            adminLockCtrl.innerHTML = isLocked ? '🔓 Unlock Sheet' : '🔒 Lock Sheet';
-            adminLockCtrl.className = isLocked ? 'btn btn-success' : 'btn btn-outline';
+            const isMenuItem = adminLockCtrl.classList.contains('ws-action-menu-item');
+            adminLockCtrl.style.display = isMenuItem ? 'flex' : 'inline-flex';
+            if (isMenuItem) {
+                const lbl = adminLockCtrl.querySelector('.ws-am-label');
+                const sub = adminLockCtrl.querySelector('.ws-am-sub');
+                const ico = adminLockCtrl.querySelector('.ws-am-ico');
+                if (lbl) lbl.textContent = isLocked ? 'Unlock Sheet' : 'Lock Sheet';
+                if (sub) sub.textContent = isLocked ? 'Allow employee edits' : 'Freeze employee edits';
+                if (ico) {
+                    ico.innerHTML = isLocked
+                        ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>'
+                        : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>';
+                }
+                adminLockCtrl.classList.toggle('is-unlock', !!isLocked);
+            } else {
+                adminLockCtrl.textContent = isLocked ? 'Unlock Sheet' : 'Lock Sheet';
+                adminLockCtrl.className = isLocked ? 'btn btn-success' : 'btn btn-outline';
+            }
         }
     }
 
     const btnLogMistake = document.getElementById('admin-btn-log-mistake');
     if (btnLogMistake) {
-        const canLog = hasPermission('can_log_mistakes');
-        btnLogMistake.style.display = canLog ? 'inline-flex' : 'none';
+        btnLogMistake.style.display = 'none';
     }
 
     // Save button stays enabled so employees can paste/save links even when sheet is locked!
@@ -1083,34 +1144,30 @@ function updateLockBadge(isLocked, canEdit) {
 
     const btnAddRow = document.getElementById('btn-add-row');
     const btnAddRowBottom = document.getElementById('btn-add-row-bottom');
-    if (btnAddRow) {
+    const btnAddBreak = document.getElementById('btn-add-break');
+    const btnAddBreakBottom = document.getElementById('btn-add-break-bottom');
+
+    const syncAddButtons = (btn, defaultTitle) => {
+        if (!btn) return;
         if (isReadOnlyInspection) {
-            btnAddRow.disabled = true;
-            btnAddRow.style.display = 'none';
-            btnAddRow.title = "Inspection mode is read-only. Adding new rows is disabled.";
+            btn.disabled = true;
+            btn.style.display = 'none';
+            btn.title = "Inspection mode is read-only. Adding new rows is disabled.";
         } else {
-            btnAddRow.style.display = '';
-            btnAddRow.disabled = !canEdit;
+            btn.style.display = '';
+            btn.disabled = !canEdit;
             if (!canEdit && isLocked) {
-                btnAddRow.title = "Worksheet is locked after checkout. Adding new rows is disabled.";
+                btn.title = "Worksheet is locked after checkout. Adding new rows is disabled.";
             } else {
-                btnAddRow.title = "Add a new work row";
+                btn.title = defaultTitle;
             }
         }
-    }
-    if (btnAddRowBottom) {
-        if (isReadOnlyInspection) {
-            btnAddRowBottom.disabled = true;
-            btnAddRowBottom.style.display = 'none';
-            btnAddRowBottom.title = "Inspection mode is read-only. Adding new rows is disabled.";
-        } else {
-            btnAddRowBottom.style.display = '';
-            btnAddRowBottom.disabled = !canEdit;
-            if (!canEdit && isLocked) {
-                btnAddRowBottom.title = "Worksheet is locked after checkout. Adding new rows is disabled.";
-            }
-        }
-    }
+    };
+
+    syncAddButtons(btnAddRow, "Add a new work row");
+    syncAddButtons(btnAddRowBottom, "Add a new work row at the bottom");
+    syncAddButtons(btnAddBreak, "Log a prayer, lunch, tea, or downtime break");
+    syncAddButtons(btnAddBreakBottom, "Add a break or downtime strip (Jumma, Lunch, Tea, or custom)");
 }
 
 function renderWorksheetTable(entries, canEdit) {
@@ -1207,12 +1264,178 @@ function getSuggestedNextTimeSlot() {
     return '';
 }
 
+function closeAdminActionsMenu() {
+    const menu = document.getElementById('admin-ws-actions-menu');
+    if (menu) menu.style.display = 'none';
+    const trigger = document.getElementById('admin-btn-actions-menu');
+    if (trigger) trigger.classList.remove('is-open');
+}
+
+function toggleAdminActionsMenu(btnEl, ev) {
+    if (ev) ev.stopPropagation();
+    const menu = document.getElementById('admin-ws-actions-menu');
+    if (!menu || !btnEl) return;
+
+    if (menu.style.display === 'block') {
+        closeAdminActionsMenu();
+        return;
+    }
+
+    closeBreakPresetMenu();
+    btnEl.classList.add('is-open');
+    menu.style.visibility = 'hidden';
+    menu.style.display = 'block';
+
+    const rect = btnEl.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    const vpW = window.innerWidth || document.documentElement.clientWidth;
+    const vpH = window.innerHeight || document.documentElement.clientHeight;
+
+    let top = rect.bottom + 6;
+    if (top + menuRect.height > vpH - 12) {
+        top = Math.max(12, rect.top - menuRect.height - 6);
+    }
+
+    let left = rect.right - menuRect.width;
+    if (left < 12) left = 12;
+    if (left + menuRect.width > vpW - 12) {
+        left = Math.max(12, vpW - menuRect.width - 12);
+    }
+
+    menu.style.top = `${Math.round(top)}px`;
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.visibility = 'visible';
+
+    if (!window._wsAdminActionsMenuBound) {
+        window._wsAdminActionsMenuBound = true;
+        document.addEventListener('click', (e) => {
+            const m = document.getElementById('admin-ws-actions-menu');
+            if (!m || m.style.display !== 'block') return;
+            if (!m.contains(e.target) && !e.target.closest('#admin-btn-actions-menu')) {
+                closeAdminActionsMenu();
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeAdminActionsMenu();
+        });
+        window.addEventListener('scroll', closeAdminActionsMenu, true);
+    }
+}
+
+function closeBreakPresetMenu() {
+    const menu = document.getElementById('ws-break-preset-menu');
+    if (menu) menu.style.display = 'none';
+}
+
+function toggleBreakPresetMenu(btnEl, ev) {
+    if (ev) ev.stopPropagation();
+    const menu = document.getElementById('ws-break-preset-menu');
+    if (!menu || !btnEl) return;
+
+    if (btnEl.disabled) return;
+
+    const isOpen = menu.style.display === 'block';
+    if (isOpen && menu._anchorBtn === btnEl) {
+        closeBreakPresetMenu();
+        return;
+    }
+
+    menu._anchorBtn = btnEl;
+    menu.style.visibility = 'hidden';
+    menu.style.display = 'block';
+
+    const rect = btnEl.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    const vpW = window.innerWidth || document.documentElement.clientWidth;
+    const vpH = window.innerHeight || document.documentElement.clientHeight;
+
+    // Prefer opening above the bottom button and below the top button if space permits
+    let top = rect.top - menuRect.height - 8;
+    if (top < 12) {
+        top = rect.bottom + 8;
+    }
+    if (top + menuRect.height > vpH - 12) {
+        top = Math.max(12, vpH - menuRect.height - 12);
+    }
+
+    let left = rect.left;
+    if (left + menuRect.width > vpW - 12) {
+        left = Math.max(12, vpW - menuRect.width - 12);
+    }
+
+    menu.style.top = `${Math.round(top)}px`;
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.visibility = 'visible';
+
+    if (!window._wsBreakMenuBound) {
+        window._wsBreakMenuBound = true;
+        document.addEventListener('click', (e) => {
+            const m = document.getElementById('ws-break-preset-menu');
+            if (!m || m.style.display !== 'block') return;
+            if (!m.contains(e.target) && !e.target.closest('#btn-add-break, #btn-add-break-bottom')) {
+                closeBreakPresetMenu();
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeBreakPresetMenu();
+        });
+        window.addEventListener('scroll', closeBreakPresetMenu, true);
+    }
+}
+
+function addNewBreakRow(presetLabel = '', focusLabel = false) {
+    closeBreakPresetMenu();
+    const tbody = document.getElementById('worksheet-table-body');
+    if (!tbody) return;
+
+    const isOther = isViewingOtherEmployee();
+    const canManage = canManageInspectedSheet();
+    const isReadOnlyInspection = isOther && !canManage;
+
+    if (isReadOnlyInspection) {
+        showToast("Inspection mode is read-only (view & print only). Adding breaks is disabled.", "warning");
+        return;
+    }
+
+    const isAdmin = AppState.currentUser && (
+        AppState.currentUser.role === 'admin' ||
+        AppState.currentUser.role === 'super_admin' ||
+        AppState.currentUser.role === 'hod' ||
+        hasPermission('can_unlock_sheets')
+    );
+    const canEdit = isAdmin || !AppState.isLocked;
+
+    if (!canEdit) {
+        showToast("Worksheet is locked after checkout. Adding new entries is disabled.", "warning");
+        return;
+    }
+
+    const suggestedTimeSlot = getSuggestedNextTimeSlot();
+
+    addTableRow({
+        entry_type: 'break',
+        time_slot: suggestedTimeSlot,
+        content_type: '',
+        department: '',
+        link: '',
+        title: presetLabel
+    }, canEdit, focusLabel ? 'label' : 'auto');
+
+    triggerAutoSave(300);
+}
+
 function addTableRow(data = {}, canEdit = true, focusNew = false) {
     const tbody = document.getElementById('worksheet-table-body');
     if (!tbody) return;
 
+    // Remove empty placeholder row if present
+    const emptyPlaceholder = tbody.querySelector('tr:not(.sheet-entry-row)');
+    if (emptyPlaceholder) emptyPlaceholder.remove();
+
+    const isBreakRow = (String(data.entry_type || '').toLowerCase() === 'break');
     const row = document.createElement('tr');
-    row.className = 'sheet-entry-row';
+    row.className = isBreakRow ? 'sheet-entry-row sheet-break-row' : 'sheet-entry-row';
+    row.dataset.entryType = isBreakRow ? 'break' : 'work';
 
     const isOther = isViewingOtherEmployee();
     const canManage = canManageInspectedSheet();
@@ -1229,6 +1452,61 @@ function addTableRow(data = {}, canEdit = true, focusNew = false) {
     const customData = data.custom_data || {};
 
     let cellsHtml = '';
+
+    if (isBreakRow) {
+        const isEditableBreak = !isReadOnlyInspection && canEdit && !isLocked;
+        const disabledAttr = isEditableBreak ? '' : 'disabled';
+        const titleHint = isReadOnlyInspection
+            ? ' title="Read-only view in Employee Inspector"'
+            : (isLocked ? ' title="Locked (Duty checkout finalized)"' : '');
+
+        const timeVal = data.time_slot || '';
+        const breakText = data.title || '';
+        const hasTimeCol = visibleCols.some(c => c.column_key === 'time_slot' || c.column_type === 'time');
+        const spanCols = Math.max(1, visibleCols.length - (hasTimeCol ? 1 : 0));
+
+        if (hasTimeCol) {
+            cellsHtml += `
+                <td class="col-time-slot" data-col="time_slot">
+                    <input type="text" class="input-time input-control input-sheet-field ws-break-time-input" data-key="time_slot" placeholder="e.g. 01:00 to 02:15 PM" value="${escapeHtml(timeVal)}" style="width: 100%; font-weight: 600;" ${disabledAttr}${titleHint}>
+                </td>
+            `;
+        }
+
+        cellsHtml += `
+            <td colspan="${spanCols}" class="col-break-banner" data-col="title">
+                <div class="ws-break-banner-inner">
+                    <span class="ws-break-pill">BREAK</span>
+                    <input type="text" class="input-title input-break-label input-control input-sheet-field" data-key="title" autocomplete="off" placeholder="Enter break reason..." value="${escapeHtml(breakText)}" ${disabledAttr}${titleHint}>
+                </div>
+            </td>
+        `;
+
+        cellsHtml += `
+            <td class="col-action" style="text-align: center; white-space: nowrap;">
+                ${isEditableBreak ? '<button type="button" class="btn-icon-del" onclick="removeTableRow(this)" title="Delete Break Row">🗑️</button>' : (isLocked ? '<span style="color: var(--text-dim); font-size: 11px;" title="Rows cannot be deleted after shift checkout">🔒</span>' : (isReadOnlyInspection ? '<span style="color: var(--text-dim); font-size: 11px;" title="Read-only view">👁️</span>' : ''))}
+            </td>
+        `;
+
+        row.innerHTML = cellsHtml;
+        tbody.appendChild(row);
+
+        if (focusNew) {
+            setTimeout(() => {
+                const labelInput = row.querySelector('.input-break-label');
+                const timeInput = row.querySelector('.input-time');
+                let targetInput = labelInput;
+                if (focusNew !== 'label' && timeInput && !timeInput.value.trim()) {
+                    targetInput = timeInput;
+                }
+                if (targetInput && !targetInput.disabled) {
+                    targetInput.focus();
+                    targetInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            }, 50);
+        }
+        return;
+    }
 
     visibleCols.forEach(col => {
         const key = col.column_key;
@@ -1489,13 +1767,15 @@ function saveLocalDraft() {
     const rows = document.querySelectorAll('#worksheet-table-body tr.sheet-entry-row');
     const entries = [];
     rows.forEach(r => {
+        const isBreak = r.dataset.entryType === 'break';
         const entry = {
+            entry_type: isBreak ? 'break' : 'work',
             time_slot: '',
             content_type: '',
             department: '',
             link: '',
             title: '',
-            count_val: 1,
+            count_val: isBreak ? 0 : 1,
             custom_data: {}
         };
         const fields = r.querySelectorAll('.input-sheet-field');
@@ -1504,20 +1784,20 @@ function saveLocalDraft() {
                 const k = f.getAttribute('data-key');
                 const v = f.value || '';
                 if (k === 'time_slot') entry.time_slot = v;
-                else if (k === 'content_type') entry.content_type = v;
-                else if (k === 'department') entry.department = v;
-                else if (k === 'link') entry.link = (v === 'upload' ? '' : v);
+                else if (k === 'content_type') entry.content_type = isBreak ? '' : v;
+                else if (k === 'department') entry.department = isBreak ? '' : v;
+                else if (k === 'link') entry.link = isBreak ? '' : (v === 'upload' ? '' : v);
                 else if (k === 'title') entry.title = v;
-                else {
+                else if (!isBreak) {
                     entry.custom_data[k] = v;
                     entry[k] = v;
                 }
             });
         } else {
             entry.time_slot = r.querySelector('.input-time')?.value || '';
-            entry.content_type = r.querySelector('.select-content-type')?.value || '';
-            entry.department = r.querySelector('.select-dept')?.value || '';
-            const rawLink = r.querySelector('.input-link')?.value || '';
+            entry.content_type = isBreak ? '' : (r.querySelector('.select-content-type')?.value || '');
+            entry.department = isBreak ? '' : (r.querySelector('.select-dept')?.value || '');
+            const rawLink = isBreak ? '' : (r.querySelector('.input-link')?.value || '');
             entry.link = (rawLink === 'upload' ? '' : rawLink);
             entry.title = r.querySelector('.input-title')?.value || '';
         }
@@ -1716,6 +1996,7 @@ function autoCalculateWorkSummary() {
     let totalItems = 0;
 
     rows.forEach(r => {
+        if (r.dataset.entryType === 'break') return;
         const dept = (r.querySelector('.select-dept, [data-key="department"]')?.value || '').trim();
         const type = (r.querySelector('.select-content-type, [data-key="content_type"]')?.value || '').trim();
         const title = (r.querySelector('.input-title, [data-key="title"]')?.value || '').trim();
@@ -2066,24 +2347,25 @@ function openAdminShiftModal(empId, date, empName, desig, dept, inTime, outTime,
 
     if (lateBadge) {
         if (effectiveIsLate === 1) {
-            lateBadge.style.display = 'inline-block';
+            lateBadge.style.display = 'inline-flex';
             if (effectiveExcused) {
                 lateBadge.style.background = 'rgba(16, 185, 129, 0.12)';
                 lateBadge.style.color = '#059669';
-                lateBadge.style.border = '1px solid rgba(16, 185, 129, 0.3)';
-                lateBadge.textContent = '✓ Late Excused';
+                lateBadge.style.border = '1px solid rgba(16, 185, 129, 0.25)';
+                lateBadge.textContent = 'Excused';
             } else {
-                lateBadge.style.background = 'rgba(244, 63, 94, 0.12)';
-                lateBadge.style.color = '#e11d48';
+                lateBadge.style.background = 'rgba(239, 68, 68, 0.12)';
+                lateBadge.style.color = '#dc2626';
+                lateBadge.style.border = '1px solid rgba(239, 68, 68, 0.22)';
                 const lateDurStr = (window.formatLateDuration ? window.formatLateDuration(effectiveLateMins) : `${effectiveLateMins}m`);
-                lateBadge.textContent = `⏱️ Late ${lateDurStr}`;
+                lateBadge.textContent = `Late ${lateDurStr}`;
             }
         } else if (currentIn) {
-            lateBadge.style.display = 'inline-block';
-            lateBadge.style.background = 'rgba(16, 185, 129, 0.1)';
-            lateBadge.style.color = '#10b981';
+            lateBadge.style.display = 'inline-flex';
+            lateBadge.style.background = 'rgba(16, 185, 129, 0.12)';
+            lateBadge.style.color = '#059669';
             lateBadge.style.border = '1px solid rgba(16, 185, 129, 0.25)';
-            lateBadge.textContent = '✓ On Time';
+            lateBadge.textContent = 'On Time';
         } else {
             lateBadge.style.display = 'none';
         }
@@ -2165,24 +2447,25 @@ function updateAdminShiftModalLateLive() {
     const lateMins = isLate ? diff : 0;
     const isExcused = excuseToggle ? excuseToggle.checked : false;
 
-    lateBadge.style.display = 'inline-block';
+    lateBadge.style.display = 'inline-flex';
     if (isLate) {
         if (isExcused) {
             lateBadge.style.background = 'rgba(16, 185, 129, 0.12)';
             lateBadge.style.color = '#059669';
-            lateBadge.style.border = '1px solid rgba(16, 185, 129, 0.3)';
-            lateBadge.textContent = '✓ Late Excused';
+            lateBadge.style.border = '1px solid rgba(16, 185, 129, 0.25)';
+            lateBadge.textContent = 'Excused';
         } else {
-            lateBadge.style.background = 'rgba(244, 63, 94, 0.12)';
-            lateBadge.style.color = '#e11d48';
+            lateBadge.style.background = 'rgba(239, 68, 68, 0.12)';
+            lateBadge.style.color = '#dc2626';
+            lateBadge.style.border = '1px solid rgba(239, 68, 68, 0.22)';
             const lateDurStr = (window.formatLateDuration ? window.formatLateDuration(lateMins) : `${lateMins}m`);
-            lateBadge.textContent = `⏱️ Late ${lateDurStr}`;
+            lateBadge.textContent = `Late ${lateDurStr}`;
         }
     } else {
-        lateBadge.style.background = 'rgba(16, 185, 129, 0.1)';
-        lateBadge.style.color = '#10b981';
+        lateBadge.style.background = 'rgba(16, 185, 129, 0.12)';
+        lateBadge.style.color = '#059669';
         lateBadge.style.border = '1px solid rgba(16, 185, 129, 0.25)';
-        lateBadge.textContent = '✓ On Time';
+        lateBadge.textContent = 'On Time';
     }
 }
 
@@ -2381,13 +2664,15 @@ async function saveCurrentWorksheet(notify = true, isAuto = false, explicitDate 
     const entries = [];
 
     rows.forEach(r => {
+        const isBreak = r.dataset.entryType === 'break';
         const entry = {
+            entry_type: isBreak ? 'break' : 'work',
             time_slot: '',
             content_type: '',
             department: '',
             link: '',
             title: '',
-            count_val: 1,
+            count_val: isBreak ? 0 : 1,
             custom_data: {}
         };
 
@@ -2397,20 +2682,20 @@ async function saveCurrentWorksheet(notify = true, isAuto = false, explicitDate 
                 const k = f.getAttribute('data-key');
                 const v = f.value || '';
                 if (k === 'time_slot') entry.time_slot = v;
-                else if (k === 'content_type') entry.content_type = v;
-                else if (k === 'department') entry.department = v;
-                else if (k === 'link') entry.link = (v === 'upload' ? '' : v);
+                else if (k === 'content_type') entry.content_type = isBreak ? '' : v;
+                else if (k === 'department') entry.department = isBreak ? '' : v;
+                else if (k === 'link') entry.link = isBreak ? '' : (v === 'upload' ? '' : v);
                 else if (k === 'title') entry.title = v;
-                else {
+                else if (!isBreak) {
                     entry.custom_data[k] = v;
                     entry[k] = v;
                 }
             });
         } else {
             entry.time_slot = r.querySelector('.input-time')?.value || '';
-            entry.content_type = r.querySelector('.select-content-type')?.value || '';
-            entry.department = r.querySelector('.select-dept')?.value || '';
-            const rawLink = r.querySelector('.input-link')?.value || '';
+            entry.content_type = isBreak ? '' : (r.querySelector('.select-content-type')?.value || '');
+            entry.department = isBreak ? '' : (r.querySelector('.select-dept')?.value || '');
+            const rawLink = isBreak ? '' : (r.querySelector('.input-link')?.value || '');
             entry.link = (rawLink === 'upload' ? '' : rawLink);
             entry.title = r.querySelector('.input-title')?.value || '';
         }
@@ -2721,8 +3006,16 @@ function renderHolidayView(data) {
             btnSelfHoliday.title = 'Switch back to regular working day';
         }
         if (btnAdminHoliday) {
-            btnAdminHoliday.innerHTML = '↩️ Work Day';
-            btnAdminHoliday.className = 'btn btn-outline';
+            const isMenuItem = btnAdminHoliday.classList.contains('ws-action-menu-item');
+            if (isMenuItem) {
+                const lbl = btnAdminHoliday.querySelector('.ws-am-label');
+                const sub = btnAdminHoliday.querySelector('.ws-am-sub');
+                if (lbl) lbl.textContent = 'Switch to Work Day';
+                if (sub) sub.textContent = 'Restore regular shift';
+            } else {
+                btnAdminHoliday.textContent = '↩️ Work Day';
+                btnAdminHoliday.className = 'btn btn-outline';
+            }
             btnAdminHoliday.title = 'Switch back to regular working day';
         }
         const heroCheckIn = document.getElementById('btn-check-in');
@@ -2756,7 +3049,15 @@ function renderHolidayView(data) {
             btnSelfHoliday.disabled = true;
         }
         if (btnAdminHoliday) {
-            btnAdminHoliday.innerHTML = '🏖️ On Leave';
+            const isMenuItem = btnAdminHoliday.classList.contains('ws-action-menu-item');
+            if (isMenuItem) {
+                const lbl = btnAdminHoliday.querySelector('.ws-am-label');
+                const sub = btnAdminHoliday.querySelector('.ws-am-sub');
+                if (lbl) lbl.textContent = 'On Approved Leave';
+                if (sub) sub.textContent = 'Managed via HR leave';
+            } else {
+                btnAdminHoliday.textContent = '🏖️ On Leave';
+            }
             btnAdminHoliday.disabled = true;
         }
         const heroCheckIn = document.getElementById('btn-check-in');
@@ -2777,9 +3078,17 @@ function renderHolidayView(data) {
             btnSelfHoliday.title = 'Self-Check: Mark this date as your scheduled Day Off / Holiday';
         }
         if (btnAdminHoliday) {
-            btnAdminHoliday.innerHTML = '🏖️ Day Off';
+            const isMenuItem = btnAdminHoliday.classList.contains('ws-action-menu-item');
+            if (isMenuItem) {
+                const lbl = btnAdminHoliday.querySelector('.ws-am-label');
+                const sub = btnAdminHoliday.querySelector('.ws-am-sub');
+                if (lbl) lbl.textContent = 'Mark Day Off';
+                if (sub) sub.textContent = 'Rotational rest day';
+            } else {
+                btnAdminHoliday.textContent = '🏖️ Day Off';
+                btnAdminHoliday.className = 'btn btn-outline';
+            }
             btnAdminHoliday.disabled = false;
-            btnAdminHoliday.className = 'btn btn-outline';
             btnAdminHoliday.title = 'Mark this date as employee\'s rotational Day Off / Holiday';
         }
     }

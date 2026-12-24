@@ -36,6 +36,10 @@ if ($isHod) {
     $managedDeptIds = getHodManagedDepartmentIds($pdo, $currentUserId, $userDeptId);
 }
 
+if (in_array($action, ['live_board', 'status', 'monthly_report', 'employee_report', 'summary', 'get_report', 'detailed_report'], true)) {
+    session_write_close();
+}
+
 function formatDutyTime($seconds) {
     $hours = floor($seconds / 3600);
     $minutes = floor(($seconds % 3600) / 60);
@@ -644,8 +648,9 @@ switch ($action) {
     case 'live_board':
         $date = $_GET['date'] ?? date('Y-m-d');
 
-        // Opportunistic Biometric Sync for today's live board (checks incremental punches every 1 min, or immediately if forced)
-        if ($date === date('Y-m-d') || !empty($_GET['sync']) || !empty($_GET['force'])) {
+        // Run heavy biometric sync / heal only when explicitly requested (e.g. Refresh Roster button);
+        // background ZKTeco heartbeat already keeps today's punches synced without blocking initial page paint.
+        if (!empty($_GET['sync']) || !empty($_GET['force'])) {
             try {
                 require_once __DIR__ . '/../includes/ZKTecoAttendanceService.php';
                 require_once __DIR__ . '/../includes/ZKTecoMdbService.php';
@@ -659,18 +664,19 @@ switch ($action) {
             }
         }
 
-        // Revert any previously auto-closed fake checkout records so they show accurately as Missing Out
-        try {
-            $pdo->exec("
-                UPDATE daily_sheets 
-                SET check_out_time = NULL, 
-                    total_duty_hours = NULL, 
-                    total_duty_seconds = 0, 
-                    is_locked = 0, 
-                    remarks = TRIM(REPLACE(remarks, '[System Auto-Closed]', ''))
-                WHERE remarks LIKE '%[System Auto-Closed]%'
-            ");
-        } catch (Throwable $e) {}
+        if (!empty($_GET['force'])) {
+            try {
+                $pdo->exec("
+                    UPDATE daily_sheets 
+                    SET check_out_time = NULL, 
+                        total_duty_hours = NULL, 
+                        total_duty_seconds = 0, 
+                        is_locked = 0, 
+                        remarks = TRIM(REPLACE(remarks, '[System Auto-Closed]', ''))
+                    WHERE remarks LIKE '%[System Auto-Closed]%'
+                ");
+            } catch (Throwable $e) {}
+        }
         $deptFilter = isset($_GET['department_id']) && $_GET['department_id'] !== '' && $_GET['department_id'] !== 'all' ? (int)$_GET['department_id'] : null;
 
         $whereClauses = ["e.is_active = 1"];
@@ -730,7 +736,7 @@ switch ($action) {
                 s.whatsapp_duty_hours,
                 s.whatsapp_duty_seconds,
                 s.remarks,
-                (SELECT COUNT(*) FROM sheet_entries se WHERE se.sheet_id = s.id) as total_entries
+                (SELECT COUNT(*) FROM sheet_entries se WHERE se.sheet_id = s.id AND COALESCE(se.entry_type, 'work') != 'break') as total_entries
             FROM employees e
             LEFT JOIN hr_employee_profiles p ON e.id = p.employee_id
             LEFT JOIN departments d ON e.department_id = d.id

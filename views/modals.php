@@ -1919,97 +1919,101 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
 
     <!-- MODAL: ADMIN ADJUST SHIFT & DUTY HOURS -->
     <div id="admin-shift-modal" class="modal-overlay">
-        <div class="modal-card" style="max-width: 500px;">
-            <div class="modal-header">
-                <h3>⏱️ Manage Employee Shift Attendance</h3>
-                <button type="button" class="btn-modal-close" onclick="closeModal('admin-shift-modal')">✕</button>
+        <div class="modal-card shift-modal-card" style="max-width: 480px;">
+            <div class="modal-header shift-modal-header">
+                <h3>Edit Shift Attendance</h3>
+                <button type="button" class="btn-modal-close" onclick="closeModal('admin-shift-modal')" aria-label="Close">✕</button>
             </div>
             <form id="admin-shift-form" onsubmit="handleAdminSaveShiftSubmit(event)">
                 <input type="hidden" id="admin-shift-emp-id">
                 <input type="hidden" id="admin-shift-date">
-                <div class="modal-body">
-                    <div style="background: var(--bg-card-elevated); padding: 12px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 16px;">
-                        <div style="display: flex; align-items: center; gap: 10px;">
-                            <div id="admin-shift-modal-avatar" style="width: 38px; height: 38px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; overflow: hidden;">👤</div>
-                            <div>
-                                <h4 id="admin-shift-modal-emp-name" style="margin: 0; font-size: 14px; color: var(--text-main);">Employee Name</h4>
-                                <p style="margin: 2px 0 0; font-size: 12px; color: var(--text-muted);"><span id="admin-shift-modal-meta">Designation</span> • Date: <strong id="admin-shift-modal-date-label" style="color: var(--primary);">YYYY-MM-DD</strong></p>
+                <div class="modal-body shift-modal-body">
+                    <!-- Employee + Date Summary Bar -->
+                    <div class="shift-emp-bar">
+                        <div class="shift-emp-bar-left">
+                            <div id="admin-shift-modal-avatar" class="shift-emp-avatar">A</div>
+                            <div class="shift-emp-info">
+                                <h4 id="admin-shift-modal-emp-name">Employee Name</h4>
+                                <p id="admin-shift-modal-meta">Designation</p>
                             </div>
                         </div>
+                        <span id="admin-shift-modal-date-label" class="shift-date-chip">YYYY-MM-DD</span>
                     </div>
 
-                    <div class="form-group" style="margin-bottom: 14px;">
-                        <label class="form-label" style="font-weight: 700;">Day Schedule & Status</label>
-                        <select id="admin-shift-day-type" class="input-control" onchange="handleAdminShiftDayTypeChange()" style="font-weight: 600;">
-                            <option value="working">💼 Normal Working Shift</option>
-                            <option value="short_leave">⏱️ Short Leave</option>
-                            <option value="half_day">🌓 Half Day Leave</option>
-                            <option value="absent">🔴 Mark Absent</option>
-                            <option value="swapped_off">🔄 Swapped Weekly Off</option>
-                            <option value="alt_off">⭐ Alternate Day Off</option>
-                            <option value="holiday">🏖️ Scheduled Day Off</option>
+                    <!-- Day Schedule & Status -->
+                    <div class="form-group shift-field-group">
+                        <label class="shift-field-label" for="admin-shift-day-type">Day Status</label>
+                        <select id="admin-shift-day-type" class="input-control shift-select" onchange="handleAdminShiftDayTypeChange()">
+                            <option value="working">Normal Working Shift</option>
+                            <option value="short_leave">Short Leave</option>
+                            <option value="half_day">Half Day Leave</option>
+                            <option value="absent">Absent</option>
+                            <option value="swapped_off">Swapped Weekly Off</option>
+                            <option value="alt_off">Alternate Day Off</option>
+                            <option value="holiday">Scheduled Day Off</option>
                         </select>
                     </div>
 
-                    <div id="admin-shift-reason-group" class="form-group" style="display: none; margin-bottom: 14px;">
-                        <label id="admin-shift-reason-label" class="form-label" style="font-weight: 700;">Swap / Day Off Notes & Reference</label>
-                        <input type="text" id="admin-shift-holiday-reason" class="input-control" placeholder="e.g. Swapped with Saturday (HOD approved)">
-                        <small id="admin-shift-reason-hint" style="font-size: 11px; color: var(--text-dim);">Reference date worked or HOD rotation approval reason.</small>
+                    <!-- Conditional Reason / Notes -->
+                    <div id="admin-shift-reason-group" class="form-group shift-field-group" style="display: none;">
+                        <label id="admin-shift-reason-label" class="shift-field-label" for="admin-shift-holiday-reason">Notes</label>
+                        <input type="text" id="admin-shift-holiday-reason" class="input-control" placeholder="Add note...">
+                        <small id="admin-shift-reason-hint" class="shift-hint-text"></small>
                     </div>
 
+                    <!-- Check-In & Check-Out Side-by-Side -->
                     <div id="admin-shift-times-section">
-                        <div class="form-group">
-                            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                                <label class="form-label" style="margin: 0;">Check-In Time</label>
-                            <div style="display: flex; gap: 4px;">
-                                <button type="button" class="btn btn-outline" style="padding: 2px 7px; font-size: 10.5px;" onclick="setShiftTimePreset('in', 'now')">Now</button>
-                                <button type="button" class="btn btn-outline" style="padding: 2px 7px; font-size: 10.5px;" onclick="setShiftTimePreset('in', '09:00 AM')">09:00 AM</button>
-                                <button type="button" class="btn btn-outline" style="padding: 2px 7px; font-size: 10.5px;" onclick="setShiftTimePreset('in', '10:00 AM')">10:00 AM</button>
+                        <div class="shift-times-grid">
+                            <div class="shift-time-col">
+                                <label class="shift-field-label" for="admin-shift-in-time">Check-In</label>
+                                <input type="text" id="admin-shift-in-time" class="input-control shift-time-input" placeholder="09:00 AM" autocomplete="off">
+                                <div class="shift-preset-row">
+                                    <button type="button" class="shift-preset-chip" onclick="setShiftTimePreset('in', 'now')">Now</button>
+                                    <button type="button" class="shift-preset-chip" onclick="setShiftTimePreset('in', '09:00 AM')">9:00 AM</button>
+                                    <button type="button" class="shift-preset-chip" onclick="setShiftTimePreset('in', '10:00 AM')">10:00 AM</button>
+                                </div>
                             </div>
-                        </div>
-                        <input type="text" id="admin-shift-in-time" class="input-control" placeholder="e.g. 09:00 AM" autocomplete="off">
-                        <small style="font-size: 11px; color: var(--text-dim);">Enter formatted time (e.g. 09:30 AM or 1:45 PM) or click quick presets above.</small>
-                    </div>
 
-                    <div class="form-group">
-                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                            <label class="form-label" style="margin: 0;">Check-Out Time</label>
-                            <div style="display: flex; gap: 4px;">
-                                <button type="button" class="btn btn-outline" style="padding: 2px 7px; font-size: 10.5px;" onclick="setShiftTimePreset('out', 'now')">Now</button>
-                                <button type="button" class="btn btn-outline" style="padding: 2px 7px; font-size: 10.5px;" onclick="setShiftTimePreset('out', '06:00 PM')">06:00 PM</button>
-                                <button type="button" class="btn btn-outline" style="padding: 2px 7px; font-size: 10.5px;" onclick="setShiftTimePreset('out', '07:00 PM')">07:00 PM</button>
-                                <button type="button" class="btn btn-outline" style="padding: 2px 7px; font-size: 10.5px; color: var(--text-dim);" onclick="setShiftTimePreset('out', '')">Clear</button>
+                            <div class="shift-time-col">
+                                <label class="shift-field-label" for="admin-shift-out-time">Check-Out</label>
+                                <input type="text" id="admin-shift-out-time" class="input-control shift-time-input" placeholder="On duty..." autocomplete="off">
+                                <div class="shift-preset-row">
+                                    <button type="button" class="shift-preset-chip" onclick="setShiftTimePreset('out', 'now')">Now</button>
+                                    <button type="button" class="shift-preset-chip" onclick="setShiftTimePreset('out', '06:00 PM')">6:00 PM</button>
+                                    <button type="button" class="shift-preset-chip" onclick="setShiftTimePreset('out', '07:00 PM')">7:00 PM</button>
+                                    <button type="button" class="shift-preset-chip shift-preset-clear" onclick="setShiftTimePreset('out', '')">Clear</button>
+                                </div>
                             </div>
                         </div>
-                        <input type="text" id="admin-shift-out-time" class="input-control" placeholder="e.g. 06:00 PM (Leave empty if currently on duty)" autocomplete="off">
-                        <small style="font-size: 11px; color: var(--text-dim);">Leave empty if employee is still currently on duty.</small>
-                    </div>
 
-                    <div id="admin-shift-late-section" style="margin-top: 14px; padding: 12px 14px; background: rgba(244, 63, 94, 0.05); border: 1px dashed rgba(244, 63, 94, 0.35); border-radius: var(--radius-md);">
-                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <span style="font-size: 13px; font-weight: 700; color: var(--text-main);">🛡️ Late Arrival & Excusal</span>
-                                <span id="admin-shift-late-badge" class="badge" style="font-size: 11px; padding: 2px 7px; border-radius: 4px; display: none;"></span>
+                        <!-- Late Arrival & Excusal Card -->
+                        <div id="admin-shift-late-section" class="shift-late-card">
+                            <div class="shift-late-top">
+                                <div class="shift-late-status-group">
+                                    <span class="shift-late-title">Late Arrival</span>
+                                    <span id="admin-shift-late-badge" class="badge shift-late-badge" style="display: none;"></span>
+                                </div>
+                                <label for="admin-shift-late-excuse-toggle" class="shift-switch-label">
+                                    <span class="shift-switch-text">Excuse Late</span>
+                                    <span class="shift-switch">
+                                        <input type="checkbox" id="admin-shift-late-excuse-toggle" onchange="toggleAdminShiftExcuseReason(this.checked)">
+                                        <span class="shift-switch-slider"></span>
+                                    </span>
+                                </label>
                             </div>
-                            <label for="admin-shift-late-excuse-toggle" style="font-size: 12px; font-weight: 700; color: var(--primary); display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0; user-select: none;">
-                                <input type="checkbox" id="admin-shift-late-excuse-toggle" style="width: 17px; height: 17px; accent-color: var(--primary); cursor: pointer;" onchange="toggleAdminShiftExcuseReason(this.checked)">
-                                Excuse / Waive Late
-                            </label>
-                        </div>
-                        <div id="admin-shift-late-reason-box" style="display: none; margin-top: 10px;">
-                            <label class="form-label" style="font-size: 11px; margin-bottom: 3px;">Excusal Note / Reason</label>
-                            <input type="text" id="admin-shift-late-excuse-reason" class="input-control" placeholder="e.g. Traffic Jam, Official Meeting, Rain / Weather, Approved by HOD" style="font-size: 12px;">
+                            <div id="admin-shift-late-reason-box" style="display: none; margin-top: 10px;">
+                                <input type="text" id="admin-shift-late-excuse-reason" class="input-control" autocomplete="off" placeholder="Type excuse here..." style="font-size: 12.5px; padding: 8px 11px;">
+                            </div>
                         </div>
                     </div>
                 </div>
-                </div>
-                <div class="modal-footer" style="padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-                    <button type="button" class="btn btn-outline" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.4);" onclick="handleAdminClearShift()" title="Completely remove check-in and check-out records for this date">
-                        🗑️ Reset Shift
+                <div class="modal-footer shift-modal-footer">
+                    <button type="button" class="btn btn-outline shift-btn-reset" onclick="handleAdminClearShift()" title="Clear check-in and check-out times for this date">
+                        Reset Shift
                     </button>
                     <div style="display: flex; gap: 8px;">
                         <button type="button" class="btn btn-outline" onclick="closeModal('admin-shift-modal')">Cancel</button>
-                        <button type="submit" class="btn btn-primary" style="padding: 8px 18px; font-weight: 700;">💾 Save Shift Times</button>
+                        <button type="submit" class="btn btn-primary" style="padding: 8px 18px; font-weight: 700;">Save Changes</button>
                     </div>
                 </div>
             </form>

@@ -423,6 +423,28 @@ $emptyRowsNeeded = $entryCount < 8 ? (8 - $entryCount) : 0;
             border: 1px solid #e2e8f0;
         }
 
+        .print-break-row td {
+            background-color: #fffbeb !important;
+            border-top: 1px dashed #d97706 !important;
+            border-bottom: 1px dashed #d97706 !important;
+            color: #92400e !important;
+            font-weight: 600;
+        }
+        .print-break-badge {
+            display: inline-block;
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+            color: #92400e;
+            font-size: 6.3pt;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            padding: 1px 5px;
+            border-radius: 3px;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+
         /* Summary Grid */
         .summary-grid {
             display: grid;
@@ -706,7 +728,33 @@ $emptyRowsNeeded = $entryCount < 8 ? (8 - $entryCount) : 0;
                 </thead>
                 <tbody>
                     <?php if (!empty($entries)): ?>
+                        <?php
+                        $hasTimeColPrint = false;
+                        foreach ($printCols as $pc) {
+                            if (($pc['column_key'] ?? '') === 'time_slot' || ($pc['column_type'] ?? '') === 'time') {
+                                $hasTimeColPrint = true;
+                                break;
+                            }
+                        }
+                        $breakSpanCols = max(1, count($printCols) - ($hasTimeColPrint ? 1 : 0));
+                        ?>
                         <?php foreach ($entries as $row): 
+                            $isBreakRow = (strtolower(trim((string)($row['entry_type'] ?? 'work'))) === 'break');
+                            if ($isBreakRow):
+                                $breakTime = trim((string)($row['time_slot'] ?? ''));
+                                $breakTitle = trim((string)($row['title'] ?? 'Break'));
+                        ?>
+                            <tr class="print-break-row">
+                                <?php if ($hasTimeColPrint): ?>
+                                    <td class="cell-time"><?= htmlspecialchars($breakTime) ?></td>
+                                <?php endif; ?>
+                                <td colspan="<?= $breakSpanCols ?>">
+                                    <span class="print-break-badge">BREAK</span><?= htmlspecialchars($breakTitle !== '' ? $breakTitle : 'Scheduled Break') ?>
+                                </td>
+                            </tr>
+                        <?php
+                                continue;
+                            endif;
                             $cData = [];
                             if (!empty($row['custom_data'])) {
                                 $cData = is_string($row['custom_data']) ? json_decode($row['custom_data'], true) : $row['custom_data'];

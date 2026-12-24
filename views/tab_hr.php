@@ -8,7 +8,7 @@ $activeHrTab = $currentPage ?? 'hr';
 
 <?php if ($activeHrTab === 'hr'): ?>
 <!-- ================= 1. HR EXECUTIVE DASHBOARD (VISUAL-FIRST) ================= -->
-<section id="tab-hr" class="tab-section active">
+<section id="tab-hr" class="tab-section active hr-initial-loading">
     <style>
         .hr-exec-panel {
             background: var(--bg-card);
@@ -263,6 +263,20 @@ $activeHrTab = $currentPage ?? 'hr';
                 grid-template-columns: 1fr !important;
             }
         }
+        /* HR Dashboard Initial Shimmer Skeleton (zero fake-zero flash) */
+        #tab-hr.hr-initial-loading .hr-kpi-val,
+        #tab-hr.hr-initial-loading #hr-dash-present-pct,
+        #tab-hr.hr-initial-loading #hr-chart-7d-avg-pill {
+            color: transparent !important;
+            background: linear-gradient(90deg, rgba(148, 163, 184, 0.16) 25%, rgba(148, 163, 184, 0.32) 50%, rgba(148, 163, 184, 0.16) 75%) !important;
+            background-size: 200% 100% !important;
+            border-color: transparent !important;
+            border-radius: 6px;
+            min-width: 38px;
+            display: inline-block;
+            animation: wsShimmerPulse 1.4s ease-in-out infinite;
+            user-select: none;
+        }
     </style>
 
     <div class="worksheet-container">
@@ -391,7 +405,15 @@ $activeHrTab = $currentPage ?? 'hr';
 
                 <div style="position: relative; width: 100%; min-height: 205px;" id="hr-chart-7d-wrapper">
                     <div id="hr-chart-7d-trend" style="width: 100%; height: 205px;">
-                        <div style="height: 100%; display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: 12px;">Loading chart...</div>
+                        <div style="height: 100%; display: flex; align-items: flex-end; gap: 14px; padding: 18px 12px 10px;">
+                            <div class="ws-skel-bar" style="height: 55%; flex: 1; border-radius: 8px;"></div>
+                            <div class="ws-skel-bar" style="height: 78%; flex: 1; border-radius: 8px;"></div>
+                            <div class="ws-skel-bar" style="height: 66%; flex: 1; border-radius: 8px;"></div>
+                            <div class="ws-skel-bar" style="height: 85%; flex: 1; border-radius: 8px;"></div>
+                            <div class="ws-skel-bar" style="height: 72%; flex: 1; border-radius: 8px;"></div>
+                            <div class="ws-skel-bar" style="height: 48%; flex: 1; border-radius: 8px;"></div>
+                            <div class="ws-skel-bar" style="height: 80%; flex: 1; border-radius: 8px;"></div>
+                        </div>
                     </div>
                     <div id="hr-chart-7d-tooltip" class="hr-chart-tooltip"></div>
                 </div>
@@ -410,7 +432,13 @@ $activeHrTab = $currentPage ?? 'hr';
                 </div>
 
                 <div id="hr-chart-workforce-donut" style="display: flex; align-items: center; gap: 16px; flex: 1;">
-                    <div style="width: 100%; text-align: center; color: var(--text-muted); font-size: 12px;">Loading pulse...</div>
+                    <div class="ws-skel-bar" style="width: 132px; height: 132px; border-radius: 50%; flex-shrink: 0;"></div>
+                    <div style="flex: 1; display: flex; flex-direction: column; gap: 10px;">
+                        <div class="ws-skel-bar" style="height: 14px; width: 90%;"></div>
+                        <div class="ws-skel-bar" style="height: 14px; width: 78%;"></div>
+                        <div class="ws-skel-bar" style="height: 14px; width: 84%;"></div>
+                        <div class="ws-skel-bar" style="height: 14px; width: 70%;"></div>
+                    </div>
                 </div>
             </div>
 

@@ -28,6 +28,11 @@ if (!$currentUserId) {
     exit;
 }
 
+// Release PHP session lock immediately so parallel page API requests never block
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+
 switch ($action) {
     case 'list':
         $limit = min(50, max(5, (int)($_GET['limit'] ?? 25)));

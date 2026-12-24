@@ -7,7 +7,7 @@ $userRolePg = strtolower($authUser['role'] ?? '');
 $isHodFresh = in_array($userRolePg, ['hod', 'deputy_hod', 'super_admin', 'admin', 'manager']);
 $currentEmpId = (int)($authUser['id'] ?? 0);
 ?>
-<section id="tab-fresh-programs" class="tab-section active">
+<section id="tab-fresh-programs" class="tab-section active fp-initial-loading">
     <!-- Hero Header Card -->
     <div class="worksheet-card" style="margin-bottom: 16px; border-top: 4px solid #10b981; padding: 16px 20px;">
         <div class="card-header-flex" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;">
@@ -49,6 +49,21 @@ $currentEmpId = (int)($authUser['id'] ?? 0);
             .fresh-kpi-card.active-card {
                 box-shadow: 0 0 0 2px var(--primary, #10b981), 0 4px 14px rgba(16, 185, 129, 0.22) !important;
                 transform: translateY(-2px);
+            }
+            /* Fresh Programs Initial Shimmer Skeleton (zero fake-zero flash) */
+            #tab-fresh-programs.fp-initial-loading .fresh-kpi-card > div:last-child,
+            #tab-fresh-programs.fp-initial-loading .fresh-kpi-card > div:last-child span {
+                color: transparent !important;
+                user-select: none;
+            }
+            #tab-fresh-programs.fp-initial-loading .fresh-kpi-card > div:last-child {
+                position: relative;
+                width: 46px;
+                height: 22px;
+                border-radius: 6px;
+                background: linear-gradient(90deg, rgba(148, 163, 184, 0.16) 25%, rgba(148, 163, 184, 0.32) 50%, rgba(148, 163, 184, 0.16) 75%);
+                background-size: 200% 100%;
+                animation: wsShimmerPulse 1.4s ease-in-out infinite;
             }
             .week-section-header {
                 background: #ecfdf5 !important;
@@ -1591,18 +1606,20 @@ $currentEmpId = (int)($authUser['id'] ?? 0);
                             </tr>
                         </thead>
                         <tbody id="fresh-programs-tbody">
-                            <tr>
-                                <td colspan="6" style="text-align: center; padding: 40px; color: var(--text-muted);">
-                                    <div style="font-size: 24px; margin-bottom: 8px;">⏳</div>
-                                    Loading fresh programs...
-                                </td>
-                            </tr>
+                            <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar"></div></td></tr>
+                            <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width: 90%;"></div></td></tr>
+                            <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width: 84%;"></div></td></tr>
+                            <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width: 94%;"></div></td></tr>
                         </tbody>
                     </table>
                 </div>
 
                 <!-- Mobile Native Episode Cards (shown on <= 768px) -->
-                <div id="fresh-programs-mobile-cards" class="fp-mobile-cards"></div>
+                <div id="fresh-programs-mobile-cards" class="fp-mobile-cards">
+                    <div class="fp-mcard" style="padding: 12px;"><div class="ws-skel-bar" style="width: 62%; margin-bottom: 10px;"></div><div class="ws-skel-bar" style="height: 44px;"></div></div>
+                    <div class="fp-mcard" style="padding: 12px;"><div class="ws-skel-bar" style="width: 54%; margin-bottom: 10px;"></div><div class="ws-skel-bar" style="height: 44px;"></div></div>
+                    <div class="fp-mcard" style="padding: 12px;"><div class="ws-skel-bar" style="width: 68%; margin-bottom: 10px;"></div><div class="ws-skel-bar" style="height: 44px;"></div></div>
+                </div>
             </div>
         </div>
     </div>

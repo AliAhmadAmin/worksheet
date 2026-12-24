@@ -116,16 +116,30 @@ async function loadHrDashboard() {
 
 function refreshHrData() {
     showToast("Refreshing HR records...", "info");
+    _hrOverviewLastTs = 0;
     loadHrDashboard();
 }
 
-async function fetchHrOverview() {
+let _hrOverviewInFlightMonth = null;
+let _hrOverviewLastMonth = null;
+let _hrOverviewLastTs = 0;
+
+async function fetchHrOverview(force = false) {
+    const month = document.getElementById('hr-payroll-month')?.value || HrState.selectedMonth;
+    if (!force) {
+        if (_hrOverviewInFlightMonth === month) return;
+        if (_hrOverviewLastMonth === month && (Date.now() - _hrOverviewLastTs) < 1200 && HrState.overview) return;
+    }
+    _hrOverviewInFlightMonth = month;
+    const hrTabEl = document.getElementById('tab-hr');
+
     try {
-        const month = document.getElementById('hr-payroll-month')?.value || HrState.selectedMonth;
         const res = await fetch(`api/hr.php?action=get_overview&month=${month}`);
         const data = await res.json();
 
         if (data.success && data.overview) {
+            _hrOverviewLastMonth = month;
+            _hrOverviewLastTs = Date.now();
             HrState.overview = data.overview;
             const ov = data.overview;
 
@@ -236,8 +250,21 @@ async function fetchHrOverview() {
         }
     } catch (err) {
         console.error("Failed to fetch HR overview:", err);
+    } finally {
+        if (_hrOverviewInFlightMonth === month) {
+            _hrOverviewInFlightMonth = null;
+        }
+        if (hrTabEl) hrTabEl.classList.remove('hr-initial-loading');
     }
 }
+
+// Start fetching HR Command Center data immediately on DOMContentLoaded (parallel with initApp master data)
+document.addEventListener('DOMContentLoaded', () => {
+    const hrTab = document.getElementById('tab-hr');
+    if (hrTab && hrTab.classList.contains('active')) {
+        fetchHrOverview();
+    }
+});
 
 function getHrDashboardRoleFlags() {
     const currentUser = HrState.currentUser || AppState.currentUser || window.__INITIAL_USER__ || {};
