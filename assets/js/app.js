@@ -974,7 +974,15 @@ async function updateGlobalSidebarBadges() {
 }
 
 function getInspectableEmployees() {
-    let list = AppState.employees || [];
+    let list = (AppState.employees || []).filter(emp =>
+        !emp.deleted_at &&
+        emp.is_active != 0 &&
+        emp.is_active !== '0' &&
+        emp.can_login != 0 &&
+        emp.can_login !== '0' &&
+        emp.requires_worksheet != 0 &&
+        emp.requires_worksheet !== '0'
+    );
     const user = AppState.currentUser;
     if (!user) return list;
 

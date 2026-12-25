@@ -33,6 +33,13 @@ if (empty($_GET)) {
         header('Location: attendance.php');
         exit;
     }
+    // Non-worksheet regular staff (requires_worksheet = 0 and no inspect permission) land directly on Tasks
+    $userReqWsIdx = !isset($authUser['requires_worksheet']) || ((int)$authUser['requires_worksheet'] === 1);
+    $canInspectIdx = !empty($authUser['can_inspect_sheets']) || !empty($authUser['can_log_mistakes']);
+    if (!$userReqWsIdx && !$canInspectIdx) {
+        header('Location: tasks.php');
+        exit;
+    }
 }
 
 // Handle explicit portal switch via ?portal= (Global Admins only)

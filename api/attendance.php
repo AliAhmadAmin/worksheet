@@ -707,6 +707,7 @@ switch ($action) {
                 e.avatar,
                 e.department_id,
                 e.shift_timing,
+                e.weekly_off,
                 e.shift_policy,
                 e.late_grace_minutes,
                 d.name as department_name,
@@ -796,6 +797,36 @@ switch ($action) {
         } catch (Throwable $e) {
             $liveLeavesByEmp = [];
         }
+
+        // Fetch active month's duty rosters & date-range overrides for O(1) Weekly Off lookup
+        $liveRostersByEmp = [];
+        $liveOverridesByEmp = [];
+        $targetMonthPrefix = substr($date, 0, 7);
+        $targetDayOfWeek = date('l', strtotime($date));
+        try {
+            $stmtLiveRoster = $pdo->prepare("
+                SELECT employee_id, weekly_off, shift_timing, off_dates_json
+                FROM duty_rosters
+                WHERE roster_month = ?
+            ");
+            $stmtLiveRoster->execute([$targetMonthPrefix]);
+            foreach ($stmtLiveRoster->fetchAll(PDO::FETCH_ASSOC) as $rRow) {
+                $liveRostersByEmp[(int)$rRow['employee_id']] = $rRow;
+            }
+        } catch (Throwable $e) {}
+
+        try {
+            $stmtLiveOv = $pdo->prepare("
+                SELECT employee_id, shift_timing
+                FROM duty_roster_overrides
+                WHERE ? BETWEEN start_date AND end_date
+                ORDER BY id ASC
+            ");
+            $stmtLiveOv->execute([$date]);
+            foreach ($stmtLiveOv->fetchAll(PDO::FETCH_ASSOC) as $ovRow) {
+                $liveOverridesByEmp[(int)$ovRow['employee_id']] = trim($ovRow['shift_timing'] ?? '');
+            }
+        } catch (Throwable $e) {}
 
         // Detect active overnight shifts started yesterday that are still ongoing today
         $activeOvernightShifts = [];
@@ -889,9 +920,35 @@ switch ($action) {
             $isRowHalfDay = ($rowDayType === 'half_day' || $liveLvType === 'half_day');
             $isRowFullLeave = ($liveLvType !== '' && !in_array($liveLvType, ['swapped_off', 'alt_off', 'short_leave', 'half_day'], true));
 
+            // Resolve scheduled weekly off from monthly duty roster, employee profile, or date-range override
+            $empIdInt = (int)$r['employee_id'];
+            $empRosterRow = $liveRostersByEmp[$empIdInt] ?? null;
+            $scheduledWeeklyOff = !empty($empRosterRow['weekly_off'])
+                ? trim($empRosterRow['weekly_off'])
+                : (!empty($r['weekly_off']) ? trim($r['weekly_off']) : 'Sunday');
+            $empOffDates = !empty($empRosterRow['off_dates_json'])
+                ? (json_decode($empRosterRow['off_dates_json'], true) ?: [])
+                : [];
+
+            $isEmpWeeklyOff = false;
+            if (strcasecmp($targetDayOfWeek, $scheduledWeeklyOff) === 0) {
+                $isEmpWeeklyOff = true;
+            } elseif (stripos($scheduledWeeklyOff, $targetDayOfWeek) !== false) {
+                // Supports multi-day weekly offs like "Friday & Saturday" or "Saturday & Sunday"
+                $isEmpWeeklyOff = true;
+            } elseif (stripos($scheduledWeeklyOff, 'Once in Month') !== false && in_array($date, $empOffDates, true)) {
+                $isEmpWeeklyOff = true;
+            }
+
+            if (isset($liveOverridesByEmp[$empIdInt]) && $liveOverridesByEmp[$empIdInt] !== '') {
+                $isEmpWeeklyOff = (strcasecmp($liveOverridesByEmp[$empIdInt], 'OFF') === 0);
+            }
+            $r['scheduled_weekly_off'] = $scheduledWeeklyOff;
+            $r['is_weekly_off'] = $isEmpWeeklyOff ? 1 : 0;
+
             $r['partial_leave_type'] = $isRowShortLeave ? 'short_leave' : ($isRowHalfDay ? 'half_day' : null);
 
-            if ($rowDayType === 'holiday') {
+            if ($rowDayType === 'holiday' || $rowDayType === 'day_off') {
                 $r['status'] = 'holiday';
                 $stats['day_off']++;
             } else if ($isRowSwapped && empty($r['check_in_time'])) {
@@ -928,9 +985,9 @@ switch ($action) {
                         $stats['checked_in']++;
                     }
                 }
-            } else if (isset($activeOvernightShifts[(int)$r['employee_id']])) {
+            } else if (isset($activeOvernightShifts[$empIdInt])) {
                 // Employee is actively on duty in an overnight shift started yesterday
-                $os = $activeOvernightShifts[(int)$r['employee_id']];
+                $os = $activeOvernightShifts[$empIdInt];
                 $r['sheet_id'] = $os['id'];
                 $r['check_in_time'] = $os['check_in_time'];
                 $r['biometric_in_time'] = $os['biometric_in_time'];
@@ -943,6 +1000,9 @@ switch ($action) {
                 $stats['day_off']++;
             } else if ($isRowHalfDay) {
                 $r['status'] = 'half_day';
+                $stats['day_off']++;
+            } else if ($isEmpWeeklyOff && $rowDayType !== 'absent') {
+                $r['status'] = 'weekly_off';
                 $stats['day_off']++;
             } else {
                 if ($date === date('Y-m-d')) {

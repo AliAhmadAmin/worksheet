@@ -1603,7 +1603,7 @@ function renderLiveAttendanceTable() {
     } else if (currentLiveAttendanceFilter === 'missing_out') {
         filteredEmployees = filteredEmployees.filter(e => e.status === 'missing_out');
     } else if (currentLiveAttendanceFilter === 'absent') {
-        filteredEmployees = filteredEmployees.filter(e => ['not_arrived', 'absent', 'holiday', 'on_leave', 'swapped_off', 'alt_off', 'short_leave', 'half_day'].includes(e.status));
+        filteredEmployees = filteredEmployees.filter(e => ['not_arrived', 'absent', 'holiday', 'weekly_off', 'on_leave', 'swapped_off', 'alt_off', 'short_leave', 'half_day'].includes(e.status));
     } else if (currentLiveAttendanceFilter === 'late') {
         filteredEmployees = filteredEmployees.filter(e => (e.is_late == 1 && !e.late_excused && e.check_in_time));
     } else if (currentLiveAttendanceFilter === 'checked') {
@@ -1715,7 +1715,9 @@ function renderLiveAttendanceTable() {
                 : '');
 
         if (emp.status === 'holiday') {
-            statusBadge = '<span class="attendance-status-pill holiday" style="background: rgba(139, 92, 246, 0.15); color: #8b5cf6; border: 1px solid rgba(139, 92, 246, 0.3); font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">🏖️ Day Off</span>';
+            statusBadge = `<span class="attendance-status-pill holiday" style="background: rgba(139, 92, 246, 0.14); color: #7c3aed; border: 1px solid rgba(139, 92, 246, 0.3); font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="${escapeHtml(emp.holiday_reason || 'Scheduled Day Off')}">🏖️ Day Off</span>`;
+        } else if (emp.status === 'weekly_off') {
+            statusBadge = `<span class="attendance-status-pill weekly-off" style="background: rgba(139, 92, 246, 0.12); color: #7c3aed; border: 1px solid rgba(139, 92, 246, 0.28); font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="Scheduled Weekly Off (${escapeHtml(emp.scheduled_weekly_off || 'Roster')})">Weekly Off</span>`;
         } else if (emp.status === 'swapped_off') {
             statusBadge = `<span class="attendance-status-pill" style="background: rgba(139, 92, 246, 0.14); color: #7c3aed; border: 1px solid rgba(139, 92, 246, 0.35); font-weight: 700; padding: 4px 10px; border-radius: 20px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="${escapeHtml(emp.holiday_reason || emp.leave_reason || 'Swapped Weekly Off')}">🔄 Swapped Weekly Off</span>`;
         } else if (emp.status === 'alt_off') {
@@ -2073,7 +2075,7 @@ async function loadLiveAttendance(forceSync = false) {
         if (workingEl) workingEl.textContent = data.stats.checked_in;
         if (outEl) outEl.textContent = data.stats.checked_out;
         if (missingEl) missingEl.textContent = data.stats.missing_out || 0;
-        if (absentEl) absentEl.textContent = data.stats.not_arrived;
+        if (absentEl) absentEl.textContent = (data.stats.not_arrived || 0) + (data.stats.day_off || 0);
         if (lateEl) lateEl.textContent = data.stats.late_count || 0;
         if (checkedEl) checkedEl.textContent = data.stats.sheets_checked ?? (data.stats.sheets_verified || 0);
         if (pendingEl) pendingEl.textContent = data.stats.sheets_pending || 0;
