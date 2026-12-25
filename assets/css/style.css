@@ -5801,3 +5801,1124 @@ body.dark-theme .login-card-fresh {
     background: rgba(239, 68, 68, 0.15) !important;
     color: #fca5a5 !important;
 }
+
+
+/* ============================================================
+   EMPLOYEES.PHP MOBILE OPTIMIZATION & NATIVE STAFF CARDS
+   ============================================================ */
+.emp-tab-label-short {
+    display: none;
+}
+
+.emp-mobile-cards {
+    display: none;
+}
+
+.dept-subview-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+    background: var(--bg-card-elevated);
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+}
+.dept-subview-banner-text h4 {
+    margin: 0;
+    font-size: 14px;
+    color: var(--text-main);
+    font-weight: 700;
+}
+.dept-subview-banner-text p {
+    margin: 3px 0 0 0;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+.dept-subview-search {
+    min-width: 240px;
+    flex: 0 1 300px;
+}
+.dept-org-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+}
+
+@media (max-width: 768px) {
+    .emp-dir-card {
+        padding: 12px 10px !important;
+        overflow-x: hidden;
+    }
+
+    .emp-dir-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 9px;
+        padding-bottom: 11px;
+        margin-bottom: 11px;
+    }
+
+    /* Single-row 2-column segmented tab switcher */
+    .emp-subtabs {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        width: 100%;
+        padding: 3px;
+        gap: 3px;
+        flex-wrap: nowrap;
+        box-sizing: border-box;
+    }
+
+    .emp-subtab {
+        width: 100%;
+        justify-content: center;
+        padding: 8px 6px;
+        gap: 5px;
+        font-size: 12.5px;
+        min-width: 0;
+    }
+
+    .emp-subtab svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+    }
+
+    .emp-tab-label-full {
+        display: none;
+    }
+
+    .emp-tab-label-short {
+        display: inline;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .emp-subtab-count {
+        padding: 1px 6px;
+        font-size: 10.5px;
+        flex-shrink: 0;
+    }
+
+    /* Full-width / balanced header CTA buttons */
+    .emp-header-actions {
+        display: flex !important;
+        width: 100%;
+        gap: 8px !important;
+    }
+
+    .emp-header-actions .emp-primary-btn,
+    .emp-header-actions .emp-act-btn {
+        flex: 1 1 0;
+        justify-content: center;
+        height: 38px !important;
+        padding: 0 10px !important;
+        font-size: 12.5px !important;
+        min-width: 0;
+    }
+
+    /* Compact Filter Bar */
+    .emp-filter-bar {
+        padding: 8px 9px;
+        gap: 7px;
+        margin-bottom: 11px;
+        border-radius: 11px;
+    }
+
+    .emp-search-wrap {
+        min-width: 0;
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .emp-search-input {
+        height: 36px;
+        font-size: 13px !important;
+    }
+
+    .emp-filter-selects {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 7px;
+        width: 100%;
+    }
+
+    .emp-filter-select {
+        width: 100% !important;
+        min-width: 0;
+        flex: unset;
+        height: 35px;
+        padding: 0 26px 0 9px !important;
+        font-size: 12px !important;
+        text-overflow: ellipsis;
+    }
+
+    #emp-dir-filter-dept {
+        grid-column: 1 / -1;
+    }
+
+    #emp-dir-reset-filters-btn {
+        grid-column: 1 / -1;
+        width: 100%;
+        height: 34px !important;
+        justify-content: center;
+    }
+
+    /* Swap Desktop Table for Native Mobile Staff Cards */
+    .emp-dir-table-wrap {
+        display: none !important;
+    }
+
+    .emp-mobile-cards {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+    }
+
+    .emp-m-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        padding: 11px 12px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        transition: border-color 0.14s ease, background 0.14s ease;
+        min-width: 0;
+    }
+
+    .emp-m-card.is-clickable {
+        cursor: pointer;
+    }
+
+    .emp-m-card.is-clickable:active {
+        border-color: var(--primary);
+        background: var(--bg-card-elevated);
+    }
+
+    .emp-m-card.is-deleted {
+        opacity: 0.74;
+        background: rgba(239, 68, 68, 0.03);
+    }
+
+    .emp-m-card.is-inactive {
+        opacity: 0.8;
+    }
+
+    .emp-m-skel {
+        padding: 14px 12px;
+    }
+
+    .emp-m-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .emp-m-person {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+        flex: 1;
+    }
+
+    .emp-m-identity {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .emp-m-name-row {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+    }
+
+    .emp-m-name {
+        font-size: 13.5px;
+        font-weight: 800;
+        color: var(--text-main);
+        line-height: 1.25;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .emp-m-sub-row {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        margin-top: 3px;
+        flex-wrap: wrap;
+    }
+
+    .emp-m-role {
+        flex-shrink: 0;
+        padding-top: 1px;
+    }
+
+    .emp-m-role .user-role-tag {
+        font-size: 10.5px !important;
+        padding: 2px 7px !important;
+    }
+
+    .emp-m-meta {
+        background: var(--bg-card-elevated);
+        border: 1px solid var(--border-color);
+        border-radius: 9px;
+        padding: 7px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+    }
+
+    .emp-m-meta-line {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12px;
+        line-height: 1.3;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .emp-m-desig {
+        font-weight: 700;
+        color: var(--text-main);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        flex: 0 1 auto;
+    }
+
+    .emp-m-dot {
+        color: var(--text-muted);
+        opacity: 0.6;
+        flex-shrink: 0;
+    }
+
+    .emp-m-dept {
+        font-weight: 600;
+        color: var(--text-muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        flex: 0 1 auto;
+    }
+
+    .emp-m-contact-line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 11.5px;
+        min-width: 0;
+    }
+
+    .emp-m-email {
+        color: var(--text-muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
+        flex: 1;
+    }
+
+    .emp-m-email.is-empty {
+        font-style: italic;
+        opacity: 0.72;
+    }
+
+    .emp-m-phone {
+        color: #059669;
+        font-weight: 700;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    [data-theme="dark"] .emp-m-phone {
+        color: #34d399;
+    }
+
+    .emp-m-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-top: 7px;
+        border-top: 1px solid var(--border-color);
+    }
+
+    .emp-m-tap-hint {
+        font-size: 11px;
+        color: var(--text-muted);
+        font-weight: 500;
+        opacity: 0.78;
+    }
+
+    .emp-m-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+
+    .emp-m-actions .emp-act-btn {
+        padding: 5px 11px;
+        font-size: 11.5px;
+        min-height: 29px;
+    }
+
+    .emp-m-empty {
+        text-align: center;
+        padding: 28px 14px;
+        font-size: 13px;
+        color: var(--text-muted);
+        background: var(--bg-card-elevated);
+        border: 1px dashed var(--border-color);
+        border-radius: 12px;
+    }
+
+    /* Departments & Teams Subview on Mobile */
+    .dept-subview-banner {
+        padding: 10px 11px;
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+
+    .dept-subview-banner-text h4 {
+        font-size: 13px;
+    }
+
+    .dept-subview-banner-text p {
+        display: none;
+    }
+
+    .dept-subview-search {
+        min-width: 0;
+        flex: 1 1 100%;
+        width: 100%;
+    }
+
+    .dept-org-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .dept-org-card {
+        padding: 13px 13px !important;
+    }
+
+    .dept-card-title {
+        font-size: 14.5px;
+    }
+
+    .dept-card-footer {
+        gap: 7px;
+        padding-top: 10px;
+    }
+
+    .dept-btn-manage {
+        font-size: 11.5px !important;
+        padding: 0 9px !important;
+    }
+}
+
+@media (max-width: 640px) {
+    /* Collapse multi-column modal form grids cleanly on narrow phones */
+    .form-grid-2,
+    .form-grid-3 {
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 10px !important;
+    }
+
+    #add-employee-modal .modal-card,
+    #edit-employee-modal .modal-card,
+    #permissions-modal .modal-card,
+    #password-modal .modal-card,
+    #add-department-modal .modal-card,
+    #edit-department-modal .modal-card,
+    #add-team-modal .modal-card,
+    #edit-team-modal .modal-card,
+    #department-drilldown-modal .modal-card {
+        width: calc(100vw - 16px) !important;
+        max-width: calc(100vw - 16px) !important;
+        max-height: calc(100dvh - 20px) !important;
+    }
+
+    #add-employee-modal .modal-header,
+    #edit-employee-modal .modal-header,
+    #permissions-modal .modal-header,
+    #department-drilldown-modal .modal-header {
+        padding: 12px 14px !important;
+    }
+
+    #add-employee-modal .modal-body,
+    #edit-employee-modal .modal-body,
+    #permissions-modal .modal-body,
+    #department-drilldown-modal .modal-body {
+        padding: 12px 14px !important;
+    }
+
+    #edit-employee-modal .modal-footer {
+        flex-direction: column-reverse;
+        align-items: stretch !important;
+        gap: 8px;
+        padding: 11px 14px !important;
+    }
+
+    #edit-employee-modal .modal-footer > div {
+        display: flex;
+        width: 100%;
+    }
+
+    #edit-employee-modal .modal-footer > div > button {
+        flex: 1;
+        justify-content: center;
+    }
+
+    #edit-employee-modal #btn-modal-delete-emp {
+        width: 100%;
+        justify-content: center;
+    }
+
+    #permissions-modal [style*="grid-template-columns: 1fr 1fr"] {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
+
+
+/* ============================================================
+   ROLE & PERMISSIONS MODAL + MOBILE VIEWPORT OVERFLOW FIX
+   ============================================================ */
+.perm-modal-card {
+    border-radius: 16px !important;
+}
+.perm-modal-header {
+    padding: 14px 20px !important;
+}
+.perm-modal-header h3 {
+    margin: 0;
+    font-size: 16px !important;
+    font-weight: 800 !important;
+}
+.perm-modal-body {
+    padding: 15px 20px !important;
+    gap: 13px !important;
+}
+.perm-emp-banner {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 13px;
+    background: var(--bg-card-elevated);
+    border: 1px solid var(--border-color);
+    border-radius: 11px;
+}
+.perm-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+.perm-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+.perm-checkbox-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 9px 11px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color 0.14s ease, background 0.14s ease;
+    min-width: 0;
+}
+.perm-checkbox-card input[type="checkbox"] {
+    margin-top: 2px;
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    cursor: pointer;
+    accent-color: var(--primary);
+}
+.perm-checkbox-card strong {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text-main);
+    display: block;
+    line-height: 1.25;
+}
+.perm-checkbox-card span {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.35;
+    display: block;
+    margin-top: 2px;
+}
+.perm-checkbox-card:has(input:checked) {
+    border-color: rgba(0, 179, 0, 0.42);
+    background: rgba(0, 179, 0, 0.045);
+}
+.perm-card-wide {
+    grid-column: 1 / -1;
+}
+.perm-modal-footer {
+    padding: 12px 20px !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+/* Prevent sticky hover green outline on touch devices */
+@media (hover: none) {
+    .perm-checkbox-card:hover {
+        border-color: var(--border-color) !important;
+        background: var(--bg-card) !important;
+    }
+    .perm-checkbox-card:has(input:checked):hover {
+        border-color: rgba(0, 179, 0, 0.42) !important;
+        background: rgba(0, 179, 0, 0.045) !important;
+    }
+}
+
+/* Global Mobile Modal Viewport Fit — Prevents Clipped Footers */
+@media (max-width: 768px) {
+    .modal-overlay {
+        height: 100dvh !important;
+        padding: 10px !important;
+        align-items: center !important;
+        overflow: hidden !important;
+    }
+
+    .modal-card {
+        margin: 0 auto !important;
+        max-height: calc(100dvh - 20px) !important;
+        width: calc(100vw - 20px) !important;
+        max-width: calc(100vw - 20px) !important;
+        border-radius: 14px !important;
+    }
+
+    .perm-cards-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 7px;
+    }
+
+    .perm-modal-header {
+        padding: 12px 14px !important;
+    }
+
+    .perm-modal-header h3 {
+        font-size: 15px !important;
+    }
+
+    .perm-modal-body {
+        padding: 12px 14px !important;
+        gap: 11px !important;
+    }
+
+    .perm-modal-footer {
+        padding: 10px 14px !important;
+    }
+
+    .perm-modal-footer .emp-primary-btn {
+        flex: 1;
+        justify-content: center;
+    }
+}
+
+
+/* ============================================================
+   CUSTOM FLOATING ROLE PRESET PICKER (PERMISSIONS MODAL)
+   ============================================================ */
+.perm-role-picker-btn {
+    height: auto !important;
+    min-height: 44px;
+    padding: 7px 12px !important;
+}
+.perm-role-picker-btn.is-open {
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 0 3px rgba(0, 179, 0, 0.14);
+}
+.perm-role-picker-btn.is-open .dept-picker-chevron {
+    transform: rotate(180deg);
+    color: var(--primary);
+}
+.perm-role-picker-btn .dept-picker-chevron {
+    transition: transform 0.16s ease, color 0.16s ease;
+}
+
+.perm-role-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--primary);
+    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.06);
+}
+[data-theme="dark"] .perm-role-dot {
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
+}
+
+.perm-role-picker-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+    gap: 1px;
+}
+.perm-role-picker-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.perm-role-picker-sub {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.perm-role-menu {
+    padding: 6px !important;
+}
+.perm-role-list {
+    max-height: 265px !important;
+    gap: 2px;
+}
+.perm-role-item {
+    padding: 8px 10px !important;
+    align-items: center !important;
+}
+.perm-role-item .dept-menu-item-name {
+    font-size: 12.5px;
+    font-weight: 700;
+}
+.perm-role-item .dept-menu-item-sub {
+    font-size: 11px;
+    margin-top: 1px;
+}
+
+
+/* ============================================================
+   CLEAN ADD & EDIT EMPLOYEE MODALS (DESKTOP + MOBILE)
+   ============================================================ */
+.emp-form-modal-card {
+    border-radius: 16px !important;
+}
+.emp-form-modal-header {
+    padding: 14px 20px !important;
+}
+.emp-form-modal-header h3 {
+    margin: 0;
+    font-size: 16.5px !important;
+    font-weight: 800 !important;
+}
+.emp-form-modal-sub {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+.emp-form-modal-body {
+    gap: 14px !important;
+}
+
+.emp-identity-layout {
+    display: flex;
+    gap: 18px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+.emp-identity-fields {
+    flex: 1;
+    min-width: 240px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.emp-photo-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+.emp-photo-thumb-wrap {
+    position: relative;
+    flex-shrink: 0;
+}
+.emp-photo-preview {
+    width: 108px;
+    height: 132px;
+    border-radius: 10px;
+    border: 1.5px dashed rgba(100, 116, 139, 0.45);
+    background: var(--bg-card);
+    color: var(--text-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    background-size: cover;
+    background-position: center center;
+    cursor: pointer;
+    overflow: hidden;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+.emp-photo-preview:hover {
+    border-color: var(--primary);
+}
+.emp-photo-ico {
+    opacity: 0.72;
+}
+.emp-photo-ph-lbl {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.2;
+}
+.emp-photo-clear-btn {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #ef4444;
+    color: #ffffff;
+    border: 2px solid var(--bg-card);
+    font-size: 11px;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+}
+.emp-photo-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+.emp-photo-meta-title,
+.emp-photo-meta-hint {
+    display: none;
+}
+.emp-photo-upload-btn {
+    height: 30px;
+    padding: 0 11px;
+    font-size: 11.5px;
+}
+
+.emp-form-modal-footer {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px;
+    padding: 12px 20px !important;
+}
+.emp-form-modal-footer-end {
+    justify-content: flex-end !important;
+}
+.emp-form-footer-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.emp-modal-del-btn {
+    height: 36px;
+    padding: 0 12px;
+    font-size: 12px;
+}
+
+@media (max-width: 640px) {
+    .emp-form-modal-header {
+        padding: 11px 14px !important;
+    }
+    .emp-form-modal-header h3 {
+        font-size: 15px !important;
+    }
+    .emp-form-modal-sub {
+        display: none !important;
+    }
+    .emp-form-modal-body {
+        padding: 11px 12px !important;
+        gap: 11px !important;
+    }
+    #add-employee-modal .modal-section,
+    #edit-employee-modal .modal-section {
+        padding: 11px 12px;
+        gap: 10px;
+    }
+
+    /* Compact Horizontal Photo Card on Mobile */
+    .emp-identity-layout {
+        gap: 12px;
+    }
+    .emp-identity-fields {
+        min-width: 0;
+        width: 100%;
+    }
+    .emp-photo-col {
+        width: 100%;
+        flex-direction: row !important;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 11px;
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 10px;
+        box-sizing: border-box;
+    }
+    .emp-photo-preview {
+        width: 56px;
+        height: 66px;
+        border-radius: 8px;
+    }
+    .emp-photo-ico {
+        width: 19px;
+        height: 19px;
+    }
+    .emp-photo-ph-lbl {
+        display: none;
+    }
+    .emp-photo-meta {
+        align-items: flex-start;
+        flex: 1;
+        min-width: 0;
+        gap: 3px;
+    }
+    .emp-photo-meta-title {
+        display: block;
+        font-size: 12.5px;
+        font-weight: 800;
+        color: var(--text-main);
+        line-height: 1.2;
+    }
+    .emp-photo-meta-hint {
+        display: block;
+        font-size: 11px;
+        color: var(--text-muted);
+        line-height: 1.25;
+        margin-bottom: 4px;
+    }
+
+    /* Compact Single-Row Mobile Footer */
+    #edit-employee-modal .modal-footer.emp-form-modal-footer,
+    #add-employee-modal .modal-footer.emp-form-modal-footer {
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        padding: 10px 12px !important;
+        gap: 8px !important;
+    }
+    #edit-employee-modal .emp-modal-del-btn {
+        width: 38px !important;
+        min-width: 38px;
+        height: 38px !important;
+        padding: 0 !important;
+        border-radius: 9px;
+        flex-shrink: 0;
+    }
+    #edit-employee-modal .emp-modal-del-lbl {
+        display: none;
+    }
+    #edit-employee-modal .emp-form-footer-right {
+        flex: 1;
+        display: flex;
+        gap: 7px;
+        justify-content: flex-end;
+    }
+    #edit-employee-modal .emp-form-footer-right .btn-outline,
+    #add-employee-modal .emp-form-modal-footer .btn-outline {
+        flex: 0 0 auto;
+        padding: 0 13px;
+        height: 38px;
+    }
+    #edit-employee-modal .emp-form-footer-right .emp-primary-btn,
+    #add-employee-modal .emp-form-modal-footer .emp-primary-btn {
+        flex: 1;
+        justify-content: center;
+        height: 38px;
+    }
+}
+
+
+/* ============================================================
+   CLEAN LIVE SHIFT ROSTER TOOLBAR (ATTENDANCE.PHP)
+   ============================================================ */
+.att-toolbar-clean {
+    background: var(--bg-card-elevated);
+    padding: 9px 11px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.att-toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex: 1;
+    min-width: 0;
+}
+
+.att-date-stepper {
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 9px;
+    padding: 0 3px;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease;
+}
+
+.att-date-stepper:focus-within {
+    border-color: var(--primary);
+}
+
+.att-step-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.14s ease, color 0.14s ease;
+}
+
+.att-step-btn:hover {
+    background: var(--bg-card-elevated);
+    color: var(--text-main);
+}
+
+.att-date-input {
+    border: none !important;
+    background: transparent !important;
+    color: var(--text-main);
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 0 5px;
+    height: 32px;
+    width: 126px;
+    outline: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.att-today-btn {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.att-today-btn:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: rgba(0, 179, 0, 0.06);
+}
+
+.att-today-btn.is-today {
+    color: var(--text-muted);
+    background: transparent;
+    border-color: transparent;
+}
+
+.att-today-btn.is-today:hover {
+    color: var(--text-main);
+    background: rgba(15, 23, 42, 0.05);
+    border-color: var(--border-color);
+}
+
+.att-live-search-wrap.emp-search-wrap {
+    flex: 1 1 200px;
+    min-width: 170px;
+    max-width: 270px;
+}
+
+.att-toolbar-search {
+    padding-right: 28px !important;
+}
+
+.att-search-clear {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 11px;
+    cursor: pointer;
+    padding: 3px;
+    line-height: 1;
+}
+
+.att-search-clear:hover {
+    color: var(--text-main);
+}
+
+.att-toolbar-select {
+    max-width: 190px;
+}
+
+.att-sync-btn {
+    height: 36px !important;
+    padding: 0 14px !important;
+    font-size: 12.5px !important;
+}
+
+.att-sync-btn.is-syncing .att-sync-ico {
+    animation: attSpin 0.8s linear infinite;
+}
+
+@keyframes attSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}

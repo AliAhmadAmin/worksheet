@@ -1335,14 +1335,107 @@ function updateLiveCardActiveStates(activeFilter) {
     }
 }
 
+let currentLiveRosterSort = (typeof localStorage !== 'undefined' && localStorage.getItem('live_att_sort')) || 'active_first';
+
+function handleLiveRosterSortChange(val) {
+    currentLiveRosterSort = val || 'active_first';
+    try { localStorage.setItem('live_att_sort', currentLiveRosterSort); } catch (e) {}
+    renderLiveAttendanceTable();
+}
+
+function parseAttTimeToSeconds(tStr) {
+    if (!tStr) return -1;
+    const s = String(tStr).trim();
+    const m24 = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    if (m24) {
+        return parseInt(m24[1], 10) * 3600 + parseInt(m24[2], 10) * 60 + parseInt(m24[3] || '0', 10);
+    }
+    const m12 = s.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (m12) {
+        let h = parseInt(m12[1], 10) % 12;
+        if (m12[3].toUpperCase() === 'PM') h += 12;
+        return h * 3600 + parseInt(m12[2], 10) * 60;
+    }
+    return -1;
+}
+
+function sortLiveRosterList(list, sortMode) {
+    if (!Array.isArray(list) || list.length <= 1 || sortMode === 'hierarchy') return list;
+    const arr = list.slice();
+
+    const statusRank = (e) => {
+        if (e.status === 'working') return 1;
+        if (e.status === 'missing_out') return 2;
+        if (e.status === 'checked_out') return 3;
+        if (e.status === 'not_arrived') return 4;
+        if (e.status === 'absent') return 5;
+        if (['short_leave', 'half_day', 'on_leave'].includes(e.status)) return 6;
+        return 7; // holiday, swapped_off, alt_off
+    };
+
+    if (sortMode === 'active_first') {
+        arr.sort((a, b) => {
+            const ra = statusRank(a);
+            const rb = statusRank(b);
+            if (ra !== rb) return ra - rb;
+            // Inside active/checked-out, show latest check-in first
+            const ta = parseAttTimeToSeconds(a.check_in_time);
+            const tb = parseAttTimeToSeconds(b.check_in_time);
+            if (ta !== tb) return tb - ta;
+            return (a.name || '').localeCompare(b.name || '');
+        });
+    } else if (sortMode === 'latest_in') {
+        arr.sort((a, b) => {
+            const ta = parseAttTimeToSeconds(a.check_in_time);
+            const tb = parseAttTimeToSeconds(b.check_in_time);
+            if (ta !== tb) return tb - ta;
+            return (a.name || '').localeCompare(b.name || '');
+        });
+    } else if (sortMode === 'earliest_in') {
+        arr.sort((a, b) => {
+            const ta = parseAttTimeToSeconds(a.check_in_time);
+            const tb = parseAttTimeToSeconds(b.check_in_time);
+            const ha = ta >= 0 ? ta : 999999;
+            const hb = tb >= 0 ? tb : 999999;
+            if (ha !== hb) return ha - hb;
+            return (a.name || '').localeCompare(b.name || '');
+        });
+    } else if (sortMode === 'late_first') {
+        arr.sort((a, b) => {
+            const la = (a.is_late == 1 && !a.late_excused && a.check_in_time) ? (parseInt(a.late_minutes || 1, 10)) : -1;
+            const lb = (b.is_late == 1 && !b.late_excused && b.check_in_time) ? (parseInt(b.late_minutes || 1, 10)) : -1;
+            if (la !== lb) return lb - la;
+            const ra = statusRank(a);
+            const rb = statusRank(b);
+            if (ra !== rb) return ra - rb;
+            return (a.name || '').localeCompare(b.name || '');
+        });
+    } else if (sortMode === 'name_asc') {
+        arr.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    }
+    return arr;
+}
+
 function renderLiveAttendanceTable() {
     const tbody = document.getElementById('live-attendance-tbody');
     if (!tbody || !currentLiveAttendanceData) return;
+
+    const sortSel = document.getElementById('live-att-sort');
+    if (sortSel && sortSel.value !== currentLiveRosterSort) {
+        sortSel.value = currentLiveRosterSort;
+    }
 
     updateLiveCardActiveStates(currentLiveAttendanceFilter);
 
     const showHodCheck = (currentLiveAttendanceData.has_hod_check_enabled !== undefined) ? !!currentLiveAttendanceData.has_hod_check_enabled : true;
     const targetDate = document.getElementById('attendance-board-date')?.value || new Date().toISOString().split('T')[0];
+
+    const todayBtn = document.getElementById('btn-live-today');
+    if (todayBtn) {
+        const localToday = new Date();
+        const todayStr = `${localToday.getFullYear()}-${String(localToday.getMonth() + 1).padStart(2, '0')}-${String(localToday.getDate()).padStart(2, '0')}`;
+        todayBtn.classList.toggle('is-today', targetDate === todayStr);
+    }
 
     let filteredEmployees = currentLiveAttendanceEmployees || [];
     if (currentLiveAttendanceFilter === 'working') {
@@ -1391,6 +1484,9 @@ function renderLiveAttendanceTable() {
                 (cleanSearch && cleanAutoCode.includes(cleanSearch));
         });
     }
+
+    // Apply selected Live Roster sort
+    filteredEmployees = sortLiveRosterList(filteredEmployees, currentLiveRosterSort);
 
     const mobCards = document.getElementById('live-attendance-mobile-cards');
     tbody.innerHTML = '';
@@ -1653,9 +1749,11 @@ function renderLiveAttendanceTable() {
 
 async function refreshLiveAttendance() {
     const btn = document.getElementById('btn-refresh-live-roster');
+    const syncSvg = '<svg class="att-sync-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>';
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '⏳<span class="att-refresh-txt"> Syncing...</span>';
+        btn.classList.add('is-syncing');
+        btn.innerHTML = `${syncSvg}<span class="att-refresh-txt">Syncing...</span>`;
     }
     try {
         await loadLiveAttendance(true);
@@ -1665,7 +1763,8 @@ async function refreshLiveAttendance() {
     } finally {
         if (btn) {
             btn.disabled = false;
-            btn.innerHTML = '🔄<span class="att-refresh-txt"> Refresh Roster</span>';
+            btn.classList.remove('is-syncing');
+            btn.innerHTML = `${syncSvg}<span class="att-refresh-txt">Refresh Roster</span>`;
         }
     }
 }
@@ -1831,10 +1930,10 @@ async function populateAttendanceDepartments() {
             if (!sel) return;
             let opts = '';
             if (isGlobalAdmin) {
-                opts += '<option value="all">🏢 All Departments</option>';
+                opts += '<option value="all">All Departments</option>';
             }
             depts.forEach(d => {
-                opts += `<option value="${d.id}">🏢 ${escapeHtml(d.name)}</option>`;
+                opts += `<option value="${d.id}">${escapeHtml(d.name)}</option>`;
             });
             sel.innerHTML = opts;
             if (isHod || !isGlobalAdmin) {

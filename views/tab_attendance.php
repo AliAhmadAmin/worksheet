@@ -106,7 +106,7 @@ try {
                     .att-tab-long { display: none; }
                     .att-tab-short { display: inline; }
 
-                    /* Live Roster 2-Row Compact Filter Bar */
+                    /* Live Roster Compact Filter Bar on Mobile */
                     .att-live-filter-bar {
                         padding: 9px 10px !important;
                         margin-bottom: 10px !important;
@@ -117,7 +117,7 @@ try {
                     .att-live-filter-left {
                         display: grid !important;
                         grid-template-columns: minmax(0, 1fr);
-                        gap: 8px !important;
+                        gap: 7px !important;
                         width: 100%;
                     }
                     .att-live-row1 {
@@ -138,29 +138,32 @@ try {
                     }
                     .att-refresh-txt { display: none; }
                     #btn-refresh-live-roster {
-                        padding: 6px 10px !important;
-                        height: 34px;
+                        padding: 0 11px !important;
+                        height: 36px !important;
                         flex-shrink: 0;
                     }
                     .att-live-row2 {
                         display: grid !important;
-                        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+                        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
                         gap: 7px;
                         width: 100%;
                     }
-                    #live-att-dept-filter {
-                        max-width: 100% !important;
-                        width: 100% !important;
-                        height: 34px;
-                        box-sizing: border-box;
-                    }
                     .att-live-search-wrap {
+                        grid-column: 1 / -1;
                         width: 100% !important;
+                        max-width: 100% !important;
                         min-width: 0;
                     }
                     #live-att-search {
                         width: 100% !important;
-                        height: 34px;
+                        height: 35px;
+                        box-sizing: border-box;
+                    }
+                    #live-att-dept-filter,
+                    #live-att-sort {
+                        max-width: 100% !important;
+                        width: 100% !important;
+                        height: 35px;
                         box-sizing: border-box;
                     }
 
@@ -513,37 +516,53 @@ try {
 
                 <!-- ================= VIEW 1: LIVE ATTENDANCE ROSTER ================= -->
                 <div id="att-view-live-section" class="att-initial-loading">
-                    <!-- Compact Filter Bar for Live Roster -->
-                    <div class="att-live-filter-bar" style="background: var(--bg-card-elevated); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; box-shadow: var(--shadow-sm);">
-                        <div class="att-live-filter-left" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1;">
-                            <div class="att-live-row1" style="display: inline-flex; align-items: center; gap: 6px;">
+                    <!-- Clean Unified Filter & Sort Toolbar for Live Roster -->
+                    <div class="att-live-filter-bar att-toolbar-clean">
+                        <div class="att-live-filter-left att-toolbar-group">
+                            <div class="att-live-row1">
                                 <!-- Date Stepper Widget -->
-                                <div class="att-date-pill" style="display: inline-flex; align-items: center; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1px 3px;">
-                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="stepLiveDate(-1)" title="Previous Day">◀</button>
-                                    <input type="date" id="attendance-board-date" class="input-control" value="<?= date('Y-m-d') ?>" onchange="loadLiveAttendance()" style="padding: 4px 6px; font-size: 11.5px; font-weight: 700; border: none; background: transparent; width: 125px;">
-                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="stepLiveDate(1)" title="Next Day">▶</button>
+                                <div class="att-date-pill att-date-stepper">
+                                    <button type="button" class="att-step-btn" onclick="stepLiveDate(-1)" title="Previous Day" aria-label="Previous Day">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                                    </button>
+                                    <input type="date" id="attendance-board-date" class="att-date-input" value="<?= date('Y-m-d') ?>" onchange="loadLiveAttendance()">
+                                    <button type="button" class="att-step-btn" onclick="stepLiveDate(1)" title="Next Day" aria-label="Next Day">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                    </button>
                                 </div>
-                                <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700; height: 32px; white-space: nowrap;" onclick="jumpLiveDateToday()" title="Jump to Today">⚡ Today</button>
-                                <button type="button" id="btn-refresh-live-roster" class="btn btn-primary" onclick="refreshLiveAttendance()" style="padding: 5px 12px; font-size: 11.5px; font-weight: 700; margin-left: auto;" title="Refresh & sync biometric punches">
-                                    🔄<span class="att-refresh-txt"> Refresh Roster</span>
+                                <button type="button" id="btn-live-today" class="att-today-btn" onclick="jumpLiveDateToday()" title="Jump to Today">Today</button>
+                                <button type="button" id="btn-refresh-live-roster" class="emp-primary-btn att-sync-btn" onclick="refreshLiveAttendance()" title="Refresh & sync biometric punches">
+                                    <svg class="att-sync-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                                    <span class="att-refresh-txt">Refresh Roster</span>
                                 </button>
                             </div>
 
-                            <div class="att-live-row2" style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            <div class="att-live-row2">
                                 <!-- Live Roster Employee & Code Search Box -->
-                                <div class="att-live-search-wrap" style="position: relative; display: inline-flex; align-items: center;">
-                                    <input type="text" id="live-att-search" class="input-control" placeholder="🔍 Search name, code..." style="padding: 4px 26px 4px 9px; font-size: 11.5px; width: 220px; border-radius: var(--radius-md);" oninput="renderLiveAttendanceTable()" autocomplete="off">
-                                    <button type="button" id="live-att-search-clear" onclick="clearLiveRosterSearch()" style="display: none; position: absolute; right: 7px; background: transparent; border: none; font-size: 11px; cursor: pointer; color: var(--text-muted); line-height: 1;" title="Clear search">✕</button>
+                                <div class="att-live-search-wrap emp-search-wrap">
+                                    <svg class="emp-search-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                                    <input type="text" id="live-att-search" class="input-control emp-search-input att-toolbar-search" placeholder="Search name, code, role..." oninput="renderLiveAttendanceTable()" autocomplete="off">
+                                    <button type="button" id="live-att-search-clear" class="att-search-clear" onclick="clearLiveRosterSearch()" style="display: none;" title="Clear search" aria-label="Clear search">✕</button>
                                 </div>
 
                                 <!-- Dynamic Department Filter -->
-                                <select id="live-att-dept-filter" class="input-control" onchange="loadLiveAttendance()" style="padding: 4px 8px; font-size: 11.5px; max-width: 180px; border-radius: var(--radius-md);" <?= (!$canSeeAllDeptsAtt && count($deptList) <= 1) ? 'disabled title="Restricted to your department"' : '' ?>>
+                                <select id="live-att-dept-filter" class="input-control emp-filter-select att-toolbar-select" onchange="loadLiveAttendance()" <?= (!$canSeeAllDeptsAtt && count($deptList) <= 1) ? 'disabled title="Restricted to your department"' : '' ?>>
                                     <?php if ($canSeeAllDeptsAtt || count($deptList) > 1): ?>
-                                        <option value="all">🏢 All <?= $canSeeAllDeptsAtt ? 'Departments' : 'My Units' ?></option>
+                                        <option value="all">All <?= $canSeeAllDeptsAtt ? 'Departments' : 'My Units' ?></option>
                                     <?php endif; ?>
                                     <?php foreach ($deptList as $d): ?>
-                                        <option value="<?= htmlspecialchars($d['id']) ?>">🏢 <?= htmlspecialchars($d['name']) ?></option>
+                                        <option value="<?= htmlspecialchars($d['id']) ?>"><?= htmlspecialchars($d['name']) ?></option>
                                     <?php endforeach; ?>
+                                </select>
+
+                                <!-- Sort Selector -->
+                                <select id="live-att-sort" class="input-control emp-filter-select att-toolbar-select" onchange="handleLiveRosterSortChange(this.value)" title="Sort employees">
+                                    <option value="active_first">Sort: Active First</option>
+                                    <option value="latest_in">Sort: Latest Check-In</option>
+                                    <option value="earliest_in">Sort: Earliest Check-In</option>
+                                    <option value="late_first">Sort: Late First</option>
+                                    <option value="hierarchy">Sort: Role &amp; Dept</option>
+                                    <option value="name_asc">Sort: Name (A–Z)</option>
                                 </select>
                             </div>
                         </div>

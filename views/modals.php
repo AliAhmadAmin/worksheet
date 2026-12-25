@@ -763,40 +763,43 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
 
     <!-- MODAL: ADD EMPLOYEE -->
     <div id="add-employee-modal" class="modal-overlay">
-        <div class="modal-card modal-card-lg" style="max-width: 740px;">
-            <div class="modal-header">
+        <div class="modal-card modal-card-lg emp-form-modal-card" style="max-width: 740px;">
+            <div class="modal-header emp-form-modal-header">
                 <div>
-                    <h3 style="display: flex; align-items: center; gap: 8px;">➕ Add New Employee</h3>
-                    <p style="font-size: 12px; color: var(--text-muted); margin: 2px 0 0 0;">Create employee credentials, role assignments, shift hours, and basic compensation.</p>
+                    <h3>Add Employee</h3>
+                    <p class="emp-form-modal-sub">Create staff profile, login credentials, shift schedule, and compensation.</p>
                 </div>
-                <button type="button" class="btn-modal-close" onclick="closeModal('add-employee-modal')">✕</button>
+                <button type="button" class="btn-modal-close" onclick="closeModal('add-employee-modal')" aria-label="Close">✕</button>
             </div>
             <form id="add-employee-form" onsubmit="handleAddEmployeeSubmit(event)">
-                <div class="modal-body" style="gap: 16px;">
+                <div class="modal-body emp-form-modal-body">
                     <!-- Section 1: Identity & Legal Master Data -->
                     <div class="modal-section">
-                        <div class="modal-section-title">📋 Identity & Legal Information</div>
+                        <div class="modal-section-title">Identity &amp; Legal Information</div>
                         
-                        <div style="display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap;">
+                        <div class="emp-identity-layout">
                             <!-- Passport-Size Photo Box -->
-                            <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0;">
-                                <div style="position: relative;">
-                                    <div id="add-emp-avatar-preview" onclick="document.getElementById('add-emp-avatar-file').click()" style="width: 112px; height: 140px; border-radius: 8px; border: 2px dashed #94a3b8; background: var(--bg-card-elevated); display: flex; flex-direction: column; align-items: center; justify-content: center; background-size: cover; background-position: center center; cursor: pointer; transition: all 0.2s ease; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);" title="Click to upload passport size photo">
-                                        <div style="font-size: 32px; color: var(--text-muted); line-height: 1;">📷</div>
-                                        <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); margin-top: 6px; text-align: center; line-height: 1.2;">Passport Size<br>Photo</div>
-                                        <div style="font-size: 10px; color: var(--primary); margin-top: 4px; font-weight: 700;">Click to upload</div>
+                            <div class="emp-photo-col">
+                                <div class="emp-photo-thumb-wrap">
+                                    <div id="add-emp-avatar-preview" class="emp-photo-preview" onclick="document.getElementById('add-emp-avatar-file').click()" title="Click to upload photo">
+                                        <svg class="emp-photo-ico" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                                        <span class="emp-photo-ph-lbl">Passport<br>Photo</span>
                                     </div>
-                                    <button type="button" onclick="clearAvatarPreview('add')" id="add-emp-avatar-clear-btn" style="display: none; position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; background: #ef4444; color: #fff; border: 2px solid #fff; font-size: 11px; cursor: pointer; align-items: center; justify-content: center; line-height: 1; box-shadow: 0 2px 4px rgba(0,0,0,0.25);" title="Remove photo">✕</button>
+                                    <button type="button" onclick="clearAvatarPreview('add')" id="add-emp-avatar-clear-btn" class="emp-photo-clear-btn" style="display: none;" title="Remove photo" aria-label="Remove photo">✕</button>
                                 </div>
-                                <input type="file" id="add-emp-avatar-file" accept="image/*" style="display: none;" onchange="handleAvatarFileSelect(this, 'add-emp-avatar-preview', 'add-emp-avatar-base64', 'add')">
-                                <input type="hidden" id="add-emp-avatar-base64">
-                                <button type="button" class="btn btn-outline" style="font-size: 11px; padding: 4px 10px; border-radius: var(--radius-sm); font-weight: 600;" onclick="document.getElementById('add-emp-avatar-file').click()">
-                                    📁 Choose Photo
-                                </button>
+                                <div class="emp-photo-meta">
+                                    <div class="emp-photo-meta-title">Profile Photo</div>
+                                    <div class="emp-photo-meta-hint">JPG, PNG or WebP · Max 500 KB</div>
+                                    <input type="file" id="add-emp-avatar-file" accept="image/*" style="display: none;" onchange="handleAvatarFileSelect(this, 'add-emp-avatar-preview', 'add-emp-avatar-base64', 'add')">
+                                    <input type="hidden" id="add-emp-avatar-base64">
+                                    <button type="button" class="emp-act-btn emp-act-roles emp-photo-upload-btn" onclick="document.getElementById('add-emp-avatar-file').click()">
+                                        Upload Photo
+                                    </button>
+                                </div>
                             </div>
 
                             <!-- Identity Form Fields -->
-                            <div style="flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 10px;">
+                            <div class="emp-identity-fields">
                                 <div class="form-grid-2">
                                     <div class="form-group">
                                         <label class="form-label">Full Name *</label>
@@ -1042,9 +1045,9 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer">
+                <div class="modal-footer emp-form-modal-footer emp-form-modal-footer-end">
                     <button type="button" class="btn btn-outline" onclick="closeModal('add-employee-modal')">Cancel</button>
-                    <button type="submit" class="btn btn-primary" style="padding: 9px 20px; font-weight: 700;">✨ Create Employee Profile</button>
+                    <button type="submit" class="emp-primary-btn">Create Employee</button>
                 </div>
             </form>
         </div>
@@ -1052,41 +1055,44 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
 
     <!-- MODAL: EDIT EMPLOYEE -->
     <div id="edit-employee-modal" class="modal-overlay">
-        <div class="modal-card modal-card-lg" style="max-width: 740px;">
-            <div class="modal-header">
+        <div class="modal-card modal-card-lg emp-form-modal-card" style="max-width: 740px;">
+            <div class="modal-header emp-form-modal-header">
                 <div>
-                    <h3 id="edit-emp-modal-title" style="display: flex; align-items: center; gap: 8px;">✏️ Edit Employee Details</h3>
-                    <p id="edit-emp-modal-subtitle" style="font-size: 12px; color: var(--text-muted); margin: 2px 0 0 0;">Update staff master profile, bank info, role, department, salary, and leave quotas.</p>
+                    <h3 id="edit-emp-modal-title">Edit Employee</h3>
+                    <p id="edit-emp-modal-subtitle" class="emp-form-modal-sub">Update staff profile, role, department, shift, and bank details.</p>
                 </div>
-                <button type="button" class="btn-modal-close" onclick="closeModal('edit-employee-modal')">✕</button>
+                <button type="button" class="btn-modal-close" onclick="closeModal('edit-employee-modal')" aria-label="Close">✕</button>
             </div>
             <form id="edit-employee-form" onsubmit="handleEditEmployeeSubmit(event)">
                 <input type="hidden" id="edit-emp-id">
-                <div class="modal-body" style="gap: 16px;">
+                <div class="modal-body emp-form-modal-body">
                     <!-- Section 1: Identity & Legal Master Data -->
                     <div class="modal-section" id="edit-emp-identity-section">
-                        <div class="modal-section-title" id="edit-emp-identity-title">📋 Identity & Legal Information</div>
+                        <div class="modal-section-title" id="edit-emp-identity-title">Identity &amp; Legal Information</div>
                         
-                        <div style="display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap;">
+                        <div class="emp-identity-layout">
                             <!-- Passport-Size Photo Box -->
-                            <div id="edit-emp-photo-col" style="display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0;">
-                                <div style="position: relative;">
-                                    <div id="edit-emp-avatar-preview" onclick="document.getElementById('edit-emp-avatar-file').click()" style="width: 112px; height: 140px; border-radius: 8px; border: 2px dashed #94a3b8; background: var(--bg-card-elevated); display: flex; flex-direction: column; align-items: center; justify-content: center; background-size: cover; background-position: center center; cursor: pointer; transition: all 0.2s ease; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06);" title="Click to upload passport size photo">
-                                        <div style="font-size: 32px; color: var(--text-muted); line-height: 1;">📷</div>
-                                        <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); margin-top: 6px; text-align: center; line-height: 1.2;">Passport Size<br>Photo</div>
-                                        <div style="font-size: 10px; color: var(--primary); margin-top: 4px; font-weight: 700;">Click to change</div>
+                            <div id="edit-emp-photo-col" class="emp-photo-col">
+                                <div class="emp-photo-thumb-wrap">
+                                    <div id="edit-emp-avatar-preview" class="emp-photo-preview" onclick="document.getElementById('edit-emp-avatar-file').click()" title="Click to upload photo">
+                                        <svg class="emp-photo-ico" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                                        <span class="emp-photo-ph-lbl">Passport<br>Photo</span>
                                     </div>
-                                    <button type="button" onclick="clearAvatarPreview('edit')" id="edit-emp-avatar-clear-btn" style="display: none; position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; background: #ef4444; color: #fff; border: 2px solid #fff; font-size: 11px; cursor: pointer; align-items: center; justify-content: center; line-height: 1; box-shadow: 0 2px 4px rgba(0,0,0,0.25);" title="Remove photo">✕</button>
+                                    <button type="button" onclick="clearAvatarPreview('edit')" id="edit-emp-avatar-clear-btn" class="emp-photo-clear-btn" style="display: none;" title="Remove photo" aria-label="Remove photo">✕</button>
                                 </div>
-                                <input type="file" id="edit-emp-avatar-file" accept="image/*" style="display: none;" onchange="handleAvatarFileSelect(this, 'edit-emp-avatar-preview', 'edit-emp-avatar-base64', 'edit')">
-                                <input type="hidden" id="edit-emp-avatar-base64">
-                                <button type="button" class="btn btn-outline" style="font-size: 11px; padding: 4px 10px; border-radius: var(--radius-sm); font-weight: 600;" onclick="document.getElementById('edit-emp-avatar-file').click()">
-                                    📷 Change Photo
-                                </button>
+                                <div class="emp-photo-meta">
+                                    <div class="emp-photo-meta-title">Profile Photo</div>
+                                    <div class="emp-photo-meta-hint">JPG, PNG or WebP · Max 500 KB</div>
+                                    <input type="file" id="edit-emp-avatar-file" accept="image/*" style="display: none;" onchange="handleAvatarFileSelect(this, 'edit-emp-avatar-preview', 'edit-emp-avatar-base64', 'edit')">
+                                    <input type="hidden" id="edit-emp-avatar-base64">
+                                    <button type="button" class="emp-act-btn emp-act-roles emp-photo-upload-btn" onclick="document.getElementById('edit-emp-avatar-file').click()">
+                                        Change Photo
+                                    </button>
+                                </div>
                             </div>
 
                             <!-- Identity Form Fields -->
-                            <div style="flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 10px;">
+                            <div class="emp-identity-fields">
                                 <div class="form-grid-2">
                                     <div class="form-group">
                                         <label class="form-label">Full Name *</label>
@@ -1357,13 +1363,14 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
-                    <button type="button" id="btn-modal-delete-emp" class="btn btn-outline" style="color: #dc2626; border-color: rgba(220, 38, 38, 0.4); font-weight: 700; padding: 8px 14px;" onclick="handleDeleteEmployeeFromModal()" title="Archive / Delete employee">
-                        🗑️ Delete Employee
+                <div class="modal-footer emp-form-modal-footer">
+                    <button type="button" id="btn-modal-delete-emp" class="emp-act-btn emp-act-purge emp-modal-del-btn" onclick="handleDeleteEmployeeFromModal()" title="Archive / Delete employee" aria-label="Delete Employee">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                        <span class="emp-modal-del-lbl">Delete Employee</span>
                     </button>
-                    <div style="display: flex; gap: 8px;">
+                    <div class="emp-form-footer-right">
                         <button type="button" class="btn btn-outline" onclick="closeModal('edit-employee-modal')">Cancel</button>
-                        <button type="submit" class="btn btn-primary" style="padding: 9px 20px; font-weight: 700;">💾 Save Changes</button>
+                        <button type="submit" class="emp-primary-btn">Save Changes</button>
                     </div>
                 </div>
             </form>
@@ -1777,140 +1784,141 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
 
     <!-- MODAL: ROLE & ACCESS DELEGATION (ADMIN / HOD ONLY) -->
     <div id="permissions-modal" class="modal-overlay">
-        <div class="modal-card" style="max-width: 660px;">
-            <div class="modal-header">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="font-size: 19px;">🛡️</span>
-                    <h3 style="font-size: 16.5px; font-weight: 800;">Role & Access Permissions Delegation</h3>
-                </div>
-                <button type="button" class="btn-modal-close" onclick="closeModal('permissions-modal')">✕</button>
+        <div class="modal-card perm-modal-card" style="max-width: 660px;">
+            <div class="modal-header perm-modal-header">
+                <h3>Role &amp; Permissions</h3>
+                <button type="button" class="btn-modal-close" onclick="closeModal('permissions-modal')" aria-label="Close">✕</button>
             </div>
             <form id="permissions-form" onsubmit="handleSavePermissionsSubmit(event)">
                 <input type="hidden" id="perm-emp-id">
-                <div class="modal-body" style="padding: 16px 20px; display: flex; flex-direction: column; gap: 14px;">
+                <div class="modal-body perm-modal-body">
                     <!-- Employee Info Banner -->
-                    <div style="display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-lg);">
-                        <div id="perm-emp-avatar" class="user-avatar" style="width: 40px; height: 40px; font-size: 16px; flex-shrink: 0; background-size: cover; background-position: center; border: 2px solid var(--border-color);">👤</div>
+                    <div class="perm-emp-banner">
+                        <div id="perm-emp-avatar" class="user-avatar" style="width: 38px; height: 38px; font-size: 15px; flex-shrink: 0; background-color: var(--primary); color: #ffffff; background-size: cover; background-position: center; border: 2px solid rgba(0, 179, 0, 0.28);">A</div>
                         <div style="flex: 1; overflow: hidden; min-width: 0;">
-                            <div id="perm-emp-name" style="font-weight: 800; font-size: 14.5px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Employee Name</div>
-                            <div id="perm-emp-meta" style="font-size: 11.5px; color: var(--text-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Designation • Department • Team</div>
+                            <div id="perm-emp-name" style="font-weight: 800; font-size: 14px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Employee Name</div>
+                            <div id="perm-emp-meta" style="font-size: 11.5px; color: var(--text-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Designation · Department · Team</div>
                         </div>
                     </div>
 
-                    <!-- Role Preset Selector -->
+                    <!-- Role Preset Custom Picker -->
                     <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label" style="font-weight: 700; font-size: 12.5px; margin-bottom: 5px;">Assign Organizational Role Preset *</label>
-                        <select id="perm-role-select" class="input-control" onchange="applyRolePreset(this.value)" style="font-weight: 600; font-size: 13px;">
-                            <option value="super_admin">👑 Super Admin (Full Company-Wide Control)</option>
-                            <option value="hr">👥 HR Manager (Manage HR, Staff Directory & Attendance)</option>
-                            <option value="it_admin">🛠️ IT &amp; Systems Admin (ZKTeco, OrbitSend, Live Attendance &amp; Staff Accounts)</option>
-                            <option value="hod">🏢 Head of Department / HOD (Manage Tasks, Sheets & Reports)</option>
-                            <option value="deputy_hod">📋 Deputy HOD / Asst. Manager (Assign Tasks, Unlock Sheets & Reports)</option>
-                            <option value="shift_supervisor">🛡️ Shift Supervisor (Live Roster Ops, Assign Tasks & Unlock Sheets)</option>
-                            <option value="team_lead">⭐ Team Lead / Supervisor (Assign Tasks & Unlock Team Sheets)</option>
-                            <option value="coordinator">🎯 Task Coordinator (Create & Manage Tasks Across Teams)</option>
-                            <option value="quality_auditor">🔍 Quality Auditor (Inspect Sheets [View & Print] & View Matrix Reports)</option>
-                            <option value="employee" selected>👤 Staff Member (Standard Creator / Daily Worksheet)</option>
-                        </select>
-                        <small style="font-size: 11px; color: var(--text-dim); display: block; margin-top: 3px;">
-                            Selecting a preset will automatically configure the standard recommended capabilities below. You can also fine-tune individual permissions.
+                        <label class="shift-field-label" for="perm-role-picker-btn">Organizational Role Preset *</label>
+                        <div class="searchable-dropdown-wrapper" id="perm-role-picker-wrapper" style="position: relative;">
+                            <input type="hidden" id="perm-role-select" value="employee">
+                            <button type="button" id="perm-role-picker-btn" class="input-control dept-picker-btn perm-role-picker-btn" onclick="togglePermRoleDropdown(event)">
+                                <span class="dept-picker-left">
+                                    <span id="perm-role-picker-dot" class="perm-role-dot"></span>
+                                    <span class="perm-role-picker-text">
+                                        <span id="perm-role-picker-label" class="perm-role-picker-title">Staff Member</span>
+                                        <span id="perm-role-picker-sub" class="perm-role-picker-sub">Standard Daily Worksheet</span>
+                                    </span>
+                                </span>
+                                <svg class="dept-picker-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                            </button>
+                            <div id="perm-role-dropdown-menu" class="searchable-dropdown-menu dept-floating-menu perm-role-menu" style="display: none;">
+                                <div id="perm-role-dropdown-list" class="dept-menu-list perm-role-list"></div>
+                            </div>
+                        </div>
+                        <small style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 5px; line-height: 1.35;">
+                            Selecting a preset applies recommended permissions below. You can fine-tune individual toggles.
                         </small>
                     </div>
 
                     <!-- Granular Permission Toggles Matrix -->
                     <div>
-                        <label class="form-label" style="font-weight: 700; font-size: 12.5px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;">
-                            <span>Granular Delegated Capabilities</span>
-                            <span style="font-weight: normal; font-size: 11px; color: var(--text-dim);">Custom check/uncheck allowed</span>
-                        </label>
+                        <div class="perm-section-head">
+                            <span class="shift-field-label" style="margin: 0;">Delegated Capabilities</span>
+                            <span style="font-size: 11px; color: var(--text-muted);">Fine-tune below</span>
+                        </div>
 
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 8px;">
+                        <div class="perm-cards-grid">
                             <!-- Perm 1: Assign Tasks -->
-                            <label class="perm-checkbox-card" style="display: flex; align-items: flex-start; gap: 9px; padding: 9px 12px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md); cursor: pointer; transition: all 0.15s ease;">
-                                <input type="checkbox" id="perm-can-assign-tasks" style="margin-top: 2px; cursor: pointer; transform: scale(1.1);">
+                            <label class="perm-checkbox-card">
+                                <input type="checkbox" id="perm-can-assign-tasks">
                                 <div>
-                                    <strong style="font-size: 12.5px; color: var(--text-main); display: block;">🎯 Assign New Tasks</strong>
-                                    <span style="font-size: 11px; color: var(--text-muted); line-height: 1.3; display: block; margin-top: 2px;">Can create and assign work tasks and deliverables to any employee.</span>
+                                    <strong>Assign New Tasks</strong>
+                                    <span>Create and assign work tasks and deliverables to employees.</span>
                                 </div>
                             </label>
 
                             <!-- Perm 2: Edit & Delete Tasks -->
-                            <label class="perm-checkbox-card" style="display: flex; align-items: flex-start; gap: 9px; padding: 9px 12px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md); cursor: pointer; transition: all 0.15s ease;">
-                                <input type="checkbox" id="perm-can-edit-tasks" style="margin-top: 2px; cursor: pointer; transform: scale(1.1);">
+                            <label class="perm-checkbox-card">
+                                <input type="checkbox" id="perm-can-edit-tasks">
                                 <div>
-                                    <strong style="font-size: 12.5px; color: var(--text-main); display: block;">✏️ Edit & Delete Tasks</strong>
-                                    <span style="font-size: 11px; color: var(--text-muted); line-height: 1.3; display: block; margin-top: 2px;">Can modify task instructions, change assigned staff, and remove tasks.</span>
+                                    <strong>Edit &amp; Delete Tasks</strong>
+                                    <span>Modify task instructions, reassign staff, and remove tasks.</span>
                                 </div>
                             </label>
 
                             <!-- Perm 3: Lock & Unlock Sheets -->
-                            <label class="perm-checkbox-card" style="display: flex; align-items: flex-start; gap: 9px; padding: 9px 12px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md); cursor: pointer; transition: all 0.15s ease;">
-                                <input type="checkbox" id="perm-can-unlock-sheets" style="margin-top: 2px; cursor: pointer; transform: scale(1.1);">
+                            <label class="perm-checkbox-card">
+                                <input type="checkbox" id="perm-can-unlock-sheets">
                                 <div>
-                                    <strong style="font-size: 12.5px; color: var(--text-main); display: block;">🔓 Lock & Unlock Sheets</strong>
-                                    <span style="font-size: 11px; color: var(--text-muted); line-height: 1.3; display: block; margin-top: 2px;">Can lock or reopen locked worksheets and edit team entries (cannot mark HOD check).</span>
+                                    <strong>Lock &amp; Unlock Sheets</strong>
+                                    <span>Lock or reopen worksheets and edit team entries (cannot mark HOD check).</span>
                                 </div>
                             </label>
 
                             <!-- Perm 4: Inspect Other Sheets -->
-                            <label class="perm-checkbox-card" style="display: flex; align-items: flex-start; gap: 9px; padding: 9px 12px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md); cursor: pointer; transition: all 0.15s ease;">
-                                <input type="checkbox" id="perm-can-inspect-sheets" style="margin-top: 2px; cursor: pointer; transform: scale(1.1);">
+                            <label class="perm-checkbox-card">
+                                <input type="checkbox" id="perm-can-inspect-sheets">
                                 <div>
-                                    <strong style="font-size: 12.5px; color: var(--text-main); display: block;">📝 Inspect Other Sheets</strong>
-                                    <span style="font-size: 11px; color: var(--text-muted); line-height: 1.3; display: block; margin-top: 2px;">Can use Employee Inspector to view worksheets (read-only view; printing requires HOD verification).</span>
+                                    <strong>Inspect Other Sheets</strong>
+                                    <span>Use Employee Inspector to view worksheets (printing requires HOD check).</span>
                                 </div>
                             </label>
 
                             <!-- Perm 5: Log Quality Mistakes -->
-                            <label class="perm-checkbox-card" style="display: flex; align-items: flex-start; gap: 9px; padding: 9px 12px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md); cursor: pointer; transition: all 0.15s ease;">
-                                <input type="checkbox" id="perm-can-log-mistakes" style="margin-top: 2px; cursor: pointer; transform: scale(1.1);">
+                            <label class="perm-checkbox-card">
+                                <input type="checkbox" id="perm-can-log-mistakes">
                                 <div>
-                                    <strong style="font-size: 12.5px; color: var(--text-main); display: block;">⚠️ Log Quality Mistakes</strong>
-                                    <span style="font-size: 11px; color: var(--text-muted); line-height: 1.3; display: block; margin-top: 2px;">Can log defect notes, quality errors, and penalty points on team members' task rows & worksheets.</span>
+                                    <strong>Log Quality Mistakes</strong>
+                                    <span>Record defect notes, quality errors, and penalty points on team sheets.</span>
                                 </div>
                             </label>
 
-                            <!-- Perm 5: Print Unverified Sheets -->
-                            <label class="perm-checkbox-card" style="display: flex; align-items: flex-start; gap: 9px; padding: 9px 12px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md); cursor: pointer; transition: all 0.15s ease;">
-                                <input type="checkbox" id="perm-can-print-unverified-sheets" style="margin-top: 2px; cursor: pointer; transform: scale(1.1);">
+                            <!-- Perm 6: Print Unverified Sheets -->
+                            <label class="perm-checkbox-card">
+                                <input type="checkbox" id="perm-can-print-unverified-sheets">
                                 <div>
-                                    <strong style="font-size: 12.5px; color: var(--text-main); display: block;">🖨️ Print Unverified Sheets</strong>
-                                    <span style="font-size: 11px; color: var(--text-muted); line-height: 1.3; display: block; margin-top: 2px;">Can bypass HOD verification check and print worksheets before HOD approval.</span>
+                                    <strong>Print Unverified Sheets</strong>
+                                    <span>Bypass HOD verification check and print worksheets before approval.</span>
                                 </div>
                             </label>
 
-                            <!-- Perm 5: View Matrix Reports -->
-                            <label class="perm-checkbox-card" style="display: flex; align-items: flex-start; gap: 9px; padding: 9px 12px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md); cursor: pointer; transition: all 0.15s ease;">
-                                <input type="checkbox" id="perm-can-view-reports" style="margin-top: 2px; cursor: pointer; transform: scale(1.1);">
+                            <!-- Perm 7: View Matrix Reports -->
+                            <label class="perm-checkbox-card">
+                                <input type="checkbox" id="perm-can-view-reports">
                                 <div>
-                                    <strong style="font-size: 12.5px; color: var(--text-main); display: block;">📊 Matrix Analytics & Reports</strong>
-                                    <span style="font-size: 11px; color: var(--text-muted); line-height: 1.3; display: block; margin-top: 2px;">Can access Matrix Reports to monitor outputs and statistics.</span>
+                                    <strong>Matrix Analytics &amp; Reports</strong>
+                                    <span>Access Matrix Reports to monitor team outputs and statistics.</span>
                                 </div>
                             </label>
 
-                            <!-- Perm 6: View Live Attendance -->
-                            <label class="perm-checkbox-card" style="display: flex; align-items: flex-start; gap: 9px; padding: 9px 12px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md); cursor: pointer; transition: all 0.15s ease;">
-                                <input type="checkbox" id="perm-can-view-attendance" style="margin-top: 2px; cursor: pointer; transform: scale(1.1);">
+                            <!-- Perm 8: View Live Attendance -->
+                            <label class="perm-checkbox-card">
+                                <input type="checkbox" id="perm-can-view-attendance">
                                 <div>
-                                    <strong style="font-size: 12.5px; color: var(--text-main); display: block;">🟢 Live Attendance Board</strong>
-                                    <span style="font-size: 11px; color: var(--text-muted); line-height: 1.3; display: block; margin-top: 2px;">Can access live shift roster to monitor active duty timers.</span>
+                                    <strong>Live Attendance Board</strong>
+                                    <span>Access live shift roster to monitor active duty timers.</span>
                                 </div>
                             </label>
 
-                            <!-- Perm 7: Manage Employees -->
-                            <label class="perm-checkbox-card" style="display: flex; align-items: flex-start; gap: 9px; padding: 9px 12px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md); cursor: pointer; transition: all 0.15s ease; grid-column: 1 / -1;">
-                                <input type="checkbox" id="perm-can-manage-employees" style="margin-top: 2px; cursor: pointer; transform: scale(1.1);">
+                            <!-- Perm 9: Manage Employees -->
+                            <label class="perm-checkbox-card perm-card-wide">
+                                <input type="checkbox" id="perm-can-manage-employees">
                                 <div>
-                                    <strong style="font-size: 12.5px; color: var(--text-main); display: block;">⚙️ Manage Employees & Directory</strong>
-                                    <span style="font-size: 11px; color: var(--text-muted); line-height: 1.3; display: block; margin-top: 2px;">Can access Manage Employees tab, add new staff, and configure team members.</span>
+                                    <strong>Manage Employees &amp; Directory</strong>
+                                    <span>Access Staff Directory, add new staff, and configure team members.</span>
                                 </div>
                             </label>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer" style="padding: 12px 20px;">
+                <div class="modal-footer perm-modal-footer">
                     <button type="button" class="btn btn-outline" onclick="closeModal('permissions-modal')">Cancel</button>
-                    <button type="submit" class="btn btn-primary" style="padding: 8px 18px; font-weight: 700;">💾 Save Role & Permissions</button>
+                    <button type="submit" class="emp-primary-btn">Save Permissions</button>
                 </div>
             </form>
         </div>

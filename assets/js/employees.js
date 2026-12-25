@@ -130,7 +130,7 @@ function populateDirectoryDeptFilter() {
     const currentVal = filterDept.value;
 
     if (isGlobalAdmin || (isHod && (AppState.departments || []).length > 1)) {
-        filterDept.innerHTML = '<option value="">🏢 ' + (isGlobalAdmin ? 'All Departments' : 'All My Departments') + '</option>';
+        filterDept.innerHTML = '<option value="">' + (isGlobalAdmin ? 'All Departments' : 'All My Departments') + '</option>';
     } else {
         filterDept.innerHTML = '';
     }
@@ -138,7 +138,7 @@ function populateDirectoryDeptFilter() {
     (AppState.departments || []).forEach(d => {
         const opt = document.createElement('option');
         opt.value = d.id;
-        opt.textContent = `🏢 ${d.name} (${d.member_count || 0})`;
+        opt.textContent = `${d.name} (${d.member_count || 0})`;
         filterDept.appendChild(opt);
     });
 
@@ -278,14 +278,14 @@ function applyDirectoryFilters() {
             if (opt) opt.textContent = label;
         };
 
-        updateOpt('active', `🟢 Active Staff (${activeCount})`);
-        updateOpt('regular', `💼 Regular Staff (${regularCount})`);
-        updateOpt('internship', `🎓 Internees (${internCount})`);
-        updateOpt('contract', `📄 Contractual Staff (${contractCount})`);
-        updateOpt('probation', `⏳ Probationary Staff (${probationCount})`);
-        updateOpt('inactive', `⛔ Deactivated (${inactiveCount})`);
-        updateOpt('deleted', `🗑️ Deleted (${deletedCount})`);
-        updateOpt('all', `👥 All Staff (${allCount})`);
+        updateOpt('active', `Active Staff (${activeCount})`);
+        updateOpt('regular', `Regular Staff (${regularCount})`);
+        updateOpt('internship', `Internees (${internCount})`);
+        updateOpt('contract', `Contractual (${contractCount})`);
+        updateOpt('probation', `Probationary (${probationCount})`);
+        updateOpt('inactive', `Deactivated (${inactiveCount})`);
+        updateOpt('deleted', `Deleted (${deletedCount})`);
+        updateOpt('all', `All Staff (${allCount})`);
     }
 
     renderDirectoryTable(list);
@@ -293,11 +293,19 @@ function applyDirectoryFilters() {
 
 function renderDirectoryTable(employees) {
     const tbody = document.getElementById('employee-directory-tbody');
-    if (!tbody) return;
+    const mobileWrap = document.getElementById('employee-directory-mobile-cards');
+    if (!tbody && !mobileWrap) return;
 
-    tbody.innerHTML = '';
+    if (tbody) tbody.innerHTML = '';
+    if (mobileWrap) mobileWrap.innerHTML = '';
+
     if (!employees || employees.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;">No employees match the current filter criteria.</td></tr>';
+        if (tbody) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;">No employees match the current filter criteria.</td></tr>';
+        }
+        if (mobileWrap) {
+            mobileWrap.innerHTML = '<div class="emp-m-empty">No employees match the current filter criteria.</div>';
+        }
         return;
     }
 
@@ -306,6 +314,9 @@ function renderDirectoryTable(employees) {
     const isHr = !isItAdmin && AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr'));
     const isHod = AppState.currentUser && AppState.currentUser.role === 'hod';
     const userDeptId = AppState.currentUser ? parseInt(AppState.currentUser.department_id || 0, 10) : 0;
+
+    const desktopFrag = document.createDocumentFragment();
+    const mobileFrag = document.createDocumentFragment();
 
     employees.forEach(emp => {
         const tr = document.createElement('tr');
@@ -323,49 +334,44 @@ function renderDirectoryTable(employees) {
         }
 
         const roleConfig = {
-            super_admin: { label: '👑 Super Admin', bg: 'rgba(56, 189, 248, 0.15)', color: '#0284c7' },
-            admin: { label: '👑 Super Admin', bg: 'rgba(56, 189, 248, 0.15)', color: '#0284c7' },
-            hr: { label: '👥 HR Manager', bg: 'rgba(236, 72, 153, 0.15)', color: '#db2777' },
-            it_admin: { label: '🛠️ IT Admin', bg: 'rgba(6, 182, 212, 0.15)', color: '#0891b2' },
-            hod: { label: '🏢 HOD / Manager', bg: 'rgba(245, 158, 11, 0.15)', color: '#d97706' },
-            deputy_hod: { label: '📋 Deputy HOD', bg: 'rgba(217, 119, 6, 0.15)', color: '#b45309' },
-            shift_supervisor: { label: '🛡️ Supervisor', bg: 'rgba(14, 165, 233, 0.15)', color: '#0284c7' },
-            team_lead: { label: '⭐ Team Lead', bg: 'rgba(16, 185, 129, 0.15)', color: '#059669' },
-            coordinator: { label: '🎯 Coordinator', bg: 'rgba(59, 130, 246, 0.15)', color: '#2563eb' },
-            quality_auditor: { label: '🔍 Quality Auditor', bg: 'rgba(139, 92, 246, 0.15)', color: '#7c3aed' },
-            employee: { label: '👤 Staff Member', bg: 'rgba(148, 163, 184, 0.15)', color: '#64748b' }
+            super_admin: { label: 'Super Admin', bg: 'rgba(56, 189, 248, 0.14)', color: '#0284c7' },
+            admin: { label: 'Super Admin', bg: 'rgba(56, 189, 248, 0.14)', color: '#0284c7' },
+            hr: { label: 'HR Manager', bg: 'rgba(236, 72, 153, 0.14)', color: '#db2777' },
+            it_admin: { label: 'IT Admin', bg: 'rgba(6, 182, 212, 0.14)', color: '#0891b2' },
+            hod: { label: 'HOD', bg: 'rgba(245, 158, 11, 0.15)', color: '#d97706' },
+            deputy_hod: { label: 'Deputy HOD', bg: 'rgba(217, 119, 6, 0.14)', color: '#b45309' },
+            shift_supervisor: { label: 'Supervisor', bg: 'rgba(14, 165, 233, 0.14)', color: '#0284c7' },
+            team_lead: { label: 'Team Lead', bg: 'rgba(16, 185, 129, 0.14)', color: '#059669' },
+            coordinator: { label: 'Coordinator', bg: 'rgba(59, 130, 246, 0.14)', color: '#2563eb' },
+            quality_auditor: { label: 'QA Auditor', bg: 'rgba(139, 92, 246, 0.14)', color: '#7c3aed' },
+            employee: { label: 'Staff Member', bg: 'rgba(148, 163, 184, 0.15)', color: '#64748b' }
         };
 
         const isInternee = (emp.employment_type === 'internship');
         const roleMeta = roleConfig[emp.role] || roleConfig.employee;
         let roleBadge = hasLogin
             ? `<span class="user-role-tag" style="background: ${roleMeta.bg}; color: ${roleMeta.color}; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; white-space: nowrap; display: inline-block;">${roleMeta.label}</span>`
-            : `<span class="user-role-tag" style="background: rgba(148, 163, 184, 0.15); color: #64748b; padding: 3px 8px; border-radius: 6px; font-weight: 600; font-size: 11px; white-space: nowrap; display: inline-block;">👤 Roster Only</span>`;
+            : `<span class="user-role-tag" style="background: rgba(148, 163, 184, 0.15); color: #64748b; padding: 3px 8px; border-radius: 6px; font-weight: 600; font-size: 11px; white-space: nowrap; display: inline-block;">Roster Only</span>`;
 
         if (isInternee) {
-            roleBadge = `<span class="user-role-tag" style="background: rgba(147, 51, 234, 0.12); color: #9333ea; border: 1px solid rgba(147, 51, 234, 0.25); padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; white-space: nowrap; display: inline-block;">🎓 INTERNEE</span>`;
+            roleBadge = `<span class="user-role-tag" style="background: rgba(147, 51, 234, 0.12); color: #9333ea; border: 1px solid rgba(147, 51, 234, 0.25); padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; white-space: nowrap; display: inline-block;">Internee</span>`;
         } else if (emp.employment_type === 'contract') {
-            roleBadge = `<span class="user-role-tag" style="background: rgba(59, 130, 246, 0.12); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.25); padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; white-space: nowrap; display: inline-block;">📄 CONTRACT</span>`;
+            roleBadge = `<span class="user-role-tag" style="background: rgba(59, 130, 246, 0.12); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.25); padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; white-space: nowrap; display: inline-block;">Contract</span>`;
         }
 
+        const initialChar = escapeHtml((emp.name || '?').charAt(0).toUpperCase());
         const avatarHtml = emp.avatar
-            ? `<img src="${escapeHtml(emp.avatar)}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" alt="${escapeHtml(emp.name)}" onerror="this.outerHTML='<div class=\\'user-avatar\\' style=\\'width: 32px; height: 32px; font-size: 12px;\\'>${escapeHtml(emp.name.charAt(0).toUpperCase())}</div>';">`
-            : `<div class="user-avatar" style="width: 32px; height: 32px; font-size: 12px; flex-shrink: 0;">${escapeHtml(emp.name.charAt(0).toUpperCase())}</div>`;
-
-        const isFlexible = (emp.shift_policy === 'open_flexible' || parseFloat(emp.expected_hours || 8) === 0);
-        const shiftBadge = isFlexible
-            ? `<span style="display: inline-block; font-size: 10.5px; color: #0369a1; background: #e0f2fe; padding: 2px 6px; border-radius: 4px; font-weight: 600; white-space: nowrap;">🌐 Flexible (Open)</span>`
-            : `<span style="display: inline-block; font-size: 10.5px; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-weight: 600; white-space: nowrap;">⏱️ ${parseFloat(emp.expected_hours || 8)}h Shift</span>`;
+            ? `<img src="${escapeHtml(emp.avatar)}" style="width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" alt="${escapeHtml(emp.name)}" onerror="this.outerHTML='<div class=\\'user-avatar\\' style=\\'width: 34px; height: 34px; font-size: 12.5px; flex-shrink: 0;\\'>${initialChar}</div>';">`
+            : `<div class="user-avatar" style="width: 34px; height: 34px; font-size: 12.5px; flex-shrink: 0;">${initialChar}</div>`;
 
         let statusBadge = '';
         if (isDeleted) {
             const delDate = emp.deleted_at ? emp.deleted_at.substring(0, 10) : '';
-            statusBadge = `<span class="badge" style="background: rgba(239, 68, 68, 0.15); color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.3); font-size: 10px; font-weight: 700; white-space: nowrap;" title="Archived on ${delDate}">🗑️ Deleted</span>`;
+            statusBadge = `<span class="badge" style="background: rgba(239, 68, 68, 0.14); color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.28); font-size: 10px; font-weight: 700; white-space: nowrap;" title="Archived on ${delDate}">Deleted</span>`;
         } else if (!isActive) {
-            statusBadge = `<span class="badge" style="background: #fee2e2; color: #dc2626; font-size: 10px; font-weight: 700; white-space: nowrap;">⛔ Deactivated</span>`;
+            statusBadge = `<span class="badge" style="background: #fee2e2; color: #dc2626; font-size: 10px; font-weight: 700; white-space: nowrap;">Deactivated</span>`;
         }
 
-        let teamHtml = '';
         const managedDeptIds = (AppState.departments || []).map(d => parseInt(d.id, 10));
         const empDeptId = parseInt(emp.department_id || 0, 10);
         const isManagedByHod = isHod && (empDeptId === userDeptId || managedDeptIds.includes(empDeptId));
@@ -374,7 +380,6 @@ function renderDirectoryTable(employees) {
         const isProtectedFromIt = isItAdmin && !isSelf && (itCanManageDir ? ['super_admin', 'admin'].includes(targetRoleLower) : ['super_admin', 'admin', 'hr'].includes(targetRoleLower));
         const canItSupportThisEmp = isItAdmin && !isDeleted && !isProtectedFromIt;
         const canItManageThisEmp = itCanManageDir && !isProtectedFromIt;
-        const canAssignThisEmp = isSuperAdmin || isHr || isManagedByHod || canItManageThisEmp;
         const canEditThisEmp = isSuperAdmin || isHr || isManagedByHod || canItManageThisEmp || canItSupportThisEmp;
 
         if (canEditThisEmp) {
@@ -386,95 +391,146 @@ function renderDirectoryTable(employees) {
             };
         }
 
-        if (emp.team_name) {
-            teamHtml = `<span style="font-size: 11px; color: var(--text-muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; max-width: 100%;">👥 ${escapeHtml(emp.team_name)}</span>`;
-        } else {
-            teamHtml = `
-                <span style="display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; color: #b45309; background: #fef3c7; padding: 1px 6px; border-radius: 4px; font-weight: 700; white-space: nowrap;">
-                    ⚠️ Unassigned
-                </span>
-            `;
-        }
-
         const emailDisplay = emp.email
             ? `<div class="emp-email-txt">${escapeHtml(emp.email)}</div>`
             : `<span style="font-size: 11.5px; color: var(--text-muted); font-style: italic;">No login email</span>`;
 
         const empCodeText = emp.emp_code || `DP-${String(emp.id).padStart(3, '0')}`;
         const empCodeBadge = `<span class="emp-code-pill">${escapeHtml(empCodeText)}</span>`;
-        const phoneDisplay = (emp.phone || emp.whatsapp_number)
-            ? `<div class="emp-phone-txt">${escapeHtml(emp.phone || emp.whatsapp_number)}</div>`
+        const phoneVal = emp.phone || emp.whatsapp_number || '';
+        const phoneDisplay = phoneVal
+            ? `<div class="emp-phone-txt">${escapeHtml(phoneVal)}</div>`
             : `<div class="emp-phone-empty">No WhatsApp</div>`;
 
-        tr.innerHTML = `
-            <td>
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    ${avatarHtml}
-                    <div style="min-width: 0;">
-                        <div class="emp-name-line">
-                            <strong>${escapeHtml(emp.name)}</strong>${isSelf ? '<span class="emp-you-tag">You</span>' : ''}
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 5px; margin-top: 3px; flex-wrap: wrap;">
-                            ${empCodeBadge}
-                            ${statusBadge}
+        const actionsHtml = isDeleted ? `
+            ${(canEditThisEmp && (!isItAdmin || itCanManageDir)) ? `
+                <button type="button" class="emp-act-btn emp-act-restore" onclick="event.stopPropagation(); restoreEmployee(${emp.id})" title="Restore Employee back to Active Staff">
+                    Restore
+                </button>
+            ` : ''}
+            ${isSuperAdmin ? `
+                <button type="button" class="emp-act-btn emp-act-purge" onclick="event.stopPropagation(); permanentPurgeEmployee(${emp.id})" title="Permanently Purge Record from DB">
+                    Purge
+                </button>
+            ` : ''}
+        ` : `
+            ${isProtectedFromIt ? `
+                <span style="font-size: 10.5px; color: var(--text-muted); background: var(--bg-input); border: 1px solid var(--border-color); padding: 2px 7px; border-radius: 5px; font-weight: 600; white-space: nowrap;" title="Main Admin account is protected">Protected</span>
+            ` : ''}
+            ${((isSuperAdmin || isManagedByHod) && hasLogin && isActive) ? `
+                <button type="button" class="emp-act-btn emp-act-roles" onclick="event.stopPropagation(); openPermissionsModal(${emp.id})" title="Role & Access Delegation">
+                    Roles
+                </button>
+            ` : ''}
+            ${(isItAdmin && !itCanManageDir && canItSupportThisEmp) ? `
+                <button type="button" class="emp-act-btn emp-act-support" onclick="event.stopPropagation(); openEditEmployeeModal(${emp.id})" title="Edit Login, Biometric ID & WhatsApp">
+                    Support
+                </button>
+            ` : ''}
+            ${(hasLogin && isActive && (isSuperAdmin || isHr || isManagedByHod || canItSupportThisEmp || canItManageThisEmp)) ? `
+                <button type="button" class="emp-act-btn emp-act-pwd" onclick="event.stopPropagation(); openPasswordModal(${emp.id})" title="Change Password">
+                    Pwd
+                </button>
+            ` : ''}
+        `;
+
+        if (tbody) {
+            tr.innerHTML = `
+                <td>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        ${avatarHtml}
+                        <div style="min-width: 0;">
+                            <div class="emp-name-line">
+                                <strong>${escapeHtml(emp.name)}</strong>${isSelf ? '<span class="emp-you-tag">You</span>' : ''}
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 5px; margin-top: 3px; flex-wrap: wrap;">
+                                ${empCodeBadge}
+                                ${statusBadge}
+                            </div>
                         </div>
                     </div>
+                </td>
+                <td>
+                    ${emailDisplay}
+                    ${phoneDisplay}
+                </td>
+                <td>${roleBadge}</td>
+                <td>
+                    <div style="font-weight: 500; color: var(--text-main);">
+                        ${escapeHtml(emp.designation || 'Staff')}
+                    </div>
+                </td>
+                <td style="width: 165px; max-width: 165px; min-width: 140px; overflow: hidden;">
+                    <div style="font-weight: 600; font-size: 12.5px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;" title="${escapeHtml(emp.department_name || 'General')}">
+                        ${escapeHtml(emp.department_name || 'General')}
+                    </div>
+                </td>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 6px; justify-content: flex-end; flex-wrap: nowrap;">
+                        ${actionsHtml}
+                    </div>
+                </td>
+            `;
+            desktopFrag.appendChild(tr);
+        }
+
+        if (mobileWrap) {
+            const card = document.createElement('div');
+            card.className = 'emp-m-card' + (isDeleted ? ' is-deleted' : (!isActive ? ' is-inactive' : '')) + (canEditThisEmp ? ' is-clickable' : '');
+            if (canEditThisEmp) {
+                card.onclick = (e) => {
+                    if (e.target.closest('button') || e.target.closest('a')) return;
+                    openEditEmployeeModal(emp.id);
+                };
+            }
+
+            const hasActions = actionsHtml.trim().length > 0;
+            const deptLabel = escapeHtml(emp.department_name || 'General');
+            const desigLabel = escapeHtml(emp.designation || 'Staff');
+
+            card.innerHTML = `
+                <div class="emp-m-top">
+                    <div class="emp-m-person">
+                        ${avatarHtml}
+                        <div class="emp-m-identity">
+                            <div class="emp-m-name-row">
+                                <span class="emp-m-name">${escapeHtml(emp.name)}</span>
+                                ${isSelf ? '<span class="emp-you-tag">You</span>' : ''}
+                            </div>
+                            <div class="emp-m-sub-row">
+                                ${empCodeBadge}
+                                ${statusBadge}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="emp-m-role">${roleBadge}</div>
                 </div>
-            </td>
-            <td>
-                ${emailDisplay}
-                ${phoneDisplay}
-            </td>
-            <td>${roleBadge}</td>
-            <td>
-                <div style="font-weight: 500; color: var(--text-main);">
-                    ${escapeHtml(emp.designation || 'Staff')}
-                    ${isInternee ? `<span style="background: rgba(147, 51, 234, 0.12); color: #9333ea; border: 1px solid rgba(147, 51, 234, 0.25); font-size: 10px; padding: 1px 6px; border-radius: 4px; font-weight: 700; margin-left: 4px;">Internee</span>` : ''}
+
+                <div class="emp-m-meta">
+                    <div class="emp-m-meta-line">
+                        <span class="emp-m-desig">${desigLabel}</span>
+                        <span class="emp-m-dot">·</span>
+                        <span class="emp-m-dept">${deptLabel}</span>
+                    </div>
+                    <div class="emp-m-contact-line">
+                        <span class="emp-m-email ${emp.email ? '' : 'is-empty'}">${emp.email ? escapeHtml(emp.email) : 'No login email'}</span>
+                        ${phoneVal ? `<span class="emp-m-phone">${escapeHtml(phoneVal)}</span>` : ''}
+                    </div>
                 </div>
-            </td>
-            <td style="width: 165px; max-width: 165px; min-width: 140px; overflow: hidden;">
-                <div style="font-weight: 600; font-size: 12.5px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;" title="${escapeHtml(emp.department_name || 'General')}">
-                    ${escapeHtml(emp.department_name || 'General')}
-                </div>
-            </td>
-            <td>
-                <div style="display: flex; align-items: center; gap: 6px; justify-content: flex-end; flex-wrap: nowrap;">
-                    ${isDeleted ? `
-                        ${(canEditThisEmp && (!isItAdmin || itCanManageDir)) ? `
-                            <button type="button" class="emp-act-btn emp-act-restore" onclick="event.stopPropagation(); restoreEmployee(${emp.id})" title="Restore Employee back to Active Staff">
-                                Restore
-                            </button>
-                        ` : ''}
-                        ${isSuperAdmin ? `
-                            <button type="button" class="emp-act-btn emp-act-purge" onclick="event.stopPropagation(); permanentPurgeEmployee(${emp.id})" title="Permanently Purge Record from DB">
-                                Purge
-                            </button>
-                        ` : ''}
-                    ` : `
-                        ${isProtectedFromIt ? `
-                            <span style="font-size: 10.5px; color: var(--text-muted); background: var(--bg-input); border: 1px solid var(--border-color); padding: 2px 7px; border-radius: 5px; font-weight: 600; white-space: nowrap;" title="Main Admin account is protected">Protected</span>
-                        ` : ''}
-                        ${((isSuperAdmin || isManagedByHod) && hasLogin && isActive) ? `
-                            <button type="button" class="emp-act-btn emp-act-roles" onclick="event.stopPropagation(); openPermissionsModal(${emp.id})" title="Role & Access Delegation">
-                                Roles
-                            </button>
-                        ` : ''}
-                        ${(isItAdmin && !itCanManageDir && canItSupportThisEmp) ? `
-                            <button type="button" class="emp-act-btn emp-act-support" onclick="event.stopPropagation(); openEditEmployeeModal(${emp.id})" title="Edit Login, Biometric ID & WhatsApp">
-                                Support
-                            </button>
-                        ` : ''}
-                        ${(hasLogin && isActive && (isSuperAdmin || isHr || isManagedByHod || canItSupportThisEmp || canItManageThisEmp)) ? `
-                            <button type="button" class="emp-act-btn emp-act-pwd" onclick="event.stopPropagation(); openPasswordModal(${emp.id})" title="Change Password">
-                                Pwd
-                            </button>
-                        ` : ''}
-                    `}
-                </div>
-            </td>
-        `;
-        tbody.appendChild(tr);
+
+                ${hasActions ? `
+                    <div class="emp-m-footer">
+                        ${canEditThisEmp ? '<span class="emp-m-tap-hint">Tap card to edit</span>' : '<span></span>'}
+                        <div class="emp-m-actions">${actionsHtml}</div>
+                    </div>
+                ` : ''}
+            `;
+            mobileFrag.appendChild(card);
+        }
     });
+
+    if (tbody) tbody.appendChild(desktopFrag);
+    if (mobileWrap) mobileWrap.appendChild(mobileFrag);
 }
 
 // ==========================================
@@ -878,11 +934,14 @@ function closeAllDeptModalDropdowns() {
         'add-dept-hod-dropdown-menu',
         'edit-dept-hod-dropdown-menu',
         'add-dept-parent-dropdown-menu',
-        'edit-dept-parent-dropdown-menu'
+        'edit-dept-parent-dropdown-menu',
+        'perm-role-dropdown-menu'
     ].forEach(id => {
         const m = document.getElementById(id);
         if (m) m.style.display = 'none';
     });
+    const permBtn = document.getElementById('perm-role-picker-btn');
+    if (permBtn) permBtn.classList.remove('is-open');
 }
 
 function syncDeptHodTriggerDisplay(prefix, selectedHodId) {
@@ -1082,7 +1141,7 @@ function selectEditDeptHod(empId) {
     renderDeptHodDropdownList('edit', AppState.employees || []);
 }
 
-// Global click & Escape listener to close department modal dropdowns when clicking outside
+// Global click & Escape listener to close department/permissions floating dropdowns when clicking outside
 document.addEventListener('click', (e) => {
     ['add', 'edit'].forEach(prefix => {
         const hWrap = document.getElementById(`${prefix}-dept-hod-search-wrapper`);
@@ -1096,10 +1155,18 @@ document.addEventListener('click', (e) => {
             pMenu.style.display = 'none';
         }
     });
+    const rWrap = document.getElementById('perm-role-picker-wrapper');
+    const rMenu = document.getElementById('perm-role-dropdown-menu');
+    if (rWrap && rMenu && !rWrap.contains(e.target) && !rMenu.contains(e.target)) {
+        rMenu.style.display = 'none';
+        const rBtn = document.getElementById('perm-role-picker-btn');
+        if (rBtn) rBtn.classList.remove('is-open');
+    }
 });
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeAllDeptModalDropdowns();
 });
+window.addEventListener('resize', closeAllDeptModalDropdowns);
 
 let _deptParentOptionsCache = { add: [], edit: [] };
 
@@ -1708,11 +1775,10 @@ function clearAvatarPreview(mode = 'add') {
 
     if (preview) {
         preview.style.backgroundImage = 'none';
-        preview.style.border = '2px dashed #94a3b8';
+        preview.style.border = '';
         preview.innerHTML = `
-            <div style="font-size: 32px; color: var(--text-muted); line-height: 1;">📷</div>
-            <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); margin-top: 6px; text-align: center; line-height: 1.2;">Passport Size<br>Photo</div>
-            <div style="font-size: 10px; color: var(--primary); margin-top: 4px; font-weight: 700;">${mode === 'edit' ? 'Click to change' : 'Click to upload'}</div>
+            <svg class="emp-photo-ico" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span class="emp-photo-ph-lbl">Passport<br>Photo</span>
         `;
     }
 }
@@ -2153,9 +2219,9 @@ function openEditEmployeeModal(empId) {
     const deptSecEl = document.getElementById('edit-emp-dept-section');
     const nameInputEl = document.getElementById('edit-emp-name');
 
-    if (modalTitleEl) modalTitleEl.textContent = isItLimitedMode ? '🛠️ IT Account & Biometric ID Support' : '✏️ Edit Employee Details';
-    if (modalSubEl) modalSubEl.textContent = isItLimitedMode ? 'Update official login email, password, Employee Code, and WhatsApp number.' : (isItAdminUser ? 'Update staff profile, login credentials, department, and shift details.' : 'Update staff master profile, bank info, role, department, salary, and leave quotas.');
-    if (identityTitleEl) identityTitleEl.textContent = isItLimitedMode ? '📟 Staff Identity, Biometric ID & WhatsApp' : '📋 Identity & Legal Information';
+    if (modalTitleEl) modalTitleEl.textContent = isItLimitedMode ? 'IT Account & Biometric Support' : 'Edit Employee';
+    if (modalSubEl) modalSubEl.textContent = isItLimitedMode ? 'Update official login email, password, Employee Code, and WhatsApp number.' : (isItAdminUser ? 'Update staff profile, login credentials, department, and shift details.' : 'Update staff profile, role, department, shift, and bank details.');
+    if (identityTitleEl) identityTitleEl.textContent = isItLimitedMode ? 'Staff Identity, Biometric ID & WhatsApp' : 'Identity & Legal Information';
     if (photoColEl) photoColEl.style.display = isItLimitedMode ? 'none' : 'flex';
     if (fatherGroupEl) fatherGroupEl.style.display = isItLimitedMode ? 'none' : '';
     if (legalRowEl) legalRowEl.style.display = isItLimitedMode ? 'none' : '';
@@ -2301,17 +2367,21 @@ function openEditEmployeeModal(empId) {
             delBtn.style.display = 'none';
         } else if (emp.deleted_at) {
             delBtn.style.display = '';
-            delBtn.innerHTML = '♻️ Restore Employee';
-            delBtn.style.color = '#059669';
-            delBtn.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+            delBtn.className = 'emp-act-btn emp-act-restore emp-modal-del-btn';
+            delBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg><span class="emp-modal-del-lbl">Restore Employee</span>';
+            delBtn.style.color = '';
+            delBtn.style.borderColor = '';
             delBtn.title = 'Restore this employee back to Active Staff';
+            delBtn.setAttribute('aria-label', 'Restore Employee');
             delBtn.onclick = () => restoreEmployee(emp.id);
         } else {
             delBtn.style.display = '';
-            delBtn.innerHTML = '🗑️ Delete Employee';
-            delBtn.style.color = '#dc2626';
-            delBtn.style.borderColor = 'rgba(220, 38, 38, 0.4)';
+            delBtn.className = 'emp-act-btn emp-act-purge emp-modal-del-btn';
+            delBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg><span class="emp-modal-del-lbl">Delete Employee</span>';
+            delBtn.style.color = '';
+            delBtn.style.borderColor = '';
             delBtn.title = 'Archive / Delete employee (preserves historical worksheets & records)';
+            delBtn.setAttribute('aria-label', 'Delete Employee');
             delBtn.onclick = () => handleDeleteEmployeeFromModal();
         }
     }
@@ -2696,6 +2766,79 @@ async function permanentPurgeEmployee(empId) {
 // My Profile Modal handlers live in assets/js/app.js so they work on every page.
 // ==========================================
 
+const PERM_ROLE_PRESETS = [
+    { value: 'super_admin', label: 'Super Admin', desc: 'Full company-wide system & administrative control', color: '#0284c7', superOnly: true },
+    { value: 'hr', label: 'HR Manager', desc: 'Manage HR, staff directory, attendance & payroll', color: '#db2777', superOnly: true },
+    { value: 'it_admin', label: 'IT & Systems Admin', desc: 'ZKTeco, OrbitSend, live attendance & staff accounts', color: '#0891b2', superOnly: true },
+    { value: 'hod', label: 'Head of Department (HOD)', desc: 'Manage department tasks, sheets & matrix reports', color: '#d97706', superOnly: false },
+    { value: 'deputy_hod', label: 'Deputy HOD / Asst. Manager', desc: 'Assign tasks, unlock sheets & view reports', color: '#b45309', superOnly: false },
+    { value: 'shift_supervisor', label: 'Shift Supervisor', desc: 'Live roster operations, assign tasks & unlock sheets', color: '#0284c7', superOnly: false },
+    { value: 'team_lead', label: 'Team Lead / Supervisor', desc: 'Assign tasks & unlock team worksheets', color: '#059669', superOnly: false },
+    { value: 'coordinator', label: 'Task Coordinator', desc: 'Create and coordinate tasks across teams', color: '#2563eb', superOnly: false },
+    { value: 'quality_auditor', label: 'Quality Auditor', desc: 'Inspect sheets, log mistakes & view matrix reports', color: '#7c3aed', superOnly: false },
+    { value: 'employee', label: 'Staff Member', desc: 'Standard creator with daily worksheet access', color: '#64748b', superOnly: false }
+];
+
+function syncPermRolePickerDisplay(roleValue) {
+    const hiddenInput = document.getElementById('perm-role-select');
+    const dotEl = document.getElementById('perm-role-picker-dot');
+    const labelEl = document.getElementById('perm-role-picker-label');
+    const subEl = document.getElementById('perm-role-picker-sub');
+
+    let normalized = roleValue || 'employee';
+    if (normalized === 'admin') normalized = 'super_admin';
+    const meta = PERM_ROLE_PRESETS.find(p => p.value === normalized) || PERM_ROLE_PRESETS[PERM_ROLE_PRESETS.length - 1];
+
+    if (hiddenInput) hiddenInput.value = meta.value;
+    if (dotEl) dotEl.style.background = meta.color;
+    if (labelEl) labelEl.textContent = meta.label;
+    if (subEl) subEl.textContent = meta.desc;
+}
+
+function renderPermRoleDropdownList() {
+    const listEl = document.getElementById('perm-role-dropdown-list');
+    if (!listEl) return;
+
+    const isSuper = AppState.currentUser && (AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'admin');
+    const currentVal = document.getElementById('perm-role-select')?.value || 'employee';
+
+    const allowed = PERM_ROLE_PRESETS.filter(p => isSuper || !p.superOnly);
+    listEl.innerHTML = allowed.map(p => {
+        const isSel = p.value === currentVal;
+        return `
+            <div class="dept-menu-item perm-role-item ${isSel ? 'selected' : ''}" onclick="selectPermRolePreset('${p.value}')">
+                <span class="perm-role-dot" style="background: ${p.color};"></span>
+                <div class="dept-menu-item-text">
+                    <div class="dept-menu-item-name">${escapeHtml(p.label)}</div>
+                    <div class="dept-menu-item-sub">${escapeHtml(p.desc)}</div>
+                </div>
+                ${isSel ? '<span class="dept-menu-check">✓</span>' : ''}
+            </div>
+        `;
+    }).join('');
+}
+
+function togglePermRoleDropdown(e) {
+    if (e) e.stopPropagation();
+    const menu = document.getElementById('perm-role-dropdown-menu');
+    const btn = document.getElementById('perm-role-picker-btn');
+    if (!menu || !btn) return;
+
+    const isOpen = menu.style.display === 'block';
+    closeAllDeptModalDropdowns();
+    if (isOpen) return;
+
+    renderPermRoleDropdownList();
+    positionDeptFloatingMenu(btn, menu);
+    btn.classList.add('is-open');
+}
+
+function selectPermRolePreset(roleValue) {
+    syncPermRolePickerDisplay(roleValue);
+    applyRolePreset(roleValue);
+    closeAllDeptModalDropdowns();
+}
+
 function openPermissionsModal(empId) {
     const isSuper = AppState.currentUser && (AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'admin');
     const isHod = AppState.currentUser && AppState.currentUser.role === 'hod';
@@ -2710,9 +2853,11 @@ function openPermissionsModal(empId) {
         return;
     }
 
+    closeAllDeptModalDropdowns();
+
     document.getElementById('perm-emp-id').value = emp.id;
     document.getElementById('perm-emp-name').textContent = emp.name;
-    document.getElementById('perm-emp-meta').textContent = `${emp.designation || 'Staff'} • ${emp.department_name || 'General'} • ${emp.team_name || 'Unassigned'}`;
+    document.getElementById('perm-emp-meta').textContent = `${emp.designation || 'Staff'} · ${emp.department_name || 'General'} · ${emp.team_name || 'Unassigned'}`;
 
     const avatarEl = document.getElementById('perm-emp-avatar');
     if (avatarEl) {
@@ -2720,26 +2865,18 @@ function openPermissionsModal(empId) {
             avatarEl.innerHTML = '';
             avatarEl.style.backgroundImage = `url(${emp.avatar})`;
             avatarEl.style.backgroundSize = 'cover';
+            avatarEl.style.backgroundColor = 'transparent';
         } else {
             avatarEl.style.backgroundImage = 'none';
-            avatarEl.textContent = emp.name ? emp.name.charAt(0).toUpperCase() : '👤';
+            avatarEl.style.backgroundColor = 'var(--primary)';
+            avatarEl.style.color = '#ffffff';
+            avatarEl.textContent = emp.name ? emp.name.charAt(0).toUpperCase() : 'U';
         }
     }
 
-    const roleSelect = document.getElementById('perm-role-select');
-    if (roleSelect) {
-        let r = emp.role || 'employee';
-        if (r === 'admin') r = 'super_admin';
-        roleSelect.value = r;
-
-        // If current user is HOD (not super admin), restrict options so they cannot promote to Super Admin, HR, or IT Admin
-        Array.from(roleSelect.options).forEach(opt => {
-            if (opt.value === 'super_admin' || opt.value === 'hr' || opt.value === 'it_admin') {
-                opt.disabled = !isSuper;
-                opt.style.display = isSuper ? '' : 'none';
-            }
-        });
-    }
+    let r = emp.role || 'employee';
+    if (r === 'admin') r = 'super_admin';
+    syncPermRolePickerDisplay(r);
 
     const isFullAccess = (emp.role === 'super_admin' || emp.role === 'admin' || emp.role === 'hr');
 
