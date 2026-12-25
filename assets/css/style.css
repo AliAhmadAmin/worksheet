@@ -7152,3 +7152,106 @@ tr.att-row-selected td {
         justify-content: center;
     }
 }
+
+
+/* ============================================================
+   COMPACT LIVE SHIFT ROSTER TABLE SPACING & STACKED CHECK-IN
+   ============================================================ */
+.att-live-table {
+    width: 100%;
+    table-layout: auto;
+}
+.att-live-table th,
+.att-live-table td {
+    padding: 9px 8px !important;
+    vertical-align: middle;
+}
+.att-live-table th:last-child,
+.att-live-table td:last-child {
+    padding-right: 12px !important;
+}
+.att-live-table .att-sel-col {
+    width: 32px !important;
+    min-width: 32px !important;
+    max-width: 32px !important;
+    padding-left: 10px !important;
+    padding-right: 4px !important;
+}
+.att-live-table .att-col-emp {
+    min-width: 165px;
+    max-width: 220px;
+}
+.att-live-table .att-col-dept {
+    width: 1%;
+    white-space: nowrap;
+}
+.att-dept-pill {
+    display: inline-block;
+    max-width: 135px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+    background: rgba(0, 179, 0, 0.08);
+    color: var(--primary);
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+[data-theme="dark"] .att-dept-pill {
+    color: #4ade80;
+    background: rgba(74, 222, 128, 0.12);
+}
+.att-live-table .att-col-tight {
+    width: 1%;
+    white-space: nowrap;
+}
+.att-live-table .att-col-act {
+    width: 1%;
+    text-align: right !important;
+    white-space: nowrap;
+}
+
+.att-time-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+}
+.att-time-badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: nowrap;
+}
+.att-time-subbadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 1.35;
+    white-space: nowrap;
+}
+.att-sub-late {
+    background: rgba(239, 68, 68, 0.12);
+    color: #dc2626;
+}
+.att-sub-ok {
+    background: rgba(16, 185, 129, 0.11);
+    color: #059669;
+}
+.att-sub-flex {
+    background: rgba(59, 130, 246, 0.11);
+    color: #2563eb;
+}
+.att-sub-overnight {
+    background: rgba(139, 92, 246, 0.12);
+    color: #7c3aed;
+}
+[data-theme="dark"] .att-sub-late { color: #f87171; }
+[data-theme="dark"] .att-sub-ok { color: #34d399; }
+[data-theme="dark"] .att-sub-flex { color: #60a5fa; }
+[data-theme="dark"] .att-sub-overnight { color: #a78bfa; }

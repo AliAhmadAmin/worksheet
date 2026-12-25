@@ -1791,7 +1791,7 @@ function renderLiveAttendanceTable() {
             sheetBadge = `<span style="color: var(--text-dim); font-size: 11px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;">⚪ Pending Verify</span>`;
         }
 
-        const sheetStatusTd = showHodCheck ? `<td style="white-space: nowrap;">${sheetBadge}</td>` : '';
+        const sheetStatusTd = showHodCheck ? `<td class="att-col-tight">${sheetBadge}</td>` : '';
 
         const avatarHtml = emp.avatar
             ? `<img src="${escapeHtml(emp.avatar)}" style="width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" alt="${escapeHtml(emp.name)}" onerror="this.outerHTML='<div class=\\'user-avatar\\' style=\\'width: 30px; height: 30px; font-size: 11px;\\'>${escapeHtml(emp.name.charAt(0).toUpperCase())}</div>';">`
@@ -1800,21 +1800,21 @@ function renderLiveAttendanceTable() {
         let lateBadge = '';
         if (emp.check_in_time) {
             if (emp.shift_policy === 'flexible') {
-                lateBadge = `<span class="badge" style="background: rgba(59, 130, 246, 0.1); color: #2563eb; font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 10px; margin-left: 4px;" title="Flexible hours policy (exempt from lateness)">🟢 Flex</span>`;
+                lateBadge = `<span class="att-time-subbadge att-sub-flex" title="Flexible hours policy (exempt from lateness)">Flex</span>`;
             } else if (emp.is_late == 1) {
                 if (emp.late_excused == 1) {
-                    lateBadge = `<span class="badge" style="background: rgba(16, 185, 129, 0.12); color: #10b981; font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 10px; margin-left: 4px;" title="Late excused: ${escapeHtml(emp.late_excused_reason || 'Approved')}">✓ Excused (${emp.late_minutes}m)</span>`;
+                    lateBadge = `<span class="att-time-subbadge att-sub-ok" title="Late excused: ${escapeHtml(emp.late_excused_reason || 'Approved')}">✓ Excused (${emp.late_minutes}m)</span>`;
                 } else {
-                    lateBadge = `<span class="badge" style="background: rgba(239, 68, 68, 0.12); color: #ef4444; font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 10px; margin-left: 4px;" title="${emp.late_minutes}m late (Shift: ${escapeHtml(emp.effective_shift_timing || emp.shift_timing || 'Standard')})">⏱️ Late ${emp.late_minutes}m</span>`;
+                    lateBadge = `<span class="att-time-subbadge att-sub-late" title="${emp.late_minutes}m late (Shift: ${escapeHtml(emp.effective_shift_timing || emp.shift_timing || 'Standard')})">Late ${emp.late_minutes}m</span>`;
                 }
             } else {
-                lateBadge = `<span class="badge" style="background: rgba(16, 185, 129, 0.1); color: #10b981; font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 10px; margin-left: 4px;" title="On time for shift: ${escapeHtml(emp.effective_shift_timing || emp.shift_timing || 'Standard')}">✓ On Time</span>`;
+                lateBadge = `<span class="att-time-subbadge att-sub-ok" title="On time for shift: ${escapeHtml(emp.effective_shift_timing || emp.shift_timing || 'Standard')}">✓ On Time</span>`;
             }
         }
 
         let overnightBadge = '';
         if (emp.is_overnight) {
-            overnightBadge = `<span class="badge" style="background: rgba(139, 92, 246, 0.12); color: #8b5cf6; font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 10px; margin-left: 4px;" title="Active Overnight Shift started yesterday">🌙 Overnight</span>`;
+            overnightBadge = `<span class="att-time-subbadge att-sub-overnight" title="Active Overnight Shift started yesterday">Overnight</span>`;
         }
 
         const canExcuseLate = (isSuperOrHr || (AppState.currentUser && AppState.currentUser.role === 'hod')) && (emp.is_late == 1 && !emp.late_excused && emp.check_in_time);
@@ -1890,28 +1890,31 @@ function renderLiveAttendanceTable() {
             <td class="att-sel-col">
                 <input type="checkbox" class="att-row-check att-row-item-check" data-emp-id="${empIdNum}" ${isRowSelected ? 'checked' : ''} onchange="toggleLiveRowSelect(${empIdNum}, this.checked)" aria-label="Select ${escapeHtml(emp.name)}">
             </td>
-            <td>
-                <div style="display: flex; align-items: center; gap: 8px; ${nameClickAction ? 'cursor: pointer;' : ''}" ${nameClickAction ? `onclick="${nameClickAction}"` : ''} title="${nameClickTitle}">
+            <td class="att-col-emp">
+                <div style="display: flex; align-items: center; gap: 8px; min-width: 0; ${nameClickAction ? 'cursor: pointer;' : ''}" ${nameClickAction ? `onclick="${nameClickAction}"` : ''} title="${nameClickTitle}">
                     ${avatarHtml}
-                    <div>
-                        <strong style="color: var(--text-main); font-size: 13px;">${escapeHtml(emp.name)}</strong>
-                        <div style="font-size: 11px; color: var(--text-dim);">${escapeHtml(emp.designation || 'Staff')}</div>
+                    <div style="min-width: 0;">
+                        <strong style="color: var(--text-main); font-size: 13px; display: block; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(emp.name)}</strong>
+                        <div style="font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(emp.designation || 'Staff')}</div>
                     </div>
                 </div>
             </td>
-            <td><span class="user-role-tag" style="background: rgba(59, 130, 246, 0.1); color: var(--primary); padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; white-space: nowrap;">${escapeHtml(emp.department_name || 'Digital')}</span></td>
-            <td style="white-space: nowrap;">
-                <div><code style="font-size: 12px; font-weight: 700; color: ${emp.check_in_time ? '#10b981' : 'var(--text-dim)'};">${escapeHtml(emp.check_in_time || '-')}</code>${lateBadge}${overnightBadge}</div>
-                ${sourcesInBadge}
+            <td class="att-col-dept"><span class="user-role-tag att-dept-pill" title="${escapeHtml(emp.department_name || 'Digital')}">${escapeHtml(emp.department_name || 'Digital')}</span></td>
+            <td class="att-col-tight">
+                <div class="att-time-stack">
+                    <code style="font-size: 12px; font-weight: 700; color: ${emp.check_in_time ? '#10b981' : 'var(--text-dim)'}; line-height: 1.2;">${escapeHtml(emp.check_in_time || '-')}</code>
+                    ${(lateBadge || overnightBadge) ? `<div class="att-time-badges">${lateBadge}${overnightBadge}</div>` : ''}
+                    ${sourcesInBadge}
+                </div>
             </td>
-            <td style="white-space: nowrap;">
+            <td class="att-col-tight">
                 <div>${outDisplay}</div>
                 ${sourcesOutBadge}
             </td>
-            <td style="white-space: nowrap;">${dutyDisplay}</td>
-            <td style="white-space: nowrap;">${statusBadge}</td>
+            <td class="att-col-tight">${dutyDisplay}</td>
+            <td class="att-col-tight">${statusBadge}</td>
             ${sheetStatusTd}
-            <td style="text-align: right; white-space: nowrap;">
+            <td class="att-col-act">
                 <div style="display: flex; align-items: center; justify-content: flex-end; gap: 5px;">
                     ${actionsBtnsHtml}
                 </div>

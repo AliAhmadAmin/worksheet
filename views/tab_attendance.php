@@ -649,20 +649,20 @@ try {
 
                     <!-- Live Roster Table (Desktop) + Native Mobile Cards -->
                     <div class="table-responsive att-live-desktop-table">
-                        <table class="interactive-table">
+                        <table class="interactive-table att-live-table">
                             <thead>
                                 <tr>
                                     <th class="att-sel-col">
                                         <input type="checkbox" id="live-att-select-all" class="att-row-check" onchange="toggleLiveSelectAll(this.checked)" title="Select / deselect all visible staff" aria-label="Select all visible staff">
                                     </th>
-                                    <th style="width: 22%;">Employee Name</th>
-                                    <th style="width: 11%;">Department</th>
-                                    <th style="width: 11%;">Check In</th>
-                                    <th style="width: 9%;">Check Out</th>
-                                    <th style="width: 9%;">Duty Hours</th>
-                                    <th style="width: 13%; white-space: nowrap;">Attendance</th>
-                                    <th id="th-live-sheet-status" style="width: 12%;">Sheet Status</th>
-                                    <th style="width: 13%; text-align: right;">Action</th>
+                                    <th class="att-col-emp">Employee Name</th>
+                                    <th class="att-col-dept">Department</th>
+                                    <th class="att-col-tight">Check In</th>
+                                    <th class="att-col-tight">Check Out</th>
+                                    <th class="att-col-tight">Duty Hours</th>
+                                    <th class="att-col-tight">Attendance</th>
+                                    <th id="th-live-sheet-status" class="att-col-tight">Sheet Status</th>
+                                    <th class="att-col-act">Action</th>
                                 </tr>
                             </thead>
                             <tbody id="live-attendance-tbody">
