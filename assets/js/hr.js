@@ -366,48 +366,49 @@ function renderDashboardPendingQueue(pendingList) {
         let actionBtnHtml = '';
         if (isAdmin) {
             actionBtnHtml = `
-                <div style="display: inline-flex; gap: 6px; align-items: center; flex-wrap: nowrap;">
+                <div class="hr-inbox-actions">
                     <button type="button" class="hr-btn-approve" onclick="handleLeaveAction(${l.id}, 'approved')" title="Direct HR Approval (1-Click)">✓ Approve</button>
                     <button type="button" class="hr-btn-reject" onclick="handleLeaveAction(${l.id}, 'rejected')" title="Reject Leave">✕ Reject</button>
                 </div>
             `;
         } else if (l.status === 'approved_by_hod') {
-            actionBtnHtml = `<span style="font-size: 11px; color: #0284c7; font-weight: 700; white-space: nowrap;">🟡 Awaiting HR Approval</span>`;
+            actionBtnHtml = `<span class="hr-inbox-status-only" style="font-size: 11px; color: #0284c7; font-weight: 700; white-space: nowrap;">Awaiting HR Approval</span>`;
         } else if (l.status === 'pending') {
             if (isHodForDept) {
                 actionBtnHtml = `
-                    <div style="display: inline-flex; gap: 6px; align-items: center; flex-wrap: nowrap;">
+                    <div class="hr-inbox-actions">
                         <button type="button" class="hr-btn-approve" onclick="handleLeaveAction(${l.id}, 'approved_by_hod')" title="Endorse Leave (Forward to HR)">✓ Endorse</button>
                         <button type="button" class="hr-btn-reject" onclick="handleLeaveAction(${l.id}, 'rejected')" title="Reject Leave">✕ Reject</button>
                     </div>
                 `;
             } else {
-                actionBtnHtml = `<span style="font-size: 11px; color: #f59e0b; font-weight: 700; white-space: nowrap;">⏳ In Review by HOD</span>`;
+                actionBtnHtml = `<span class="hr-inbox-status-only" style="font-size: 11px; color: #f59e0b; font-weight: 700; white-space: nowrap;">In Review by HOD</span>`;
             }
         }
 
         const lvMeta = getHrLeaveTypeMeta(l.leave_type);
         html += `
             <div class="hr-inbox-row">
-                <div style="display: flex; align-items: center; gap: 10px; min-width: 175px; max-width: 215px;">
+                <div class="hr-inbox-person">
                     ${avatarHtml}
-                    <div style="min-width: 0;">
+                    <div style="min-width: 0; flex: 1;">
                         <div style="font-weight: 700; font-size: 13px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(l.employee_name)}</div>
-                        <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(l.designation || 'Staff')} • ${escapeHtml(l.department_name || 'General')}</div>
+                        <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(l.designation || 'Staff')} · ${escapeHtml(l.department_name || 'General')}</div>
                     </div>
                 </div>
 
-                <div style="flex: 1; min-width: 155px;">
+                <div class="hr-inbox-details">
                     <div style="font-size: 11.5px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                        <span style="padding: 1px 7px; border-radius: 6px; background: ${lvMeta.bg}; color: ${lvMeta.color}; border: 1px solid ${lvMeta.border};">${lvMeta.fullLabel}</span>
-                        <span style="font-size: 10.5px; font-weight: 700; color: var(--text-muted);">${formatLeaveDaysBadge(l.days_count, l.leave_type)}</span>
-                        <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">• ${escapeHtml(l.start_date)}${l.end_date !== l.start_date ? ' → ' + escapeHtml(l.end_date) : ''}</span>
+                        <span style="padding: 2px 7px; border-radius: 6px; background: ${lvMeta.bg}; color: ${lvMeta.color}; border: 1px solid ${lvMeta.border};">${lvMeta.fullLabel}</span>
+                        <span style="font-size: 11px; font-weight: 700; color: var(--text-muted);">${formatLeaveDaysBadge(l.days_count, l.leave_type)}</span>
+                        <span class="hr-inbox-meta-sep" style="color: var(--text-muted); opacity: 0.5;">·</span>
+                        <span style="font-size: 11px; color: var(--text-muted); font-weight: 600; font-variant-numeric: tabular-nums;">${escapeHtml(l.start_date)}${l.end_date !== l.start_date ? ' → ' + escapeHtml(l.end_date) : ''}</span>
                     </div>
-                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 3px; line-height: 1.35;">
-                        ${l.leave_session ? `<span style="color: #d97706; font-weight: 600;">${escapeHtml(l.leave_session)} • </span>` : ''}${l.reference_date ? `<span style="color: #7c3aed; font-weight: 600;">${l.leave_type === 'swapped_off' ? 'With ' : 'Against '}${escapeHtml(l.reference_date)} • </span>` : ''}"${escapeHtml(l.reason)}"
+                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px; line-height: 1.4;">
+                        ${l.leave_session ? `<span style="color: #d97706; font-weight: 600;">${escapeHtml(l.leave_session)} · </span>` : ''}${l.reference_date ? `<span style="color: #7c3aed; font-weight: 600;">${l.leave_type === 'swapped_off' ? 'With ' : 'Against '}${escapeHtml(l.reference_date)} · </span>` : ''}"${escapeHtml(l.reason)}"
                     </div>
                     ${l.hod_name 
-                        ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;" title="Endorsed by ${escapeHtml(l.hod_name)}">✓ Endorsed by HOD</div>` 
+                        ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 4px; font-weight: 700;" title="Endorsed by ${escapeHtml(l.hod_name)}">✓ Endorsed by HOD</div>` 
                         : ''
                     }
                 </div>
@@ -450,45 +451,45 @@ function renderDashboardPendingLoansQueue(loanList) {
         let actionBtnHtml = '';
         if (isAdmin) {
             actionBtnHtml = `
-                <div style="display: inline-flex; gap: 6px; align-items: center;">
+                <div class="hr-inbox-actions">
                     <button type="button" class="hr-btn-approve" onclick="handleLoanAction(${l.id}, 'approved')" title="Direct HR Approval (1-Click)">✓ Approve</button>
                     <button type="button" class="hr-btn-reject" onclick="handleLoanAction(${l.id}, 'rejected')" title="Reject Loan">✕ Reject</button>
                 </div>
             `;
         } else if (l.status === 'approved_by_hod') {
-            actionBtnHtml = `<span style="font-size: 11px; color: #0284c7; font-weight: 700;">🟡 Awaiting HR Approval</span>`;
+            actionBtnHtml = `<span class="hr-inbox-status-only" style="font-size: 11px; color: #0284c7; font-weight: 700;">Awaiting HR Approval</span>`;
         } else if (l.status === 'pending') {
             if (isHodForDept) {
                 actionBtnHtml = `
-                    <div style="display: inline-flex; gap: 6px; align-items: center;">
+                    <div class="hr-inbox-actions">
                         <button type="button" class="hr-btn-approve" onclick="handleLoanAction(${l.id}, 'approved_by_hod')" title="Endorse Loan (Forward to HR)">✓ Endorse</button>
                         <button type="button" class="hr-btn-reject" onclick="handleLoanAction(${l.id}, 'rejected')" title="Reject Loan">✕ Reject</button>
                     </div>
                 `;
             } else {
-                actionBtnHtml = `<span style="font-size: 11px; color: #f59e0b; font-weight: 700;">⏳ In Review by HOD</span>`;
+                actionBtnHtml = `<span class="hr-inbox-status-only" style="font-size: 11px; color: #f59e0b; font-weight: 700;">In Review by HOD</span>`;
             }
         }
 
         html += `
             <div class="hr-inbox-row">
-                <div style="display: flex; align-items: center; gap: 10px; min-width: 175px; max-width: 215px;">
+                <div class="hr-inbox-person">
                     ${avatarHtml}
-                    <div style="min-width: 0;">
+                    <div style="min-width: 0; flex: 1;">
                         <div style="font-weight: 700; font-size: 13px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(l.employee_name)}</div>
-                        <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(l.designation || 'Staff')} • ${escapeHtml(l.department_name || 'General')}</div>
+                        <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(l.designation || 'Staff')} · ${escapeHtml(l.department_name || 'General')}</div>
                     </div>
                 </div>
 
-                <div style="flex: 1; min-width: 155px;">
+                <div class="hr-inbox-details">
                     <div style="font-size: 12.5px; font-weight: 800; color: #7c3aed; font-variant-numeric: tabular-nums;">
                         PKR ${Math.round(parseFloat(l.amount || 0)).toLocaleString('en-US')} <span style="font-size: 11px; font-weight: 600; color: var(--text-muted);">(${l.repayment_months} mo @ PKR ${Math.round(parseFloat(l.monthly_deduction || 0)).toLocaleString('en-US')}/mo)</span>
                     </div>
-                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">
-                        ${typeTitle} • "${escapeHtml(l.reason)}"
+                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 3px; line-height: 1.4;">
+                        ${typeTitle} · "${escapeHtml(l.reason)}"
                     </div>
                     ${l.hod_name 
-                        ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;" title="Endorsed by ${escapeHtml(l.hod_name)}">✓ Endorsed by HOD</div>` 
+                        ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 4px; font-weight: 700;" title="Endorsed by ${escapeHtml(l.hod_name)}">✓ Endorsed by HOD</div>` 
                         : ''}
                 </div>
 
@@ -536,27 +537,27 @@ function renderDashboardPendingClaimsQueue(claimsList) {
 
         const typeLabel = typeLabels[c.claim_type] || '🧾 Expense';
         const actionBtnHtml = canAct ? `
-            <div style="display: inline-flex; gap: 6px; align-items: center;">
+            <div class="hr-inbox-actions">
                 <button type="button" class="hr-btn-approve" onclick="handleDashboardClaimAction(${c.id}, 'approved')" title="Approve Claim">✓ Approve</button>
                 <button type="button" class="hr-btn-reject" onclick="handleDashboardClaimAction(${c.id}, 'rejected')" title="Reject Claim">✕ Reject</button>
             </div>
-        ` : `<span style="font-size: 11px; color: #f59e0b; font-weight: 700;">⏳ Pending Review</span>`;
+        ` : `<span class="hr-inbox-status-only" style="font-size: 11px; color: #f59e0b; font-weight: 700;">Pending Review</span>`;
 
         html += `
             <div class="hr-inbox-row">
-                <div style="display: flex; align-items: center; gap: 10px; min-width: 175px; max-width: 215px;">
+                <div class="hr-inbox-person">
                     ${avatarHtml}
-                    <div style="min-width: 0;">
+                    <div style="min-width: 0; flex: 1;">
                         <div style="font-weight: 700; font-size: 13px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(c.employee_name)}</div>
-                        <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(c.designation || 'Staff')} • ${escapeHtml(c.department_name || 'General')}</div>
+                        <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(c.designation || 'Staff')} · ${escapeHtml(c.department_name || 'General')}</div>
                     </div>
                 </div>
-                <div style="flex: 1; min-width: 155px;">
+                <div class="hr-inbox-details">
                     <div style="font-size: 12.5px; font-weight: 800; color: #059669; font-variant-numeric: tabular-nums;">
                         PKR ${Math.round(parseFloat(c.amount || 0)).toLocaleString('en-US')} <span style="font-size: 11px; font-weight: 700; color: var(--text-main); margin-left: 4px;">${typeLabel}</span>
                     </div>
-                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">
-                        ${escapeHtml(c.claim_date || '')} • "${escapeHtml(c.reason || '')}"
+                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 3px; line-height: 1.4;">
+                        ${escapeHtml(c.claim_date || '')} · "${escapeHtml(c.reason || '')}"
                     </div>
                 </div>
                 ${actionBtnHtml}
@@ -6113,23 +6114,23 @@ function renderDashboardPendingPunchesQueue(punchesList) {
         let actionBtnHtml = '';
         if (isAdmin) {
             actionBtnHtml = `
-                <div style="display: inline-flex; gap: 6px; align-items: center; flex-wrap: nowrap;">
+                <div class="hr-inbox-actions">
                     <button type="button" class="hr-btn-approve" onclick="handlePunchAction(${p.id}, 'approved')" title="Approve & Sync to Attendance">✓ Approve</button>
                     <button type="button" class="hr-btn-reject" onclick="handlePunchAction(${p.id}, 'rejected')" title="Reject Request">✕ Reject</button>
                 </div>
             `;
         } else if (p.status === 'approved_by_hod') {
-            actionBtnHtml = `<span style="font-size: 11px; color: #0284c7; font-weight: 700; white-space: nowrap;">🟡 Awaiting HR</span>`;
+            actionBtnHtml = `<span class="hr-inbox-status-only" style="font-size: 11px; color: #0284c7; font-weight: 700; white-space: nowrap;">Awaiting HR</span>`;
         } else if (p.status === 'pending') {
             if (isHodForDept) {
                 actionBtnHtml = `
-                    <div style="display: inline-flex; gap: 6px; align-items: center; flex-wrap: nowrap;">
+                    <div class="hr-inbox-actions">
                         <button type="button" class="hr-btn-approve" onclick="handlePunchAction(${p.id}, 'approved_by_hod')" title="Endorse & Forward to HR">✓ Endorse</button>
                         <button type="button" class="hr-btn-reject" onclick="handlePunchAction(${p.id}, 'rejected')" title="Reject Request">✕ Reject</button>
                     </div>
                 `;
             } else {
-                actionBtnHtml = `<span style="font-size: 11px; color: #f59e0b; font-weight: 700; white-space: nowrap;">⏳ Pending HOD</span>`;
+                actionBtnHtml = `<span class="hr-inbox-status-only" style="font-size: 11px; color: #f59e0b; font-weight: 700; white-space: nowrap;">Pending HOD</span>`;
             }
         }
 
@@ -6140,21 +6141,23 @@ function renderDashboardPendingPunchesQueue(punchesList) {
 
         html += `
             <div class="hr-inbox-row">
-                <div style="display: flex; align-items: center; gap: 10px; min-width: 175px; max-width: 215px;">
+                <div class="hr-inbox-person">
                     ${avatarHtml}
-                    <div style="min-width: 0;">
+                    <div style="min-width: 0; flex: 1;">
                         <div style="font-weight: 700; font-size: 13px; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(p.employee_name)}</div>
-                        <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(p.designation || 'Staff')} • ${escapeHtml(p.department_name || 'General')}</div>
+                        <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(p.designation || 'Staff')} · ${escapeHtml(p.department_name || 'General')}</div>
                     </div>
                 </div>
-                <div style="flex: 1; min-width: 155px;">
+                <div class="hr-inbox-details">
                     <div style="font-size: 11.5px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                        <span style="padding: 1px 7px; border-radius: 6px; background: ${tMeta.bg}; color: ${tMeta.color}; border: 1px solid ${tMeta.border};">${tMeta.label}</span>
-                        <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">• ${escapeHtml(p.correction_date)}</span>
-                        <span style="font-size: 11px; color: var(--primary); font-weight: 700;">• ${timeParts.join(' | ')}</span>
+                        <span style="padding: 2px 7px; border-radius: 6px; background: ${tMeta.bg}; color: ${tMeta.color}; border: 1px solid ${tMeta.border};">${tMeta.label}</span>
+                        <span class="hr-inbox-meta-sep" style="color: var(--text-muted); opacity: 0.5;">·</span>
+                        <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">${escapeHtml(p.correction_date)}</span>
+                        <span class="hr-inbox-meta-sep" style="color: var(--text-muted); opacity: 0.5;">·</span>
+                        <span style="font-size: 11px; color: var(--primary); font-weight: 700;">${timeParts.join(' | ')}</span>
                     </div>
-                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 3px; line-height: 1.35;">"${escapeHtml(p.reason)}"</div>
-                    ${p.hod_name ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 2px; font-weight: 600;" title="Endorsed by ${escapeHtml(p.hod_name)}">✓ Endorsed by HOD</div>` : ''}
+                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px; line-height: 1.4;">"${escapeHtml(p.reason)}"</div>
+                    ${p.hod_name ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 4px; font-weight: 700;" title="Endorsed by ${escapeHtml(p.hod_name)}">✓ Endorsed by HOD</div>` : ''}
                 </div>
                 ${actionBtnHtml}
             </div>

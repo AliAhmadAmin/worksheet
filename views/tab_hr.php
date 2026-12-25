@@ -263,6 +263,174 @@ $activeHrTab = $currentPage ?? 'hr';
                 grid-template-columns: 1fr !important;
             }
         }
+        /* Approvals Inbox Clean Structure & Mobile Card Layout */
+        .hr-inbox-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .hr-inbox-head-left {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            flex-wrap: wrap;
+            min-width: 0;
+        }
+        .hr-inbox-title-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+        }
+        .hr-inbox-view-all {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--primary);
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .hr-inbox-view-all:hover {
+            text-decoration: underline;
+        }
+        .hr-inbox-person {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 175px;
+            max-width: 215px;
+        }
+        .hr-inbox-details {
+            flex: 1;
+            min-width: 155px;
+        }
+        .hr-inbox-actions {
+            display: inline-flex;
+            gap: 6px;
+            align-items: center;
+            flex-wrap: nowrap;
+            flex-shrink: 0;
+        }
+        .hr-btn-approve {
+            border-color: var(--primary);
+            background: var(--primary);
+        }
+        .hr-btn-approve:hover {
+            background: var(--primary-hover);
+            border-color: var(--primary-hover);
+            box-shadow: 0 3px 8px var(--primary-glow);
+        }
+        @media (max-width: 768px) {
+            .hr-inbox-panel {
+                padding: 13px 12px !important;
+            }
+            .hr-inbox-header {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto;
+                align-items: center;
+                gap: 9px 8px;
+                padding-bottom: 10px;
+                margin-bottom: 10px;
+            }
+            .hr-inbox-head-left {
+                display: contents;
+            }
+            .hr-inbox-title-wrap {
+                grid-column: 1;
+                grid-row: 1;
+                min-width: 0;
+            }
+            .hr-inbox-view-all {
+                grid-column: 2;
+                grid-row: 1;
+                font-size: 12px;
+            }
+            .hr-inbox-header .hr-pill-tabs {
+                grid-column: 1 / -1;
+                grid-row: 2;
+                width: 100%;
+                display: flex;
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                overflow-y: hidden;
+                -webkit-overflow-scrolling: touch;
+                touch-action: pan-x;
+                scrollbar-width: none;
+                gap: 3px;
+                padding: 3px;
+                box-sizing: border-box;
+            }
+            .hr-inbox-header .hr-pill-tabs::-webkit-scrollbar {
+                display: none;
+            }
+            .hr-inbox-header .hr-inbox-tab {
+                flex: 1 0 auto;
+                justify-content: center;
+                padding: 6px 9px;
+                font-size: 11.5px;
+                white-space: nowrap;
+            }
+            .hr-inbox-pane {
+                gap: 9px !important;
+                max-height: 430px !important;
+                padding-right: 0 !important;
+            }
+            .hr-inbox-row {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 9px;
+                padding: 11px 12px;
+                border: 1px solid var(--border-color) !important;
+                border-radius: 12px;
+                background: var(--bg-card);
+                box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+            }
+            .hr-inbox-row:last-child {
+                border-bottom: 1px solid var(--border-color) !important;
+            }
+            .hr-inbox-person {
+                min-width: 0;
+                max-width: 100%;
+                width: 100%;
+            }
+            .hr-inbox-details {
+                min-width: 0;
+                width: 100%;
+                background: var(--bg-card-elevated);
+                border: 1px solid var(--border-color);
+                border-radius: 9px;
+                padding: 8px 10px;
+                box-sizing: border-box;
+            }
+            .hr-inbox-meta-sep {
+                display: none;
+            }
+            .hr-inbox-actions {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                gap: 8px;
+                width: 100%;
+            }
+            .hr-inbox-actions .hr-btn-approve,
+            .hr-inbox-actions .hr-btn-reject {
+                width: 100%;
+                height: 35px;
+                justify-content: center;
+                font-size: 12px;
+                border-radius: 8px;
+            }
+            .hr-inbox-status-only {
+                display: block;
+                width: 100%;
+                text-align: center;
+                padding: 6px 10px;
+                background: var(--bg-card-elevated);
+                border-radius: 8px;
+            }
+        }
         /* HR Dashboard Initial Shimmer Skeleton (zero fake-zero flash) */
         #tab-hr.hr-initial-loading .hr-kpi-val,
         #tab-hr.hr-initial-loading #hr-dash-present-pct,
@@ -448,13 +616,15 @@ $activeHrTab = $currentPage ?? 'hr';
         <div class="hr-ops-grid" style="display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(310px, 1fr); gap: 16px; margin-bottom: 16px; align-items: start;">
 
             <!-- Unified Approvals Inbox -->
-            <div class="worksheet-card hr-exec-panel" style="padding: 16px 18px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);">
-                    <div style="display: flex; align-items: center; gap: 9px; flex-wrap: wrap;">
-                        <span class="hr-sec-icon" style="background: rgba(245, 158, 11, 0.14); color: #d97706;">
-                            <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                        </span>
-                        <h3 style="font-size: 14.5px; font-weight: 800; color: var(--text-main); margin: 0;">Approvals Inbox</h3>
+            <div class="worksheet-card hr-exec-panel hr-inbox-panel" style="padding: 16px 18px;">
+                <div class="hr-inbox-header">
+                    <div class="hr-inbox-head-left">
+                        <div class="hr-inbox-title-wrap">
+                            <span class="hr-sec-icon" style="background: rgba(245, 158, 11, 0.14); color: #d97706;">
+                                <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                            </span>
+                            <h3 style="font-size: 14.5px; font-weight: 800; color: var(--text-main); margin: 0;">Approvals Inbox</h3>
+                        </div>
                         <div class="hr-pill-tabs">
                             <button type="button" id="hr-inbox-tab-leaves" class="hr-inbox-tab active" onclick="switchHrInboxTab('leaves')">
                                 <span>Leaves</span>
@@ -474,28 +644,28 @@ $activeHrTab = $currentPage ?? 'hr';
                             </button>
                         </div>
                     </div>
-                    <a id="hr-inbox-view-all-link" href="leaves.php" style="font-size: 11.5px; font-weight: 700; color: var(--primary); text-decoration: none;">
+                    <a id="hr-inbox-view-all-link" href="leaves.php" class="hr-inbox-view-all">
                         View All →
                     </a>
                 </div>
 
                 <!-- Pane 1: Pending Leaves -->
-                <div id="hr-dash-pending-list" style="display: flex; flex-direction: column; gap: 2px; max-height: 295px; overflow-y: auto; padding-right: 2px;">
+                <div id="hr-dash-pending-list" class="hr-inbox-pane" style="display: flex; flex-direction: column; gap: 2px; max-height: 295px; overflow-y: auto; padding-right: 2px;">
                     <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px;">Loading pending requests...</div>
                 </div>
 
                 <!-- Pane 2: Pending Advances & Loans -->
-                <div id="hr-dash-pending-loans-list" style="display: none; flex-direction: column; gap: 2px; max-height: 295px; overflow-y: auto; padding-right: 2px;">
+                <div id="hr-dash-pending-loans-list" class="hr-inbox-pane" style="display: none; flex-direction: column; gap: 2px; max-height: 295px; overflow-y: auto; padding-right: 2px;">
                     <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px;">Loading loan requests...</div>
                 </div>
 
                 <!-- Pane 3: Pending Fuel & Food Claims -->
-                <div id="hr-dash-pending-claims-list" style="display: none; flex-direction: column; gap: 2px; max-height: 295px; overflow-y: auto; padding-right: 2px;">
+                <div id="hr-dash-pending-claims-list" class="hr-inbox-pane" style="display: none; flex-direction: column; gap: 2px; max-height: 295px; overflow-y: auto; padding-right: 2px;">
                     <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px;">Loading pending claims...</div>
                 </div>
 
                 <!-- Pane 4: Pending Missed Punch Corrections -->
-                <div id="hr-dash-pending-punches-list" style="display: none; flex-direction: column; gap: 2px; max-height: 295px; overflow-y: auto; padding-right: 2px;">
+                <div id="hr-dash-pending-punches-list" class="hr-inbox-pane" style="display: none; flex-direction: column; gap: 2px; max-height: 295px; overflow-y: auto; padding-right: 2px;">
                     <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px;">Loading punch correction requests...</div>
                 </div>
             </div>

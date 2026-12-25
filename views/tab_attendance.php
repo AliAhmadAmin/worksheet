@@ -628,27 +628,49 @@ try {
                         </div>
                     </div>
 
+                    <!-- Contextual Bulk Action Bar (Shown when 1+ staff selected) -->
+                    <div id="live-roster-bulk-bar" class="att-bulk-bar" style="display: none;">
+                        <div class="att-bulk-left">
+                            <span id="live-bulk-count-pill" class="att-bulk-count-pill">0 selected</span>
+                            <button type="button" class="att-bulk-link-btn" onclick="selectLivePresentOnly()" title="Select only visible staff who checked in or logged work">Select Present Only</button>
+                            <button type="button" class="att-bulk-link-btn att-bulk-clear" onclick="clearLiveRosterSelection()">Clear</button>
+                        </div>
+                        <div class="att-bulk-right">
+                            <button type="button" id="btn-live-bulk-verify" class="att-act-btn att-act-verify" onclick="bulkVerifySelectedSheets()" title="Mark selected worksheets as Verified by HOD">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                                <span>Verify Selected</span>
+                            </button>
+                            <button type="button" id="btn-live-bulk-print" class="emp-primary-btn att-bulk-print-btn" onclick="bulkPrintSelectedSheets()" title="Print all selected worksheets in one combined A4 document">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                                <span id="live-bulk-print-label">Print Selected</span>
+                            </button>
+                        </div>
+                    </div>
+
                     <!-- Live Roster Table (Desktop) + Native Mobile Cards -->
                     <div class="table-responsive att-live-desktop-table">
                         <table class="interactive-table">
                             <thead>
                                 <tr>
+                                    <th class="att-sel-col">
+                                        <input type="checkbox" id="live-att-select-all" class="att-row-check" onchange="toggleLiveSelectAll(this.checked)" title="Select / deselect all visible staff" aria-label="Select all visible staff">
+                                    </th>
                                     <th style="width: 22%;">Employee Name</th>
-                                    <th style="width: 12%;">Department</th>
-                                    <th style="width: 9%;">Check In</th>
+                                    <th style="width: 11%;">Department</th>
+                                    <th style="width: 11%;">Check In</th>
                                     <th style="width: 9%;">Check Out</th>
                                     <th style="width: 9%;">Duty Hours</th>
-                                    <th style="width: 15%; white-space: nowrap;">Attendance</th>
-                                    <th id="th-live-sheet-status" style="width: 13%;">Sheet Status</th>
-                                    <th style="width: 11%; text-align: right;">Action</th>
+                                    <th style="width: 13%; white-space: nowrap;">Attendance</th>
+                                    <th id="th-live-sheet-status" style="width: 12%;">Sheet Status</th>
+                                    <th style="width: 13%; text-align: right;">Action</th>
                                 </tr>
                             </thead>
                             <tbody id="live-attendance-tbody">
-                                <tr class="ws-skel-row"><td colspan="8"><div class="ws-skel-bar"></div></td></tr>
-                                <tr class="ws-skel-row"><td colspan="8"><div class="ws-skel-bar" style="width: 92%;"></div></td></tr>
-                                <tr class="ws-skel-row"><td colspan="8"><div class="ws-skel-bar" style="width: 86%;"></div></td></tr>
-                                <tr class="ws-skel-row"><td colspan="8"><div class="ws-skel-bar" style="width: 95%;"></div></td></tr>
-                                <tr class="ws-skel-row"><td colspan="8"><div class="ws-skel-bar" style="width: 78%;"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="9"><div class="ws-skel-bar"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="9"><div class="ws-skel-bar" style="width: 92%;"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="9"><div class="ws-skel-bar" style="width: 86%;"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="9"><div class="ws-skel-bar" style="width: 95%;"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="9"><div class="ws-skel-bar" style="width: 78%;"></div></td></tr>
                             </tbody>
                         </table>
                     </div>

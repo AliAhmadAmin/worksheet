@@ -1336,6 +1336,201 @@ function updateLiveCardActiveStates(activeFilter) {
 }
 
 let currentLiveRosterSort = (typeof localStorage !== 'undefined' && localStorage.getItem('live_att_sort')) || 'active_first';
+let selectedLiveRosterIds = new Set();
+let lastRenderedLiveRosterEmployees = [];
+let _lastLiveRosterSelectionContext = '';
+
+function toggleLiveRowSelect(empId, checked) {
+    const id = parseInt(empId, 10);
+    if (!id) return;
+    if (checked) {
+        selectedLiveRosterIds.add(id);
+    } else {
+        selectedLiveRosterIds.delete(id);
+    }
+    const row = document.querySelector(`tr[data-live-emp-id="${id}"]`);
+    if (row) row.classList.toggle('att-row-selected', !!checked);
+    const card = document.querySelector(`.att-mcard[data-live-emp-id="${id}"]`);
+    if (card) card.classList.toggle('att-row-selected', !!checked);
+    updateLiveBulkBar();
+}
+
+function toggleLiveSelectAll(checked) {
+    (lastRenderedLiveRosterEmployees || []).forEach(emp => {
+        const id = parseInt(emp.employee_id || emp.id, 10);
+        if (!id) return;
+        if (checked) {
+            selectedLiveRosterIds.add(id);
+        } else {
+            selectedLiveRosterIds.delete(id);
+        }
+    });
+    document.querySelectorAll('.att-row-item-check').forEach(cb => {
+        const id = parseInt(cb.dataset.empId, 10);
+        const isSel = selectedLiveRosterIds.has(id);
+        cb.checked = isSel;
+        const row = cb.closest('tr, .att-mcard');
+        if (row) row.classList.toggle('att-row-selected', isSel);
+    });
+    updateLiveBulkBar();
+}
+
+function selectLivePresentOnly() {
+    selectedLiveRosterIds.clear();
+    let count = 0;
+    (lastRenderedLiveRosterEmployees || []).forEach(emp => {
+        const id = parseInt(emp.employee_id || emp.id, 10);
+        const hasActivity = !!(emp.check_in_time || parseInt(emp.total_entries || 0, 10) > 0 || ['working', 'checked_out', 'missing_out'].includes(emp.status));
+        if (id && hasActivity) {
+            selectedLiveRosterIds.add(id);
+            count++;
+        }
+    });
+    document.querySelectorAll('.att-row-item-check').forEach(cb => {
+        const id = parseInt(cb.dataset.empId, 10);
+        const isSel = selectedLiveRosterIds.has(id);
+        cb.checked = isSel;
+        const row = cb.closest('tr, .att-mcard');
+        if (row) row.classList.toggle('att-row-selected', isSel);
+    });
+    updateLiveBulkBar();
+    if (count === 0) {
+        showToast('No present / active staff found in the current view.', 'info');
+    }
+}
+
+function clearLiveRosterSelection() {
+    selectedLiveRosterIds.clear();
+    document.querySelectorAll('.att-row-item-check').forEach(cb => {
+        cb.checked = false;
+        const row = cb.closest('tr, .att-mcard');
+        if (row) row.classList.remove('att-row-selected');
+    });
+    updateLiveBulkBar();
+}
+
+function updateLiveBulkBar() {
+    const bar = document.getElementById('live-roster-bulk-bar');
+    const countPill = document.getElementById('live-bulk-count-pill');
+    const printLbl = document.getElementById('live-bulk-print-label');
+    const verifyBtn = document.getElementById('btn-live-bulk-verify');
+    const selectAllCb = document.getElementById('live-att-select-all');
+
+    const visibleIds = (lastRenderedLiveRosterEmployees || []).map(e => parseInt(e.employee_id || e.id, 10)).filter(Boolean);
+    const totalSelected = selectedLiveRosterIds.size;
+    const visibleSelectedCount = visibleIds.filter(id => selectedLiveRosterIds.has(id)).length;
+
+    if (selectAllCb) {
+        selectAllCb.checked = visibleIds.length > 0 && visibleSelectedCount === visibleIds.length;
+        selectAllCb.indeterminate = visibleSelectedCount > 0 && visibleSelectedCount < visibleIds.length;
+    }
+
+    if (bar) {
+        bar.style.display = totalSelected > 0 ? 'flex' : 'none';
+    }
+    if (countPill) {
+        countPill.textContent = `${totalSelected} selected`;
+    }
+    if (printLbl) {
+        printLbl.textContent = `Print Selected (${totalSelected})`;
+    }
+    if (verifyBtn) {
+        const canBulkVerify = AppState.currentUser && ['super_admin', 'admin', 'hod'].includes((AppState.currentUser.role || '').toLowerCase());
+        verifyBtn.style.display = canBulkVerify ? 'inline-flex' : 'none';
+    }
+}
+
+function printSingleLiveSheet(empId, dateStr) {
+    const targetDate = dateStr || document.getElementById('attendance-board-date')?.value || new Date().toISOString().split('T')[0];
+    window.open(`print.php?employee_id=${encodeURIComponent(empId)}&date=${encodeURIComponent(targetDate)}`, '_blank');
+}
+
+function bulkPrintSelectedSheets() {
+    if (selectedLiveRosterIds.size === 0) {
+        showToast('Please select at least one employee to print.', 'warning');
+        return;
+    }
+    const targetDate = document.getElementById('attendance-board-date')?.value || new Date().toISOString().split('T')[0];
+
+    // Preserve exact visible sort order, followed by any off-filter selected IDs
+    const orderedIds = [];
+    const seen = new Set();
+    (lastRenderedLiveRosterEmployees || []).forEach(emp => {
+        const id = parseInt(emp.employee_id || emp.id, 10);
+        if (selectedLiveRosterIds.has(id) && !seen.has(id)) {
+            orderedIds.push(id);
+            seen.add(id);
+        }
+    });
+    selectedLiveRosterIds.forEach(id => {
+        if (!seen.has(id)) orderedIds.push(id);
+    });
+
+    // Submit via hidden POST form to _blank so large batches never hit URL length limits
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = 'print.php';
+    form.target = '_blank';
+    form.style.display = 'none';
+
+    const idsInput = document.createElement('input');
+    idsInput.type = 'hidden';
+    idsInput.name = 'employee_ids';
+    idsInput.value = orderedIds.join(',');
+    form.appendChild(idsInput);
+
+    const dateInput = document.createElement('input');
+    dateInput.type = 'hidden';
+    dateInput.name = 'date';
+    dateInput.value = targetDate;
+    form.appendChild(dateInput);
+
+    document.body.appendChild(form);
+    form.submit();
+    document.body.removeChild(form);
+}
+
+async function bulkVerifySelectedSheets() {
+    if (selectedLiveRosterIds.size === 0) {
+        showToast('Please select at least one employee to verify.', 'warning');
+        return;
+    }
+    const targetDate = document.getElementById('attendance-board-date')?.value || new Date().toISOString().split('T')[0];
+    const btn = document.getElementById('btn-live-bulk-verify');
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>Verifying...</span>';
+    }
+
+    try {
+        const res = await fetch('api/sheets.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'bulk_hod_check',
+                employee_ids: Array.from(selectedLiveRosterIds),
+                date: targetDate,
+                is_checked: 1
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message || 'Selected worksheets verified.', 'success');
+            await loadLiveAttendance(false);
+        } else {
+            showToast(data.message || 'Could not verify selected worksheets.', 'error');
+        }
+    } catch (err) {
+        console.error('Bulk verify error:', err);
+        showToast('Network error while verifying worksheets.', 'error');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+        }
+    }
+}
 
 function handleLiveRosterSortChange(val) {
     currentLiveRosterSort = val || 'active_first';
@@ -1487,12 +1682,14 @@ function renderLiveAttendanceTable() {
 
     // Apply selected Live Roster sort
     filteredEmployees = sortLiveRosterList(filteredEmployees, currentLiveRosterSort);
+    lastRenderedLiveRosterEmployees = filteredEmployees;
 
     const mobCards = document.getElementById('live-attendance-mobile-cards');
     tbody.innerHTML = '';
     if (mobCards) mobCards.innerHTML = '';
     if (filteredEmployees.length === 0) {
-        const colSpan = showHodCheck ? 8 : 7;
+        updateLiveBulkBar();
+        const colSpan = showHodCheck ? 9 : 8;
         const filterNames = {
             'all': 'All Staff',
             'working': 'On Duty',
@@ -1658,25 +1855,41 @@ function renderLiveAttendanceTable() {
             ? `Click to view ${escapeHtml(emp.name)}'s Detailed Attendance & Timesheet`
             : (canInspect ? `Click to inspect ${escapeHtml(emp.name)}'s worksheet` : '');
 
+        const empIdNum = parseInt(emp.employee_id || emp.id, 10);
+        const isRowSelected = selectedLiveRosterIds.has(empIdNum);
+        tr.dataset.liveEmpId = empIdNum;
+        if (isRowSelected) tr.classList.add('att-row-selected');
+
+        const canPrintDirect = !!(
+            (AppState.currentUser && ['super_admin', 'admin', 'hod'].includes((AppState.currentUser.role || '').toLowerCase())) ||
+            hasPermission('can_print_unverified_sheets') ||
+            isHodChecked
+        );
+
         const actionsBtnsHtml = `
-            ${canExcuseLate ? `
-                <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-color: rgba(239, 68, 68, 0.4); color: #ef4444; white-space: nowrap;" onclick="handleExcuseLate(${emp.employee_id}, '${targetDate}', '${escapeHtml(emp.name)}', ${emp.late_minutes})" title="Excuse late arrival for approved reason or shift swap">
-                    ⚡ Excuse
+            ${canInspect ? `
+                <button type="button" class="att-act-btn att-act-inspect" onclick="inspectEmployeeWorksheet(${emp.employee_id}, '${targetDate}')" title="Inspect & Verify Worksheet">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                    <span>Inspect</span>
                 </button>
             ` : ''}
             ${canInspect ? `
-                <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 700; border-color: rgba(16, 185, 129, 0.4); color: #10b981; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;" onclick="inspectEmployeeWorksheet(${emp.employee_id}, '${targetDate}')" title="Inspect & Check Employee Worksheet">
-                    📝 Inspect
+                <button type="button" class="att-act-btn att-act-print" ${canPrintDirect ? `onclick="printSingleLiveSheet(${emp.employee_id}, '${targetDate}')" title="Print Worksheet"` : 'disabled title="Requires HOD Verification before printing"'} aria-label="Print Worksheet">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                 </button>
             ` : ''}
             ${canAdjustShift ? `
-                <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; ${isMissingOut ? 'border-color: #f59e0b; background: rgba(245, 158, 11, 0.12); color: #b45309; font-weight: 700;' : 'border-color: rgba(59,130,246,0.4); color: var(--primary); font-weight: 600;'} white-space: nowrap;" onclick="openAdminShiftModal(${emp.employee_id}, '${targetDate}', '${escapeHtml(emp.name)}', '${escapeHtml(emp.designation || 'Staff')}', '${escapeHtml(emp.department_name || 'Digital')}', '${emp.check_in_time || ''}', '${emp.check_out_time || ''}', ${emp.is_locked ? 1 : 0}, '${escapeHtml(emp.day_type || emp.partial_leave_type || (emp.status === 'swapped_off' ? 'swapped_off' : (emp.status === 'alt_off' ? 'alt_off' : '')))}', '${escapeHtml(emp.holiday_reason || emp.leave_reason || '')}', ${emp.status === 'swapped_off' ? 1 : 0}, '', ${emp.is_late || 0}, ${emp.late_minutes || 0}, ${emp.late_excused || 0}, '${escapeHtml(emp.late_excused_reason || '')}', '${escapeHtml(emp.effective_shift_timing || emp.shift_timing || '')}')" title="${isMissingOut ? 'Missing Checkout! Click to record employee departure time' : 'Adjust Check-In/Out Times & Day Status'}">
-                    ⏱️${isMissingOut ? ' Fix Out' : ''}
+                <button type="button" class="att-act-btn ${isMissingOut ? 'att-act-fixout' : 'att-act-shift'}" onclick="openAdminShiftModal(${emp.employee_id}, '${targetDate}', '${escapeHtml(emp.name)}', '${escapeHtml(emp.designation || 'Staff')}', '${escapeHtml(emp.department_name || 'Digital')}', '${emp.check_in_time || ''}', '${emp.check_out_time || ''}', ${emp.is_locked ? 1 : 0}, '${escapeHtml(emp.day_type || emp.partial_leave_type || (emp.status === 'swapped_off' ? 'swapped_off' : (emp.status === 'alt_off' ? 'alt_off' : '')))}', '${escapeHtml(emp.holiday_reason || emp.leave_reason || '')}', ${emp.status === 'swapped_off' ? 1 : 0}, '', ${emp.is_late || 0}, ${emp.late_minutes || 0}, ${emp.late_excused || 0}, '${escapeHtml(emp.late_excused_reason || '')}', '${escapeHtml(emp.effective_shift_timing || emp.shift_timing || '')}')" title="${isMissingOut ? 'Missing Checkout — Click to fix departure time or excuse late' : 'Edit Shift Times, Day Status & Late Excuse'}" aria-label="Edit Shift">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    ${isMissingOut ? '<span>Fix Out</span>' : ''}
                 </button>
             ` : ''}
         `;
 
         tr.innerHTML = `
+            <td class="att-sel-col">
+                <input type="checkbox" class="att-row-check att-row-item-check" data-emp-id="${empIdNum}" ${isRowSelected ? 'checked' : ''} onchange="toggleLiveRowSelect(${empIdNum}, this.checked)" aria-label="Select ${escapeHtml(emp.name)}">
+            </td>
             <td>
                 <div style="display: flex; align-items: center; gap: 8px; ${nameClickAction ? 'cursor: pointer;' : ''}" ${nameClickAction ? `onclick="${nameClickAction}"` : ''} title="${nameClickTitle}">
                     ${avatarHtml}
@@ -1710,14 +1923,18 @@ function renderLiveAttendanceTable() {
         if (mobCards) {
             const mSub = [emp.designation || 'Staff', emp.department_name || ''].filter(Boolean).join(' · ');
             const card = document.createElement('div');
-            card.className = 'att-mcard';
+            card.className = 'att-mcard' + (isRowSelected ? ' att-row-selected' : '');
+            card.dataset.liveEmpId = empIdNum;
             card.innerHTML = `
                 <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;">
-                    <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; ${nameClickAction ? 'cursor: pointer;' : ''}" ${nameClickAction ? `onclick="${nameClickAction}"` : ''}>
-                        ${avatarHtml}
-                        <div style="min-width: 0; flex: 1;">
-                            <div style="font-weight: 800; font-size: 13.5px; color: var(--text-main); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(emp.name)}</div>
-                            <div style="font-size: 11px; color: var(--text-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(mSub)}</div>
+                    <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;">
+                        <input type="checkbox" class="att-row-check att-row-item-check" data-emp-id="${empIdNum}" ${isRowSelected ? 'checked' : ''} onchange="toggleLiveRowSelect(${empIdNum}, this.checked)" aria-label="Select ${escapeHtml(emp.name)}">
+                        <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; ${nameClickAction ? 'cursor: pointer;' : ''}" ${nameClickAction ? `onclick="${nameClickAction}"` : ''}>
+                            ${avatarHtml}
+                            <div style="min-width: 0; flex: 1;">
+                                <div style="font-weight: 800; font-size: 13.5px; color: var(--text-main); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(emp.name)}</div>
+                                <div style="font-size: 11px; color: var(--text-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(mSub)}</div>
+                            </div>
                         </div>
                     </div>
                     <div style="flex-shrink: 0;">${statusBadge}</div>
@@ -1745,6 +1962,8 @@ function renderLiveAttendanceTable() {
             mobCards.appendChild(card);
         }
     });
+
+    updateLiveBulkBar();
 }
 
 async function refreshLiveAttendance() {
@@ -1818,6 +2037,12 @@ async function loadLiveAttendance(forceSync = false) {
     const targetDate = document.getElementById('attendance-board-date')?.value || new Date().toISOString().split('T')[0];
     const deptFilter = document.getElementById('live-att-dept-filter')?.value || 'all';
     const reqKey = `${targetDate}|${deptFilter}`;
+
+    // Clear selected rows only when switching date or department (keep selection across poller/verify refresh)
+    if (_lastLiveRosterSelectionContext && _lastLiveRosterSelectionContext !== reqKey) {
+        selectedLiveRosterIds.clear();
+    }
+    _lastLiveRosterSelectionContext = reqKey;
 
     // Deduplicate overlapping initial calls (DOMContentLoaded + navigateToTab)
     if (!forceSync) {

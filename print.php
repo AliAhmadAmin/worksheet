@@ -8,153 +8,237 @@ require_once __DIR__ . '/config/database.php';
 
 $pdo = getDbConnection();
 
-$empId = (int)($_GET['employee_id'] ?? 1);
-$date = $_GET['date'] ?? date('Y-m-d');
-
-// Fetch employee
-$stmt = $pdo->prepare("
-    SELECT e.*, d.name as department_name, t.name as team_name 
-    FROM employees e 
-    LEFT JOIN departments d ON e.department_id = d.id 
-    LEFT JOIN teams t ON e.team_id = t.id 
-    WHERE e.id = ?
-");
-$stmt->execute([$empId]);
-$employee = $stmt->fetch();
-
-if (!$employee) {
-    die("Employee not found.");
+// Parse date (supports POST or GET)
+$date = $_REQUEST['date'] ?? date('Y-m-d');
+if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+    $date = date('Y-m-d');
 }
 
-// Fetch sheet
-$sheetStmt = $pdo->prepare("SELECT * FROM daily_sheets WHERE employee_id = ? AND sheet_date = ?");
-$sheetStmt->execute([$empId, $date]);
-$sheet = $sheetStmt->fetch();
+// Parse single employee_id or bulk employee_ids (POST or GET)
+$rawIdsInput = $_REQUEST['employee_ids'] ?? null;
+$requestedEmpIds = [];
+$isBulkRequest = false;
 
-$entries = [];
-if ($sheet) {
-    $entriesStmt = $pdo->prepare("SELECT * FROM sheet_entries WHERE sheet_id = ? ORDER BY id ASC");
-    $entriesStmt->execute([$sheet['id']]);
-    $entries = $entriesStmt->fetchAll();
+if ($rawIdsInput !== null && $rawIdsInput !== '') {
+    $isBulkRequest = true;
+    if (is_array($rawIdsInput)) {
+        foreach ($rawIdsInput as $idVal) {
+            $idInt = (int)$idVal;
+            if ($idInt > 0) $requestedEmpIds[] = $idInt;
+        }
+    } else {
+        foreach (explode(',', (string)$rawIdsInput) as $idVal) {
+            $idInt = (int)trim($idVal);
+            if ($idInt > 0) $requestedEmpIds[] = $idInt;
+        }
+    }
+    $requestedEmpIds = array_values(array_unique($requestedEmpIds));
+} else {
+    $singleId = (int)($_GET['employee_id'] ?? 1);
+    if ($singleId > 0) $requestedEmpIds[] = $singleId;
 }
 
-// Fetch dynamic columns and HOD verification policy for this department
-$empDeptId = (int)($employee['department_id'] ?? 2);
-if ($empDeptId <= 0) $empDeptId = 2;
+if (empty($requestedEmpIds)) {
+    die("No employees specified for printing.");
+}
 
-$deptStmt = $pdo->prepare("SELECT * FROM departments WHERE id = ?");
-$deptStmt->execute([$empDeptId]);
-$department = $deptStmt->fetch() ?: [];
-
-$blockPrintBeforeHodCheck = (int)($department['block_print_before_hod_check'] ?? 0);
-$requireHodCheck = (int)($department['require_hod_sheet_check'] ?? 0);
-$isHodChecked = !empty($sheet['is_hod_checked']) ? 1 : 0;
-
-// Security check if printing is restricted for employees and inspectors until verified by HOD
-$sessionUserId = $_SESSION['user_id'] ?? 0;
+// Session user & permissions
+$sessionUserId = (int)($_SESSION['user_id'] ?? 0);
 $sessionUserRole = strtolower($_SESSION['role'] ?? 'employee');
+$sessionUserDeptId = (int)($_SESSION['department_id'] ?? 0);
 
 $canPrintUnverified = false;
 if ($sessionUserId > 0) {
     try {
-        $uStmt = $pdo->prepare("SELECT can_print_unverified_sheets FROM employees WHERE id = ?");
+        $uStmt = $pdo->prepare("SELECT can_print_unverified_sheets, department_id FROM employees WHERE id = ?");
         $uStmt->execute([$sessionUserId]);
-        $uRow = $uStmt->fetch();
-        $canPrintUnverified = !empty($uRow['can_print_unverified_sheets']);
+        $uRow = $uStmt->fetch(PDO::FETCH_ASSOC);
+        if ($uRow) {
+            $canPrintUnverified = !empty($uRow['can_print_unverified_sheets']);
+            if (!$sessionUserDeptId && !empty($uRow['department_id'])) {
+                $sessionUserDeptId = (int)$uRow['department_id'];
+            }
+        }
     } catch (Exception $e) {}
 }
 
+$isGlobalAdminPrint = in_array($sessionUserRole, ['super_admin', 'admin', 'hr']);
+$isHodPrint = ($sessionUserRole === 'hod');
 $isPrivilegedUser = in_array($sessionUserRole, ['super_admin', 'admin', 'hod']) || $canPrintUnverified;
 
-if (($blockPrintBeforeHodCheck || $requireHodCheck) && !$isHodChecked && !$isPrivilegedUser) {
-    ?>
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <title>Print Restricted - HOD Verification Required</title>
-        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
-    </head>
-    <body style="font-family: 'Plus Jakarta Sans', sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; background: #f8fafc; margin: 0;">
-        <div style="background: white; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 36px 32px; max-width: 480px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.06);">
-            <div style="width: 58px; height: 58px; background: rgba(239, 68, 68, 0.1); color: #ef4444; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 26px; margin: 0 auto 16px;">🔒</div>
-            <h2 style="font-size: 19px; font-weight: 800; color: #0f172a; margin: 0 0 10px 0;">HOD Verification Required</h2>
-            <p style="font-size: 13.5px; color: #64748b; line-height: 1.55; margin: 0 0 22px 0;">
-                Your department requires worksheets to be inspected and marked as <strong>"Verified"</strong> by the Head of Department (HOD) on the system before physical printing is enabled.
-            </p>
-            <button onclick="window.close()" style="background: #2563eb; color: white; border: none; padding: 9px 24px; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer;">Close Window</button>
-        </div>
-    </body>
-    </html>
-    <?php
-    exit;
+// Enforce HOD department scope in bulk mode
+$managedDeptIdsPrint = [];
+if ($isBulkRequest && $isHodPrint && !$isGlobalAdminPrint && function_exists('getHodManagedDepartmentIds')) {
+    $managedDeptIdsPrint = getHodManagedDepartmentIds($pdo, $sessionUserId, $sessionUserDeptId);
 }
 
-// Fetch HOD checker details
-$hodCheckerName = null;
-$isSubHodChecked = !empty($sheet['is_sub_hod_checked']) ? 1 : 0;
-$subHodCheckerName = '';
-$subHodCheckedFormatted = '';
-if ($isSubHodChecked && !empty($sheet['sub_hod_checked_by'])) {
-    $subHodStmt = $pdo->prepare("SELECT name, designation FROM employees WHERE id = ?");
-    $subHodStmt->execute([(int)$sheet['sub_hod_checked_by']]);
-    $subHodData = $subHodStmt->fetch();
-    if ($subHodData) {
-        $subHodCheckerName = $subHodData['name'];
-    }
-    $subHodCheckedFormatted = !empty($sheet['sub_hod_checked_at']) ? date('d-M-Y h:i A', strtotime($sheet['sub_hod_checked_at'])) : date('d-M-Y');
-}
-
-if ($isHodChecked && !empty($sheet['hod_checked_by'])) {
-    $hodStmt = $pdo->prepare("SELECT name, designation FROM employees WHERE id = ?");
-    $hodStmt->execute([(int)$sheet['hod_checked_by']]);
-    $hodData = $hodStmt->fetch();
-    if ($hodData) {
-        $hodCheckerName = $hodData['name'];
-    }
-}
-$hodCheckedFormatted = !empty($sheet['hod_checked_at']) ? date('d-M-Y h:i A', strtotime($sheet['hod_checked_at'])) : date('d-M-Y');
-
+// Prepared statements reused across all selected employees
+$empStmt = $pdo->prepare("
+    SELECT e.*, d.name as department_name, t.name as team_name
+    FROM employees e
+    LEFT JOIN departments d ON e.department_id = d.id
+    LEFT JOIN teams t ON e.team_id = t.id
+    WHERE e.id = ?
+");
+$sheetStmt = $pdo->prepare("SELECT * FROM daily_sheets WHERE employee_id = ? AND sheet_date = ?");
+$entriesStmt = $pdo->prepare("SELECT * FROM sheet_entries WHERE sheet_id = ? ORDER BY id ASC");
+$deptStmt = $pdo->prepare("SELECT * FROM departments WHERE id = ?");
+$checkerStmt = $pdo->prepare("SELECT name, designation FROM employees WHERE id = ?");
 $stmtCols = $pdo->prepare("
-    SELECT column_key, column_label, column_type 
-    FROM department_worksheet_columns 
-    WHERE department_id = ? AND is_visible = 1 
+    SELECT column_key, column_label, column_type
+    FROM department_worksheet_columns
+    WHERE department_id = ? AND is_visible = 1
     ORDER BY sort_order ASC, id ASC
 ");
-$stmtCols->execute([$empDeptId]);
-$printCols = $stmtCols->fetchAll(PDO::FETCH_ASSOC);
 
-if (empty($printCols)) {
-    $printCols = [
-        ['column_key' => 'time_slot', 'column_label' => 'Time Slot', 'column_type' => 'time'],
-        ['column_key' => 'content_type', 'column_label' => 'Content Type', 'column_type' => 'select'],
-        ['column_key' => 'department', 'column_label' => 'Department', 'column_type' => 'select'],
-        ['column_key' => 'link', 'column_label' => 'Link / URL', 'column_type' => 'link'],
-        ['column_key' => 'title', 'column_label' => 'Work Description / Title', 'column_type' => 'text']
+$deptCache = [];
+$colsCache = [];
+$checkerCache = [];
+$defaultCols = [
+    ['column_key' => 'time_slot', 'column_label' => 'Time Slot', 'column_type' => 'time'],
+    ['column_key' => 'content_type', 'column_label' => 'Content Type', 'column_type' => 'select'],
+    ['column_key' => 'department', 'column_label' => 'Department', 'column_type' => 'select'],
+    ['column_key' => 'link', 'column_label' => 'Link / URL', 'column_type' => 'link'],
+    ['column_key' => 'title', 'column_label' => 'Work Description / Title', 'column_type' => 'text']
+];
+
+$sheetsToRender = [];
+$skippedRestrictedCount = 0;
+
+foreach ($requestedEmpIds as $targetEmpId) {
+    $empStmt->execute([$targetEmpId]);
+    $empRow = $empStmt->fetch(PDO::FETCH_ASSOC);
+    if (!$empRow) continue;
+
+    // Enforce department scope for HOD in bulk mode
+    if ($isBulkRequest && $isHodPrint && !$isGlobalAdminPrint && !empty($managedDeptIdsPrint)) {
+        if (!in_array((int)($empRow['department_id'] ?? 0), $managedDeptIdsPrint, true)) {
+            continue;
+        }
+    }
+
+    $sheetStmt->execute([$targetEmpId, $date]);
+    $sheetRow = $sheetStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+
+    $empDeptId = (int)($empRow['department_id'] ?? 2);
+    if ($empDeptId <= 0) $empDeptId = 2;
+
+    if (!isset($deptCache[$empDeptId])) {
+        $deptStmt->execute([$empDeptId]);
+        $deptCache[$empDeptId] = $deptStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+    }
+    $deptRow = $deptCache[$empDeptId];
+
+    $blockPrintBeforeHodCheck = (int)($deptRow['block_print_before_hod_check'] ?? 0);
+    $requireHodCheck = (int)($deptRow['require_hod_sheet_check'] ?? 0);
+    $isHodChecked = !empty($sheetRow['is_hod_checked']) ? 1 : 0;
+
+    if (($blockPrintBeforeHodCheck || $requireHodCheck) && !$isHodChecked && !$isPrivilegedUser) {
+        if (!$isBulkRequest) {
+            ?>
+            <!DOCTYPE html>
+            <html lang="en">
+            <head>
+                <meta charset="UTF-8">
+                <title>Print Restricted - HOD Verification Required</title>
+                <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+            </head>
+            <body style="font-family: 'Plus Jakarta Sans', sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; background: #f8fafc; margin: 0;">
+                <div style="background: white; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 36px 32px; max-width: 480px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.06);">
+                    <div style="width: 58px; height: 58px; background: rgba(239, 68, 68, 0.1); color: #ef4444; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 26px; margin: 0 auto 16px;">🔒</div>
+                    <h2 style="font-size: 19px; font-weight: 800; color: #0f172a; margin: 0 0 10px 0;">HOD Verification Required</h2>
+                    <p style="font-size: 13.5px; color: #64748b; line-height: 1.55; margin: 0 0 22px 0;">
+                        Your department requires worksheets to be inspected and marked as <strong>"Verified"</strong> by the Head of Department (HOD) on the system before physical printing is enabled.
+                    </p>
+                    <button onclick="window.close()" style="background: #2563eb; color: white; border: none; padding: 9px 24px; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer;">Close Window</button>
+                </div>
+            </body>
+            </html>
+            <?php
+            exit;
+        }
+        $skippedRestrictedCount++;
+        continue;
+    }
+
+    $entriesList = [];
+    if ($sheetRow) {
+        $entriesStmt->execute([$sheetRow['id']]);
+        $entriesList = $entriesStmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    if (!isset($colsCache[$empDeptId])) {
+        $stmtCols->execute([$empDeptId]);
+        $fetchedCols = $stmtCols->fetchAll(PDO::FETCH_ASSOC);
+        $colsCache[$empDeptId] = !empty($fetchedCols) ? $fetchedCols : $defaultCols;
+    }
+
+    $isSubHodChecked = !empty($sheetRow['is_sub_hod_checked']) ? 1 : 0;
+    $subHodCheckerName = '';
+    if ($isSubHodChecked && !empty($sheetRow['sub_hod_checked_by'])) {
+        $subId = (int)$sheetRow['sub_hod_checked_by'];
+        if (!isset($checkerCache[$subId])) {
+            $checkerStmt->execute([$subId]);
+            $checkerCache[$subId] = $checkerStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        }
+        $subHodCheckerName = $checkerCache[$subId]['name'] ?? '';
+    }
+    $subHodCheckedFormatted = !empty($sheetRow['sub_hod_checked_at']) ? date('d-M-Y h:i A', strtotime($sheetRow['sub_hod_checked_at'])) : date('d-M-Y');
+
+    $hodCheckerName = '';
+    if ($isHodChecked && !empty($sheetRow['hod_checked_by'])) {
+        $hodId = (int)$sheetRow['hod_checked_by'];
+        if (!isset($checkerCache[$hodId])) {
+            $checkerStmt->execute([$hodId]);
+            $checkerCache[$hodId] = $checkerStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        }
+        $hodCheckerName = $checkerCache[$hodId]['name'] ?? '';
+    }
+    $hodCheckedFormatted = !empty($sheetRow['hod_checked_at']) ? date('d-M-Y h:i A', strtotime($sheetRow['hod_checked_at'])) : date('d-M-Y');
+
+    $entryCount = count($entriesList);
+    $sheetsToRender[] = [
+        'employee' => $empRow,
+        'sheet' => $sheetRow,
+        'entries' => $entriesList,
+        'department' => $deptRow,
+        'printCols' => $colsCache[$empDeptId],
+        'isHodChecked' => $isHodChecked,
+        'hodCheckerName' => $hodCheckerName,
+        'hodCheckedFormatted' => $hodCheckedFormatted,
+        'isSubHodChecked' => $isSubHodChecked,
+        'subHodCheckerName' => $subHodCheckerName,
+        'subHodCheckedFormatted' => $subHodCheckedFormatted,
+        'checkInTime' => $sheetRow['check_in_time'] ?? '--:--',
+        'checkOutTime' => $sheetRow['check_out_time'] ?? '--:--',
+        'totalDutyHours' => $sheetRow['total_duty_hours'] ?? '0:00:00',
+        'remarks' => $sheetRow['remarks'] ?? '',
+        'workSummary' => $sheetRow['work_summary'] ?? '',
+        'emptyRowsNeeded' => $entryCount < 8 ? (8 - $entryCount) : 0
     ];
+}
+
+if (empty($sheetsToRender)) {
+    die($skippedRestrictedCount > 0
+        ? "All selected worksheets require HOD verification before printing."
+        : "No matching employee worksheets found.");
 }
 
 // Format date header
 $sheetDateTime = strtotime($date);
 $formattedFullDate = date('l, d F Y', $sheetDateTime);
 $formattedShortDate = date('d-M-Y', $sheetDateTime);
-
-$checkInTime = $sheet['check_in_time'] ?? '--:--';
-$checkOutTime = $sheet['check_out_time'] ?? '--:--';
-$totalDutyHours = $sheet['total_duty_hours'] ?? '0:00:00';
-$remarks = $sheet['remarks'] ?? '';
-$workSummary = $sheet['work_summary'] ?? '';
-
-// Calibrated row count to guarantee 1 single page on standard A4
-$entryCount = count($entries);
-$emptyRowsNeeded = $entryCount < 8 ? (8 - $entryCount) : 0;
+$totalPages = count($sheetsToRender);
+$docTitle = $totalPages === 1
+    ? "Hourly Worksheet - {$sheetsToRender[0]['employee']['name']} ({$formattedShortDate})"
+    : "Bulk Worksheets ({$totalPages} Staff) - {$formattedShortDate}";
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hourly Worksheet - <?= htmlspecialchars($employee['name']) ?> (<?= htmlspecialchars($formattedShortDate) ?>)</title>
+    <title><?= htmlspecialchars($docTitle) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -646,24 +730,151 @@ $emptyRowsNeeded = $entryCount < 8 ? (8 - $entryCount) : 0;
             margin-top: 1px;
         }
 
+        .bulk-print-toolbar {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: #0f172a;
+            color: #f8fafc;
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
+        }
+        .bulk-print-toolbar-info {
+            font-size: 13px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .bulk-print-badge {
+            background: rgba(0, 179, 0, 0.2);
+            color: #4ade80;
+            border: 1px solid rgba(74, 222, 128, 0.35);
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 800;
+        }
+        .bulk-print-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .bulk-print-btn {
+            border: none;
+            border-radius: 8px;
+            padding: 7px 15px;
+            font-family: inherit;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .bulk-print-btn-primary {
+            background: #00b300;
+            color: #ffffff;
+        }
+        .bulk-print-btn-primary:hover {
+            background: #009400;
+        }
+        .bulk-print-btn-close {
+            background: rgba(255, 255, 255, 0.12);
+            color: #f8fafc;
+        }
+        .bulk-print-btn-close:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        body.is-bulk-print {
+            background: #e2e8f0;
+            padding-bottom: 28px;
+        }
+        body.is-bulk-print .sheet-page {
+            max-width: 210mm;
+            margin: 18px auto;
+            padding: 10mm 12mm;
+            box-shadow: 0 6px 24px rgba(15, 23, 42, 0.14);
+            border-radius: 4px;
+        }
+
         @media print {
-            html, body {
-                width: 100% !important;
-                height: 100% !important;
-                margin: 0 !important;
-                padding: 0 !important;
+            .bulk-print-toolbar {
+                display: none !important;
             }
 
-            .sheet-page {
+            html, body, body.is-bulk-print {
+                width: 100% !important;
+                height: auto !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+            }
+
+            .sheet-page,
+            body.is-bulk-print .sheet-page {
                 width: 100% !important;
                 max-width: 100% !important;
                 margin: 0 !important;
                 padding: 10mm 12mm !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                page-break-after: always;
+                break-after: page;
+            }
+
+            .sheet-page:last-of-type,
+            body.is-bulk-print .sheet-page:last-of-type {
+                page-break-after: auto;
+                break-after: auto;
             }
         }
     </style>
 </head>
-<body>
+<body class="<?= $totalPages > 1 ? 'is-bulk-print' : '' ?>">
+    <?php if ($totalPages > 1): ?>
+    <div class="bulk-print-toolbar">
+        <div class="bulk-print-toolbar-info">
+            <span>Discover Pakistan UHD TV — Bulk Worksheet Print</span>
+            <span class="bulk-print-badge"><?= $totalPages ?> Sheets · <?= htmlspecialchars($formattedShortDate) ?></span>
+            <?php if ($skippedRestrictedCount > 0): ?>
+                <span style="font-size: 11.5px; color: #fbbf24;">(<?= $skippedRestrictedCount ?> unverified skipped)</span>
+            <?php endif; ?>
+        </div>
+        <div class="bulk-print-actions">
+            <button type="button" class="bulk-print-btn bulk-print-btn-primary" onclick="window.print()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                <span>Print All (<?= $totalPages ?>)</span>
+            </button>
+            <button type="button" class="bulk-print-btn bulk-print-btn-close" onclick="window.close()">Close</button>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <?php foreach ($sheetsToRender as $sheetBundle):
+        $employee = $sheetBundle['employee'];
+        $sheet = $sheetBundle['sheet'];
+        $entries = $sheetBundle['entries'];
+        $department = $sheetBundle['department'];
+        $printCols = $sheetBundle['printCols'];
+        $isHodChecked = $sheetBundle['isHodChecked'];
+        $hodCheckerName = $sheetBundle['hodCheckerName'];
+        $hodCheckedFormatted = $sheetBundle['hodCheckedFormatted'];
+        $isSubHodChecked = $sheetBundle['isSubHodChecked'];
+        $subHodCheckerName = $sheetBundle['subHodCheckerName'];
+        $subHodCheckedFormatted = $sheetBundle['subHodCheckedFormatted'];
+        $checkInTime = $sheetBundle['checkInTime'];
+        $checkOutTime = $sheetBundle['checkOutTime'];
+        $totalDutyHours = $sheetBundle['totalDutyHours'];
+        $remarks = $sheetBundle['remarks'];
+        $workSummary = $sheetBundle['workSummary'];
+        $emptyRowsNeeded = $sheetBundle['emptyRowsNeeded'];
+    ?>
     <div class="sheet-page">
         <!-- Corporate Header Banner with Logo -->
         <header class="doc-header">
@@ -915,6 +1126,7 @@ $emptyRowsNeeded = $entryCount < 8 ? (8 - $entryCount) : 0;
             <?php endif; ?>
         </footer>
     </div>
+    <?php endforeach; ?>
 
     <!-- Direct Print Trigger (Only when opened directly, to avoid double-firing when loaded via iframe) -->
     <script>
@@ -922,7 +1134,7 @@ $emptyRowsNeeded = $entryCount < 8 ? (8 - $entryCount) : 0;
             window.addEventListener('load', function() {
                 setTimeout(function() {
                     window.print();
-                }, 200);
+                }, 250);
             });
         }
     </script>
