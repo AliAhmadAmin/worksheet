@@ -45,11 +45,15 @@ if (in_array($action, ['list', 'get', 'badge_count'], true) && session_status() 
 
 switch ($action) {
     case 'badge_count':
-        $pendingDocCount = (int)$pdo->query("
-            SELECT COALESCE(SUM(CASE WHEN (youtube_url IS NULL OR youtube_url = '') OR (facebook_url IS NULL OR facebook_url = '') THEN 1 ELSE 0 END), 0)
-            FROM documentaries
-        ")->fetchColumn();
-        echo json_encode(['success' => true, 'pending_digital_count' => $pendingDocCount]);
+        try {
+            $pendingDocCount = (int)$pdo->query("
+                SELECT COALESCE(SUM(CASE WHEN (youtube_url IS NULL OR TRIM(youtube_url) = '') OR (facebook_url IS NULL OR TRIM(facebook_url) = '') THEN 1 ELSE 0 END), 0)
+                FROM documentaries
+            ")->fetchColumn();
+            echo json_encode(['success' => true, 'pending_digital_count' => $pendingDocCount]);
+        } catch (Throwable $e) {
+            echo json_encode(['success' => true, 'pending_digital_count' => 0]);
+        }
         break;
 
     case 'list':

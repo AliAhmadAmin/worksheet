@@ -483,19 +483,23 @@ function autoRollOverProgram($pdo, $progId, $currentUserId) {
 
 switch ($action) {
     case 'badge_count':
-        $bWhere = [
-            "COALESCE(p.is_locked, 0) = 0",
-            "COALESCE(p.status, 'pending') != 'completed'",
-            "(SELECT COUNT(*) FROM digital_program_stages s WHERE s.program_id = p.id AND s.status IN ('done', 'approved')) < 13"
-        ];
-        $bParams = [];
-        if (!$isHod) {
-            $bWhere[] = "(p.anchor_id = ? OR p.producer_id = ? OR p.cameraman_id = ? OR p.id IN (SELECT program_id FROM digital_program_editors WHERE employee_id = ?))";
-            array_push($bParams, $currentUserId, $currentUserId, $currentUserId, $currentUserId);
+        try {
+            $bWhere = [
+                "COALESCE(p.is_locked, 0) = 0",
+                "COALESCE(p.status, 'pending') != 'completed'",
+                "(SELECT COUNT(*) FROM program_stage_progress s WHERE s.program_id = p.id AND s.status IN ('done', 'approved')) < 13"
+            ];
+            $bParams = [];
+            if (!$isHod) {
+                $bWhere[] = "(p.anchor_id = ? OR p.producer_id = ? OR p.cameraman_id = ? OR p.id IN (SELECT program_id FROM digital_program_editors WHERE employee_id = ?))";
+                array_push($bParams, $currentUserId, $currentUserId, $currentUserId, $currentUserId);
+            }
+            $stmtCnt = $pdo->prepare("SELECT COUNT(*) FROM digital_fresh_programs p WHERE " . implode(' AND ', $bWhere));
+            $stmtCnt->execute($bParams);
+            echo json_encode(['success' => true, 'active_count' => (int)$stmtCnt->fetchColumn()]);
+        } catch (Throwable $e) {
+            echo json_encode(['success' => true, 'active_count' => 0]);
         }
-        $stmtCnt = $pdo->prepare("SELECT COUNT(*) FROM digital_fresh_programs p WHERE " . implode(' AND ', $bWhere));
-        $stmtCnt->execute($bParams);
-        echo json_encode(['success' => true, 'active_count' => (int)$stmtCnt->fetchColumn()]);
         break;
 
     case 'list':
