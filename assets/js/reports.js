@@ -1360,9 +1360,20 @@ function isLiveEmpWorksheetRequired(emp) {
     return emp.requires_worksheet != 0 && emp.requires_worksheet !== '0' && emp.sheet_status !== 'not_required';
 }
 
+function hasLiveEmpPrintableSheet(emp) {
+    if (!isLiveEmpWorksheetRequired(emp)) return false;
+    return !!(
+        emp.check_in_time ||
+        parseInt(emp.total_entries || 0, 10) > 0 ||
+        emp.is_hod_checked == 1 ||
+        emp.is_hod_checked === '1' ||
+        ['working', 'checked_out', 'missing_out'].includes(emp.status)
+    );
+}
+
 function toggleLiveSelectAll(checked) {
     (lastRenderedLiveRosterEmployees || []).forEach(emp => {
-        if (!isLiveEmpWorksheetRequired(emp)) return;
+        if (!hasLiveEmpPrintableSheet(emp)) return;
         const id = parseInt(emp.employee_id || emp.id, 10);
         if (!id) return;
         if (checked) {
@@ -1385,10 +1396,9 @@ function selectLivePresentOnly() {
     selectedLiveRosterIds.clear();
     let count = 0;
     (lastRenderedLiveRosterEmployees || []).forEach(emp => {
-        if (!isLiveEmpWorksheetRequired(emp)) return;
+        if (!hasLiveEmpPrintableSheet(emp)) return;
         const id = parseInt(emp.employee_id || emp.id, 10);
-        const hasActivity = !!(emp.check_in_time || parseInt(emp.total_entries || 0, 10) > 0 || ['working', 'checked_out', 'missing_out'].includes(emp.status));
-        if (id && hasActivity) {
+        if (id) {
             selectedLiveRosterIds.add(id);
             count++;
         }
@@ -1423,7 +1433,7 @@ function updateLiveBulkBar() {
     const selectAllCb = document.getElementById('live-att-select-all');
 
     const visibleIds = (lastRenderedLiveRosterEmployees || [])
-        .filter(e => isLiveEmpWorksheetRequired(e))
+        .filter(e => hasLiveEmpPrintableSheet(e))
         .map(e => parseInt(e.employee_id || e.id, 10))
         .filter(Boolean);
     const totalSelected = selectedLiveRosterIds.size;
@@ -1743,10 +1753,13 @@ function renderLiveAttendanceTable() {
 
         let sheetBadge = '';
         const needsWorksheet = isLiveEmpWorksheetRequired(emp);
+        const hasSheetActivity = hasLiveEmpPrintableSheet(emp);
         const isHodChecked = (emp.is_hod_checked == 1 || emp.is_hod_checked === '1');
 
         if (!needsWorksheet) {
             sheetBadge = `<span style="color: var(--text-dim); font-size: 11px; opacity: 0.65; white-space: nowrap;" title="Daily worksheet not required (Roster-only / Management)">—</span>`;
+        } else if (!hasSheetActivity) {
+            sheetBadge = `<span style="color: var(--text-dim); font-size: 11px; opacity: 0.72; white-space: nowrap;" title="No check-in or worksheet entries recorded for this date">No Sheet</span>`;
         } else if (isHodChecked) {
             sheetBadge = `<span class="badge badge-hod-checked" title="Verified by HOD at ${escapeHtml(emp.hod_checked_at || '')}">✅ Verified</span>`;
         } else if (emp.status === 'missing_out') {
@@ -1756,7 +1769,7 @@ function renderLiveAttendanceTable() {
         } else if (emp.status === 'working' || emp.check_in_time) {
             sheetBadge = `<span style="color: var(--text-muted); font-size: 11px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;" title="Working / On Duty">📝 In Progress</span>`;
         } else {
-            sheetBadge = `<span style="color: var(--text-dim); font-size: 11px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;">⚪ Pending Verify</span>`;
+            sheetBadge = `<span style="color: var(--text-muted); font-size: 11px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;" title="Entries logged remotely without check-in">📝 Logged</span>`;
         }
 
         const sheetStatusTd = showHodCheck ? `<td class="att-col-sheet">${sheetBadge}</td>` : '';
@@ -1818,14 +1831,14 @@ function renderLiveAttendanceTable() {
 
         const nameClickAction = isSuperOrHr
             ? `openEmployeeDetailedAttendance(${emp.employee_id}, '${targetDate}')`
-            : ((canInspect && needsWorksheet) ? `inspectEmployeeWorksheet(${emp.employee_id}, '${targetDate}')` : '');
+            : ((canInspect && hasSheetActivity) ? `inspectEmployeeWorksheet(${emp.employee_id}, '${targetDate}')` : '');
         const nameClickTitle = isSuperOrHr
             ? `Click to view ${escapeHtml(emp.name)}'s Detailed Attendance & Timesheet`
-            : ((canInspect && needsWorksheet) ? `Click to inspect ${escapeHtml(emp.name)}'s worksheet` : '');
+            : ((canInspect && hasSheetActivity) ? `Click to inspect ${escapeHtml(emp.name)}'s worksheet` : '');
 
         const empIdNum = parseInt(emp.employee_id || emp.id, 10);
-        const isRowSelected = needsWorksheet && selectedLiveRosterIds.has(empIdNum);
-        if (!needsWorksheet && selectedLiveRosterIds.has(empIdNum)) {
+        const isRowSelected = hasSheetActivity && selectedLiveRosterIds.has(empIdNum);
+        if (!hasSheetActivity && selectedLiveRosterIds.has(empIdNum)) {
             selectedLiveRosterIds.delete(empIdNum);
         }
         tr.dataset.liveEmpId = empIdNum;
@@ -1838,13 +1851,13 @@ function renderLiveAttendanceTable() {
         );
 
         const actionsBtnsHtml = `
-            ${(canInspect && needsWorksheet) ? `
+            ${(canInspect && hasSheetActivity) ? `
                 <button type="button" class="att-act-btn att-act-inspect" onclick="inspectEmployeeWorksheet(${emp.employee_id}, '${targetDate}')" title="Inspect & Verify Worksheet">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                     <span>Inspect</span>
                 </button>
             ` : ''}
-            ${(canInspect && needsWorksheet) ? `
+            ${(canInspect && hasSheetActivity) ? `
                 <button type="button" class="att-act-btn att-act-print" ${canPrintDirect ? `onclick="printSingleLiveSheet(${emp.employee_id}, '${targetDate}')" title="Print Worksheet"` : 'disabled title="Requires HOD Verification before printing"'} aria-label="Print Worksheet">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                 </button>
@@ -1874,9 +1887,9 @@ function renderLiveAttendanceTable() {
                 </td>
             `;
 
-        const rowCheckboxHtml = needsWorksheet
+        const rowCheckboxHtml = hasSheetActivity
             ? `<input type="checkbox" class="att-row-check att-row-item-check" data-emp-id="${empIdNum}" ${isRowSelected ? 'checked' : ''} onchange="toggleLiveRowSelect(${empIdNum}, this.checked)" aria-label="Select ${escapeHtml(emp.name)}">`
-            : `<input type="checkbox" class="att-row-check att-row-item-check" disabled style="opacity: 0.28; cursor: not-allowed;" title="Daily worksheet not required" aria-label="No worksheet">`;
+            : `<input type="checkbox" class="att-row-check att-row-item-check" disabled style="opacity: 0.28; cursor: not-allowed;" title="${needsWorksheet ? 'No worksheet for this date' : 'Daily worksheet not required'}" aria-label="No worksheet">`;
 
         tr.innerHTML = `
             <td class="att-sel-col">
@@ -1918,7 +1931,7 @@ function renderLiveAttendanceTable() {
             card.innerHTML = `
                 <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;">
                     <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;">
-                        ${needsWorksheet ? rowCheckboxHtml : ''}
+                        ${hasSheetActivity ? rowCheckboxHtml : ''}
                         <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; ${nameClickAction ? 'cursor: pointer;' : ''}" ${nameClickAction ? `onclick="${nameClickAction}"` : ''}>
                             ${avatarHtml}
                             <div style="min-width: 0; flex: 1;">
