@@ -1355,8 +1355,14 @@ function toggleLiveRowSelect(empId, checked) {
     updateLiveBulkBar();
 }
 
+function isLiveEmpWorksheetRequired(emp) {
+    if (!emp) return false;
+    return emp.requires_worksheet != 0 && emp.requires_worksheet !== '0' && emp.sheet_status !== 'not_required';
+}
+
 function toggleLiveSelectAll(checked) {
     (lastRenderedLiveRosterEmployees || []).forEach(emp => {
+        if (!isLiveEmpWorksheetRequired(emp)) return;
         const id = parseInt(emp.employee_id || emp.id, 10);
         if (!id) return;
         if (checked) {
@@ -1365,7 +1371,7 @@ function toggleLiveSelectAll(checked) {
             selectedLiveRosterIds.delete(id);
         }
     });
-    document.querySelectorAll('.att-row-item-check').forEach(cb => {
+    document.querySelectorAll('.att-row-item-check:not(:disabled)').forEach(cb => {
         const id = parseInt(cb.dataset.empId, 10);
         const isSel = selectedLiveRosterIds.has(id);
         cb.checked = isSel;
@@ -1379,6 +1385,7 @@ function selectLivePresentOnly() {
     selectedLiveRosterIds.clear();
     let count = 0;
     (lastRenderedLiveRosterEmployees || []).forEach(emp => {
+        if (!isLiveEmpWorksheetRequired(emp)) return;
         const id = parseInt(emp.employee_id || emp.id, 10);
         const hasActivity = !!(emp.check_in_time || parseInt(emp.total_entries || 0, 10) > 0 || ['working', 'checked_out', 'missing_out'].includes(emp.status));
         if (id && hasActivity) {
@@ -1386,7 +1393,7 @@ function selectLivePresentOnly() {
             count++;
         }
     });
-    document.querySelectorAll('.att-row-item-check').forEach(cb => {
+    document.querySelectorAll('.att-row-item-check:not(:disabled)').forEach(cb => {
         const id = parseInt(cb.dataset.empId, 10);
         const isSel = selectedLiveRosterIds.has(id);
         cb.checked = isSel;
@@ -1395,7 +1402,7 @@ function selectLivePresentOnly() {
     });
     updateLiveBulkBar();
     if (count === 0) {
-        showToast('No present / active staff found in the current view.', 'info');
+        showToast('No present worksheet staff found in the current view.', 'info');
     }
 }
 
@@ -1413,10 +1420,12 @@ function updateLiveBulkBar() {
     const bar = document.getElementById('live-roster-bulk-bar');
     const countPill = document.getElementById('live-bulk-count-pill');
     const printLbl = document.getElementById('live-bulk-print-label');
-    const verifyBtn = document.getElementById('btn-live-bulk-verify');
     const selectAllCb = document.getElementById('live-att-select-all');
 
-    const visibleIds = (lastRenderedLiveRosterEmployees || []).map(e => parseInt(e.employee_id || e.id, 10)).filter(Boolean);
+    const visibleIds = (lastRenderedLiveRosterEmployees || [])
+        .filter(e => isLiveEmpWorksheetRequired(e))
+        .map(e => parseInt(e.employee_id || e.id, 10))
+        .filter(Boolean);
     const totalSelected = selectedLiveRosterIds.size;
     const visibleSelectedCount = visibleIds.filter(id => selectedLiveRosterIds.has(id)).length;
 
@@ -1433,10 +1442,6 @@ function updateLiveBulkBar() {
     }
     if (printLbl) {
         printLbl.textContent = `Print Selected (${totalSelected})`;
-    }
-    if (verifyBtn) {
-        const canBulkVerify = AppState.currentUser && ['super_admin', 'admin', 'hod'].includes((AppState.currentUser.role || '').toLowerCase());
-        verifyBtn.style.display = canBulkVerify ? 'inline-flex' : 'none';
     }
 }
 
@@ -1488,48 +1493,6 @@ function bulkPrintSelectedSheets() {
     document.body.appendChild(form);
     form.submit();
     document.body.removeChild(form);
-}
-
-async function bulkVerifySelectedSheets() {
-    if (selectedLiveRosterIds.size === 0) {
-        showToast('Please select at least one employee to verify.', 'warning');
-        return;
-    }
-    const targetDate = document.getElementById('attendance-board-date')?.value || new Date().toISOString().split('T')[0];
-    const btn = document.getElementById('btn-live-bulk-verify');
-    const origHtml = btn ? btn.innerHTML : '';
-    if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<span>Verifying...</span>';
-    }
-
-    try {
-        const res = await fetch('api/sheets.php', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                action: 'bulk_hod_check',
-                employee_ids: Array.from(selectedLiveRosterIds),
-                date: targetDate,
-                is_checked: 1
-            })
-        });
-        const data = await res.json();
-        if (data.success) {
-            showToast(data.message || 'Selected worksheets verified.', 'success');
-            await loadLiveAttendance(false);
-        } else {
-            showToast(data.message || 'Could not verify selected worksheets.', 'error');
-        }
-    } catch (err) {
-        console.error('Bulk verify error:', err);
-        showToast('Network error while verifying worksheets.', 'error');
-    } finally {
-        if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = origHtml;
-        }
-    }
 }
 
 function handleLiveRosterSortChange(val) {
@@ -1644,9 +1607,9 @@ function renderLiveAttendanceTable() {
     } else if (currentLiveAttendanceFilter === 'late') {
         filteredEmployees = filteredEmployees.filter(e => (e.is_late == 1 && !e.late_excused && e.check_in_time));
     } else if (currentLiveAttendanceFilter === 'checked') {
-        filteredEmployees = filteredEmployees.filter(e => (e.is_hod_checked == 1 || e.sheet_status === 'checked'));
+        filteredEmployees = filteredEmployees.filter(e => isLiveEmpWorksheetRequired(e) && (e.is_hod_checked == 1 || e.sheet_status === 'checked'));
     } else if (currentLiveAttendanceFilter === 'pending') {
-        filteredEmployees = filteredEmployees.filter(e => (e.sheet_status === 'pending' || (e.status === 'checked_out' && !e.is_hod_checked)));
+        filteredEmployees = filteredEmployees.filter(e => isLiveEmpWorksheetRequired(e) && (e.sheet_status === 'pending' || (e.status === 'checked_out' && !e.is_hod_checked)));
     }
 
     // Search Filter by Name, Employee Code, Designation, Department
@@ -1689,7 +1652,7 @@ function renderLiveAttendanceTable() {
     if (mobCards) mobCards.innerHTML = '';
     if (filteredEmployees.length === 0) {
         updateLiveBulkBar();
-        const colSpan = showHodCheck ? 9 : 8;
+        const colSpan = showHodCheck ? 8 : 7;
         const filterNames = {
             'all': 'All Staff',
             'working': 'On Duty',
@@ -1777,9 +1740,12 @@ function renderLiveAttendanceTable() {
         }
 
         let sheetBadge = '';
+        const needsWorksheet = isLiveEmpWorksheetRequired(emp);
         const isHodChecked = (emp.is_hod_checked == 1 || emp.is_hod_checked === '1');
 
-        if (isHodChecked) {
+        if (!needsWorksheet) {
+            sheetBadge = `<span style="color: var(--text-dim); font-size: 11px; opacity: 0.65; white-space: nowrap;" title="Daily worksheet not required (Roster-only / Management)">—</span>`;
+        } else if (isHodChecked) {
             sheetBadge = `<span class="badge badge-hod-checked" title="Verified by HOD at ${escapeHtml(emp.hod_checked_at || '')}">✅ Verified</span>`;
         } else if (emp.status === 'missing_out') {
             sheetBadge = `<span class="badge" style="background: rgba(239, 68, 68, 0.1); color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.3); font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 12px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;" title="Shift unclosed (missing checkout). Requires HOD/Admin review.">⚠️ Unclosed Shift</span>`;
@@ -1791,7 +1757,7 @@ function renderLiveAttendanceTable() {
             sheetBadge = `<span style="color: var(--text-dim); font-size: 11px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;">⚪ Pending Verify</span>`;
         }
 
-        const sheetStatusTd = showHodCheck ? `<td class="att-col-tight">${sheetBadge}</td>` : '';
+        const sheetStatusTd = showHodCheck ? `<td class="att-col-sheet">${sheetBadge}</td>` : '';
 
         const avatarHtml = emp.avatar
             ? `<img src="${escapeHtml(emp.avatar)}" style="width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" alt="${escapeHtml(emp.name)}" onerror="this.outerHTML='<div class=\\'user-avatar\\' style=\\'width: 30px; height: 30px; font-size: 11px;\\'>${escapeHtml(emp.name.charAt(0).toUpperCase())}</div>';">`
@@ -1850,13 +1816,16 @@ function renderLiveAttendanceTable() {
 
         const nameClickAction = isSuperOrHr
             ? `openEmployeeDetailedAttendance(${emp.employee_id}, '${targetDate}')`
-            : (canInspect ? `inspectEmployeeWorksheet(${emp.employee_id}, '${targetDate}')` : '');
+            : ((canInspect && needsWorksheet) ? `inspectEmployeeWorksheet(${emp.employee_id}, '${targetDate}')` : '');
         const nameClickTitle = isSuperOrHr
             ? `Click to view ${escapeHtml(emp.name)}'s Detailed Attendance & Timesheet`
-            : (canInspect ? `Click to inspect ${escapeHtml(emp.name)}'s worksheet` : '');
+            : ((canInspect && needsWorksheet) ? `Click to inspect ${escapeHtml(emp.name)}'s worksheet` : '');
 
         const empIdNum = parseInt(emp.employee_id || emp.id, 10);
-        const isRowSelected = selectedLiveRosterIds.has(empIdNum);
+        const isRowSelected = needsWorksheet && selectedLiveRosterIds.has(empIdNum);
+        if (!needsWorksheet && selectedLiveRosterIds.has(empIdNum)) {
+            selectedLiveRosterIds.delete(empIdNum);
+        }
         tr.dataset.liveEmpId = empIdNum;
         if (isRowSelected) tr.classList.add('att-row-selected');
 
@@ -1867,13 +1836,13 @@ function renderLiveAttendanceTable() {
         );
 
         const actionsBtnsHtml = `
-            ${canInspect ? `
+            ${(canInspect && needsWorksheet) ? `
                 <button type="button" class="att-act-btn att-act-inspect" onclick="inspectEmployeeWorksheet(${emp.employee_id}, '${targetDate}')" title="Inspect & Verify Worksheet">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                     <span>Inspect</span>
                 </button>
             ` : ''}
-            ${canInspect ? `
+            ${(canInspect && needsWorksheet) ? `
                 <button type="button" class="att-act-btn att-act-print" ${canPrintDirect ? `onclick="printSingleLiveSheet(${emp.employee_id}, '${targetDate}')" title="Print Worksheet"` : 'disabled title="Requires HOD Verification before printing"'} aria-label="Print Worksheet">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                 </button>
@@ -1886,9 +1855,30 @@ function renderLiveAttendanceTable() {
             ` : ''}
         `;
 
+        const outAndDutyTds = (emp.status === 'checked_out' && emp.check_out_time)
+            ? `
+                <td class="att-col-out">
+                    <div class="att-time-stack">
+                        <code style="font-size: 12px; font-weight: 700; color: #3b82f6; line-height: 1.2;">${escapeHtml(emp.check_out_time)}</code>
+                        ${partialPill ? `<div class="att-time-badges">${partialPill}</div>` : ''}
+                        ${sourcesOutBadge}
+                    </div>
+                </td>
+                <td class="att-col-hrs">${dutyDisplay}</td>
+            `
+            : `
+                <td colspan="2" class="att-col-merged">
+                    ${statusBadge}
+                </td>
+            `;
+
+        const rowCheckboxHtml = needsWorksheet
+            ? `<input type="checkbox" class="att-row-check att-row-item-check" data-emp-id="${empIdNum}" ${isRowSelected ? 'checked' : ''} onchange="toggleLiveRowSelect(${empIdNum}, this.checked)" aria-label="Select ${escapeHtml(emp.name)}">`
+            : `<input type="checkbox" class="att-row-check att-row-item-check" disabled style="opacity: 0.28; cursor: not-allowed;" title="Daily worksheet not required" aria-label="No worksheet">`;
+
         tr.innerHTML = `
             <td class="att-sel-col">
-                <input type="checkbox" class="att-row-check att-row-item-check" data-emp-id="${empIdNum}" ${isRowSelected ? 'checked' : ''} onchange="toggleLiveRowSelect(${empIdNum}, this.checked)" aria-label="Select ${escapeHtml(emp.name)}">
+                ${rowCheckboxHtml}
             </td>
             <td class="att-col-emp">
                 <div style="display: flex; align-items: center; gap: 8px; min-width: 0; ${nameClickAction ? 'cursor: pointer;' : ''}" ${nameClickAction ? `onclick="${nameClickAction}"` : ''} title="${nameClickTitle}">
@@ -1900,19 +1890,14 @@ function renderLiveAttendanceTable() {
                 </div>
             </td>
             <td class="att-col-dept"><span class="user-role-tag att-dept-pill" title="${escapeHtml(emp.department_name || 'Digital')}">${escapeHtml(emp.department_name || 'Digital')}</span></td>
-            <td class="att-col-tight">
+            <td class="att-col-in">
                 <div class="att-time-stack">
                     <code style="font-size: 12px; font-weight: 700; color: ${emp.check_in_time ? '#10b981' : 'var(--text-dim)'}; line-height: 1.2;">${escapeHtml(emp.check_in_time || '-')}</code>
                     ${(lateBadge || overnightBadge) ? `<div class="att-time-badges">${lateBadge}${overnightBadge}</div>` : ''}
                     ${sourcesInBadge}
                 </div>
             </td>
-            <td class="att-col-tight">
-                <div>${outDisplay}</div>
-                ${sourcesOutBadge}
-            </td>
-            <td class="att-col-tight">${dutyDisplay}</td>
-            <td class="att-col-tight">${statusBadge}</td>
+            ${outAndDutyTds}
             ${sheetStatusTd}
             <td class="att-col-act">
                 <div style="display: flex; align-items: center; justify-content: flex-end; gap: 5px;">
@@ -1931,7 +1916,7 @@ function renderLiveAttendanceTable() {
             card.innerHTML = `
                 <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;">
                     <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;">
-                        <input type="checkbox" class="att-row-check att-row-item-check" data-emp-id="${empIdNum}" ${isRowSelected ? 'checked' : ''} onchange="toggleLiveRowSelect(${empIdNum}, this.checked)" aria-label="Select ${escapeHtml(emp.name)}">
+                        ${needsWorksheet ? rowCheckboxHtml : ''}
                         <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; ${nameClickAction ? 'cursor: pointer;' : ''}" ${nameClickAction ? `onclick="${nameClickAction}"` : ''}>
                             ${avatarHtml}
                             <div style="min-width: 0; flex: 1;">

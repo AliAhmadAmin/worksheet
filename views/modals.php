@@ -857,7 +857,7 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                             </div>
                             <div class="form-group" id="add-emp-role-group">
                                 <label class="form-label">System Role & Access</label>
-                                <select id="add-emp-role" class="input-control" style="font-weight: 600;">
+                                <select id="add-emp-role" class="input-control" style="font-weight: 600;" onchange="syncWorksheetToggleForRole('add', this.value)">
                                     <option value="employee" selected>👤 Staff Member</option>
                                     <option value="super_admin">👑 Super Admin</option>
                                     <option value="hr">👥 HR Manager</option>
@@ -891,6 +891,13 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                         </button>
                                     </div>
                                 </div>
+                            </div>
+                            <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--bg-card); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                                <label for="add-emp-requires-worksheet" style="cursor: pointer; margin: 0; user-select: none;">
+                                    <span style="display: block; font-size: 12.5px; font-weight: 700; color: var(--text-main);">Daily Worksheet Required</span>
+                                    <span style="display: block; font-size: 11px; color: var(--text-muted); margin-top: 1px;">Uncheck for HODs, managers, or staff who don't submit daily worksheets.</span>
+                                </label>
+                                <input type="checkbox" id="add-emp-requires-worksheet" checked style="width: 17px; height: 17px; cursor: pointer; accent-color: var(--primary); flex-shrink: 0;">
                             </div>
                         </div>
                     </div>
@@ -1150,7 +1157,7 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                             </div>
                             <div class="form-group" id="edit-emp-role-group">
                                 <label class="form-label">System Role & Access</label>
-                                <select id="edit-emp-role" class="input-control" style="font-weight: 600;">
+                                <select id="edit-emp-role" class="input-control" style="font-weight: 600;" onchange="syncWorksheetToggleForRole('edit', this.value)">
                                     <option value="employee">👤 Staff Member</option>
                                     <option value="super_admin">👑 Super Admin</option>
                                     <option value="hr">👥 HR Manager</option>
@@ -1184,6 +1191,13 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                         </button>
                                     </div>
                                 </div>
+                            </div>
+                            <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--bg-card); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                                <label for="edit-emp-requires-worksheet" style="cursor: pointer; margin: 0; user-select: none;">
+                                    <span style="display: block; font-size: 12.5px; font-weight: 700; color: var(--text-main);">Daily Worksheet Required</span>
+                                    <span style="display: block; font-size: 11px; color: var(--text-muted); margin-top: 1px;">Uncheck for HODs, managers, or staff who don't submit daily worksheets.</span>
+                                </label>
+                                <input type="checkbox" id="edit-emp-requires-worksheet" checked style="width: 17px; height: 17px; cursor: pointer; accent-color: var(--primary); flex-shrink: 0;">
                             </div>
                         </div>
                     </div>

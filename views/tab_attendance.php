@@ -636,10 +636,6 @@ try {
                             <button type="button" class="att-bulk-link-btn att-bulk-clear" onclick="clearLiveRosterSelection()">Clear</button>
                         </div>
                         <div class="att-bulk-right">
-                            <button type="button" id="btn-live-bulk-verify" class="att-act-btn att-act-verify" onclick="bulkVerifySelectedSheets()" title="Mark selected worksheets as Verified by HOD">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                                <span>Verify Selected</span>
-                            </button>
                             <button type="button" id="btn-live-bulk-print" class="emp-primary-btn att-bulk-print-btn" onclick="bulkPrintSelectedSheets()" title="Print all selected worksheets in one combined A4 document">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                                 <span id="live-bulk-print-label">Print Selected</span>
@@ -657,20 +653,19 @@ try {
                                     </th>
                                     <th class="att-col-emp">Employee Name</th>
                                     <th class="att-col-dept">Department</th>
-                                    <th class="att-col-tight">Check In</th>
-                                    <th class="att-col-tight">Check Out</th>
-                                    <th class="att-col-tight">Duty Hours</th>
-                                    <th class="att-col-tight">Attendance</th>
-                                    <th id="th-live-sheet-status" class="att-col-tight">Sheet Status</th>
+                                    <th class="att-col-in">Check In</th>
+                                    <th class="att-col-out">Check Out</th>
+                                    <th class="att-col-hrs">Duty Hours</th>
+                                    <th id="th-live-sheet-status" class="att-col-sheet">Sheet Status</th>
                                     <th class="att-col-act">Action</th>
                                 </tr>
                             </thead>
                             <tbody id="live-attendance-tbody">
-                                <tr class="ws-skel-row"><td colspan="9"><div class="ws-skel-bar"></div></td></tr>
-                                <tr class="ws-skel-row"><td colspan="9"><div class="ws-skel-bar" style="width: 92%;"></div></td></tr>
-                                <tr class="ws-skel-row"><td colspan="9"><div class="ws-skel-bar" style="width: 86%;"></div></td></tr>
-                                <tr class="ws-skel-row"><td colspan="9"><div class="ws-skel-bar" style="width: 95%;"></div></td></tr>
-                                <tr class="ws-skel-row"><td colspan="9"><div class="ws-skel-bar" style="width: 78%;"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="8"><div class="ws-skel-bar"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="8"><div class="ws-skel-bar" style="width: 92%;"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="8"><div class="ws-skel-bar" style="width: 86%;"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="8"><div class="ws-skel-bar" style="width: 95%;"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="8"><div class="ws-skel-bar" style="width: 78%;"></div></td></tr>
                             </tbody>
                         </table>
                     </div>

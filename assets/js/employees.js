@@ -1681,6 +1681,13 @@ function filterModalTeamsByDepartment(deptId, teamSelectId, selectedTeamId) {
 // LOGIN CREDENTIALS TOGGLE HELPER
 // ==========================================
 
+function syncWorksheetToggleForRole(prefix, roleVal) {
+    const chk = document.getElementById(`${prefix}-emp-requires-worksheet`);
+    if (!chk) return;
+    const nonSheetRoles = ['super_admin', 'admin', 'hr', 'it_admin', 'hod'];
+    chk.checked = !nonSheetRoles.includes(String(roleVal || 'employee').toLowerCase());
+}
+
 function toggleLoginCredentialsSection(prefix, isEnabled) {
     const fields = document.getElementById(`${prefix}-emp-login-fields`);
     const notice = document.getElementById(`${prefix}-emp-no-login-notice`);
@@ -1688,6 +1695,7 @@ function toggleLoginCredentialsSection(prefix, isEnabled) {
     const emailInput = document.getElementById(`${prefix}-emp-email`);
     const pwdInput = document.getElementById(`${prefix}-emp-password`);
     const roleSelect = document.getElementById(`${prefix}-emp-role`);
+    const wsCheck = document.getElementById(`${prefix}-emp-requires-worksheet`);
 
     if (fields) fields.style.display = isEnabled ? 'block' : 'none';
     if (notice) notice.style.display = isEnabled ? 'none' : 'block';
@@ -1701,6 +1709,9 @@ function toggleLoginCredentialsSection(prefix, isEnabled) {
     if (roleSelect && (!AppState.currentUser || AppState.currentUser.role !== 'hod')) {
         roleSelect.disabled = !isEnabled;
         roleSelect.style.opacity = isEnabled ? '1' : '0.6';
+    }
+    if (wsCheck && isEnabled && !wsCheck.dataset.explicitlyLoaded) {
+        syncWorksheetToggleForRole(prefix, roleSelect ? roleSelect.value : 'employee');
     }
 }
 
@@ -1993,6 +2004,11 @@ function openAddEmployeeModal() {
 
     const canLoginCheck = document.getElementById('add-emp-can-login');
     if (canLoginCheck) canLoginCheck.checked = false;
+    const addWsCheck = document.getElementById('add-emp-requires-worksheet');
+    if (addWsCheck) {
+        delete addWsCheck.dataset.explicitlyLoaded;
+        addWsCheck.checked = true;
+    }
     toggleLoginCredentialsSection('add', false);
 
     const addPwdInput = document.getElementById('add-emp-password');
@@ -2066,6 +2082,7 @@ async function handleAddEmployeeSubmit(e) {
 
     const name = document.getElementById('add-emp-name')?.value.trim();
     const canLogin = document.getElementById('add-emp-can-login')?.checked ? 1 : 0;
+    const requiresWorksheet = canLogin ? (document.getElementById('add-emp-requires-worksheet')?.checked ? 1 : 0) : 0;
     const email = document.getElementById('add-emp-email')?.value.trim();
     const password = document.getElementById('add-emp-password')?.value.trim() || 'DiscoverPakistan123';
     let role = document.getElementById('add-emp-role')?.value || 'employee';
@@ -2126,6 +2143,7 @@ async function handleAddEmployeeSubmit(e) {
             father_husband_name: fatherName,
             cnic_no: cnic,
             can_login: canLogin,
+            requires_worksheet: requiresWorksheet,
             email: email || null,
             password,
             role,
@@ -2182,6 +2200,16 @@ function openEditEmployeeModal(empId) {
     const hasLogin = (emp.can_login != 0 && emp.can_login !== '0');
     const canLoginCheck = document.getElementById('edit-emp-can-login');
     if (canLoginCheck) canLoginCheck.checked = hasLogin;
+    const editWsCheck = document.getElementById('edit-emp-requires-worksheet');
+    if (editWsCheck) {
+        if (hasLogin) {
+            editWsCheck.dataset.explicitlyLoaded = '1';
+            editWsCheck.checked = (emp.requires_worksheet != 0 && emp.requires_worksheet !== '0');
+        } else {
+            delete editWsCheck.dataset.explicitlyLoaded;
+            editWsCheck.checked = !['super_admin', 'admin', 'hr', 'it_admin', 'hod'].includes((emp.role || 'employee').toLowerCase());
+        }
+    }
     toggleLoginCredentialsSection('edit', hasLogin);
 
     document.getElementById('edit-emp-id').value = emp.id;
@@ -2395,6 +2423,7 @@ async function handleEditEmployeeSubmit(e) {
     const id = document.getElementById('edit-emp-id')?.value;
     const name = document.getElementById('edit-emp-name')?.value.trim();
     const canLogin = document.getElementById('edit-emp-can-login')?.checked ? 1 : 0;
+    const requiresWorksheet = canLogin ? (document.getElementById('edit-emp-requires-worksheet')?.checked ? 1 : 0) : 0;
     const email = document.getElementById('edit-emp-email')?.value.trim();
     let role = document.getElementById('edit-emp-role')?.value || 'employee';
     const designation = document.getElementById('edit-emp-designation')?.value.trim() || '';
@@ -2470,6 +2499,7 @@ async function handleEditEmployeeSubmit(e) {
             father_husband_name: fatherName,
             cnic_no: cnic,
             can_login: canLogin,
+            requires_worksheet: requiresWorksheet,
             email: email || null,
             role,
             designation,

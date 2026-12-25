@@ -7143,8 +7143,7 @@ tr.att-row-selected td {
         gap: 8px;
     }
     .att-bulk-right {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        display: flex;
         width: 100%;
     }
     .att-bulk-right > button {
@@ -7157,44 +7156,55 @@ tr.att-row-selected td {
 /* ============================================================
    COMPACT LIVE SHIFT ROSTER TABLE SPACING & STACKED CHECK-IN
    ============================================================ */
+.att-kpi-grid .live-kpi-card {
+    align-items: center !important;
+    min-height: 60px;
+}
+.att-kpi-grid .live-kpi-card > div > span {
+    white-space: nowrap;
+    display: block;
+}
+
 .att-live-table {
     width: 100%;
     table-layout: auto;
 }
 .att-live-table th,
 .att-live-table td {
-    padding: 9px 8px !important;
+    padding: 9px 11px !important;
     vertical-align: middle;
 }
 .att-live-table th:last-child,
 .att-live-table td:last-child {
-    padding-right: 12px !important;
+    padding-right: 14px !important;
 }
 .att-live-table .att-sel-col {
-    width: 32px !important;
-    min-width: 32px !important;
-    max-width: 32px !important;
-    padding-left: 10px !important;
+    width: 38px !important;
+    min-width: 38px !important;
+    max-width: 38px !important;
+    padding-left: 12px !important;
     padding-right: 4px !important;
 }
 .att-live-table .att-col-emp {
-    min-width: 165px;
-    max-width: 220px;
+    width: 24%;
+    min-width: 180px;
+    max-width: 260px;
 }
 .att-live-table .att-col-dept {
-    width: 1%;
+    width: 16%;
+    min-width: 120px;
     white-space: nowrap;
 }
 .att-dept-pill {
     display: inline-block;
-    max-width: 135px;
+    max-width: 165px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     vertical-align: middle;
     background: rgba(0, 179, 0, 0.08);
     color: var(--primary);
-    padding: 2px 7px;
+    padding: 2px 8px;
     border-radius: 5px;
     font-size: 10.5px;
     font-weight: 700;
@@ -7203,12 +7213,32 @@ tr.att-row-selected td {
     color: #4ade80;
     background: rgba(74, 222, 128, 0.12);
 }
-.att-live-table .att-col-tight {
-    width: 1%;
+.att-live-table .att-col-in {
+    width: 11%;
+    min-width: 96px;
+    white-space: nowrap;
+}
+.att-live-table .att-col-out {
+    width: 10%;
+    min-width: 86px;
+    white-space: nowrap;
+}
+.att-live-table .att-col-hrs {
+    width: 10%;
+    min-width: 86px;
+    white-space: nowrap;
+}
+.att-live-table .att-col-merged {
+    white-space: nowrap;
+}
+.att-live-table .att-col-sheet {
+    width: 13%;
+    min-width: 112px;
     white-space: nowrap;
 }
 .att-live-table .att-col-act {
-    width: 1%;
+    width: 16%;
+    min-width: 148px;
     text-align: right !important;
     white-space: nowrap;
 }

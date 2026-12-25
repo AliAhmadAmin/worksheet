@@ -702,6 +702,8 @@ switch ($action) {
                 COALESCE(NULLIF(p.emp_code, ''), NULLIF(e.emp_code, '')) as emp_code,
                 e.designation,
                 e.role,
+                COALESCE(e.can_login, 1) as can_login,
+                COALESCE(e.requires_worksheet, 1) as requires_worksheet,
                 e.avatar,
                 e.department_id,
                 e.shift_timing,
@@ -951,8 +953,13 @@ switch ($action) {
                 $stats['not_arrived']++;
             }
 
+            $needsWorksheet = ((int)($r['can_login'] ?? 1) === 1 && (int)($r['requires_worksheet'] ?? 1) === 1);
+            $r['requires_worksheet'] = $needsWorksheet ? 1 : 0;
+
             $isChecked = !empty($r['is_hod_checked']);
-            if ($isChecked) {
+            if (!$needsWorksheet) {
+                $r['sheet_status'] = 'not_required';
+            } elseif ($isChecked) {
                 $r['sheet_status'] = 'checked';
                 $stats['sheets_checked']++;
                 $stats['sheets_verified']++;

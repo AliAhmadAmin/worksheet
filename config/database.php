@@ -150,6 +150,15 @@ function migratePermissionsSchema($pdo) {
             $pdo->exec("UPDATE employees SET can_login = 1 WHERE can_login IS NULL");
         } catch (Exception $e) {}
 
+        // Add requires_worksheet flag with smart one-time backfill (Roster-Only & HOD/Admin/HR/IT default OFF)
+        try {
+            $reqWsCheck = $pdo->query("SHOW COLUMNS FROM employees LIKE 'requires_worksheet'")->fetch();
+            if (!$reqWsCheck) {
+                $pdo->exec("ALTER TABLE employees ADD COLUMN requires_worksheet TINYINT(1) NOT NULL DEFAULT 1");
+                $pdo->exec("UPDATE employees SET requires_worksheet = 0 WHERE COALESCE(can_login, 1) = 0 OR LOWER(COALESCE(role, 'employee')) IN ('super_admin', 'admin', 'hr', 'it_admin', 'hod')");
+            }
+        } catch (Exception $e) {}
+
         // Check and add link column to tasks table if missing
         $taskLinkCheck = $pdo->query("SHOW COLUMNS FROM tasks LIKE 'link'")->fetch();
         if (!$taskLinkCheck) {
