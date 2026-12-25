@@ -679,35 +679,42 @@ try {
                 <!-- ================= VIEW 2: DETAILED ATTENDANCE TIMESHEET & REPORTS ================= -->
                 <div id="att-view-report-section" style="display: none;">
                     <!-- Unified Filter Bar (Matching Live Shift Roster Style) -->
-                    <div class="att-report-filter-bar" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; background: var(--bg-card-elevated); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
-                        <div class="att-rep-left" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1;">
+                    <div class="att-report-filter-bar att-toolbar-clean">
+                        <div class="att-rep-left att-toolbar-group">
                             <div class="att-rep-row1" style="display: inline-flex; align-items: center; gap: 8px;">
                                 <!-- Month Stepper Pill -->
-                                <div class="att-rep-month-pill" style="display: inline-flex; align-items: center; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1px 3px;">
-                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="stepRepAttMonth(-1)" title="Previous Month">◀</button>
-                                    <input type="month" id="rep-att-month-select" class="input-control" value="<?= date('Y-m') ?>" onchange="handleRepAttMonthChange()" style="padding: 4px 6px; font-size: 11.5px; font-weight: 700; border: none; background: transparent; width: 132px;" title="Select Month">
-                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="stepRepAttMonth(1)" title="Next Month">▶</button>
+                                <div class="att-rep-month-pill att-date-stepper">
+                                    <button type="button" class="att-step-btn" onclick="stepRepAttMonth(-1)" title="Previous Month" aria-label="Previous Month">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                                    </button>
+                                    <input type="month" id="rep-att-month-select" class="att-date-input" value="<?= date('Y-m') ?>" onchange="handleRepAttMonthChange()" style="width: 136px;" title="Select Month">
+                                    <button type="button" class="att-step-btn" onclick="stepRepAttMonth(1)" title="Next Month" aria-label="Next Month">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                    </button>
                                 </div>
 
                                 <!-- Action Buttons (Right on Desktop, Row 1 on Mobile) -->
                                 <div class="att-rep-actions" style="display: flex; gap: 6px; align-items: center; flex-shrink: 0;">
-                                    <button type="button" class="btn btn-outline" onclick="exportAttendanceReportCsv()" style="padding: 5px 11px; font-size: 11.5px; font-weight: 700; border-color: rgba(16, 185, 129, 0.4); color: #10b981; display: inline-flex; align-items: center; gap: 5px;" title="Export Current Report to CSV">
-                                        <span>📥</span><span class="att-rep-act-txt"> CSV</span>
+                                    <button type="button" class="emp-act-btn emp-act-roles att-toolbar-act-btn" onclick="exportAttendanceReportCsv()" title="Export Current Report to CSV">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                        <span class="att-rep-act-txt">CSV</span>
                                     </button>
-                                    <button type="button" class="btn btn-primary" onclick="printAttendanceReport()" style="padding: 5px 12px; font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;" title="Print Formatted Monthly Timesheet">
-                                        <span>🖨️</span><span class="att-rep-act-txt"> Print</span>
+                                    <button type="button" class="emp-primary-btn att-sync-btn" onclick="printAttendanceReport()" title="Print Formatted Monthly Timesheet">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                                        <span class="att-rep-act-txt">Print</span>
                                     </button>
                                 </div>
                             </div>
 
                             <div class="att-rep-row2" style="display: inline-flex; align-items: center; gap: 8px;">
                                 <!-- Employee & Code Search Box (Matches Live Shift Roster + Quick Picker) -->
-                                <div class="searchable-dropdown-wrapper" id="rep-att-emp-search-wrapper" style="position: relative; display: inline-flex; align-items: center;">
-                                    <input type="text" id="rep-att-search-input" class="input-control" placeholder="🔍 Search name, dept, code..." style="padding: 4px 26px 4px 9px; font-size: 11.5px; width: 230px; border-radius: var(--radius-md);" onfocus="openRepAttEmpDropdown()" oninput="handleRepAttSearchInput(this.value)" autocomplete="off">
-                                    <button type="button" id="rep-att-search-clear" onclick="clearRepAttSearch()" style="display: none; position: absolute; right: 7px; background: transparent; border: none; font-size: 11px; cursor: pointer; color: var(--text-muted); line-height: 1;" title="Clear search & show all staff">✕</button>
+                                <div class="searchable-dropdown-wrapper emp-search-wrap" id="rep-att-emp-search-wrapper" style="position: relative; width: 235px; max-width: 260px;">
+                                    <svg class="emp-search-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                                    <input type="text" id="rep-att-search-input" class="input-control emp-search-input att-toolbar-search" placeholder="Search name, dept, code..." onfocus="openRepAttEmpDropdown()" oninput="handleRepAttSearchInput(this.value)" autocomplete="off">
+                                    <button type="button" id="rep-att-search-clear" class="att-search-clear" onclick="clearRepAttSearch()" style="display: none;" title="Clear search & show all staff" aria-label="Clear search">✕</button>
 
                                     <select id="rep-att-emp-select" style="display: none;" onchange="loadAttendanceReport()">
-                                        <option value="all">👥 All Employees Summary</option>
+                                        <option value="all">All Employees Summary</option>
                                     </select>
 
                                     <!-- Floating Employee Quick-Select Menu -->
@@ -719,17 +726,18 @@ try {
                                 </div>
 
                                 <button type="button" id="btn-rep-att-range-toggle" class="att-rep-range-toggle" onclick="toggleMobileRepAttRange()" title="Filter custom date range">
-                                    <span>📅</span><span>Range</span>
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                                    <span>Range</span>
                                 </button>
                             </div>
 
                             <!-- Compact Custom Date Range Filter (Inline on Desktop, Collapsible on Mobile) -->
-                            <div id="rep-att-range-pill" class="att-rep-range-pill" style="display: inline-flex; align-items: center; gap: 4px; background: var(--bg-card); border: 1px solid var(--border-color); padding: 1px 7px; border-radius: var(--radius-md);">
-                                <span style="font-size: 11px; font-weight: 700; color: var(--text-muted);" title="Filter by custom date range">📅</span>
-                                <input type="date" id="rep-att-start-date" class="input-control" style="padding: 3px 4px; font-size: 11px; border: none; background: transparent; width: 114px;" title="From Date" onchange="updateRepAttRangeIndicator(); handleRepAttCustomDateChange();">
+                            <div id="rep-att-range-pill" class="att-rep-range-pill att-range-pill-clean">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted); flex-shrink: 0;"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                                <input type="date" id="rep-att-start-date" class="att-date-input" style="width: 112px; font-size: 11.5px; font-weight: 600;" title="From Date" onchange="updateRepAttRangeIndicator(); handleRepAttCustomDateChange();">
                                 <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">to</span>
-                                <input type="date" id="rep-att-end-date" class="input-control" style="padding: 3px 4px; font-size: 11px; border: none; background: transparent; width: 114px;" title="To Date" onchange="updateRepAttRangeIndicator(); handleRepAttCustomDateChange();">
-                                <button type="button" id="rep-att-clear-dates-btn" style="background: none; border: none; color: #ef4444; cursor: pointer; font-size: 11.5px; padding: 0 3px; display: none; line-height: 1; font-weight: 800;" onclick="clearRepAttDates(); updateRepAttRangeIndicator();" title="Clear custom dates and show full month">✕</button>
+                                <input type="date" id="rep-att-end-date" class="att-date-input" style="width: 112px; font-size: 11.5px; font-weight: 600;" title="To Date" onchange="updateRepAttRangeIndicator(); handleRepAttCustomDateChange();">
+                                <button type="button" id="rep-att-clear-dates-btn" class="att-range-clear-btn" style="display: none;" onclick="clearRepAttDates(); updateRepAttRangeIndicator();" title="Clear custom dates and show full month" aria-label="Clear custom dates">✕</button>
                             </div>
                         </div>
                     </div>
@@ -765,14 +773,17 @@ try {
                         </div>
 
                         <div class="att-stream-hdr-btns" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-                            <button type="button" class="btn btn-outline" style="border-color: #8b5cf6; color: #8b5cf6; font-weight: 700; font-size: 11.5px; padding: 5px 10px;" onclick="openModal('wa-sim-modal')">
-                                🧪 Simulator
+                            <button type="button" class="emp-act-btn att-toolbar-act-btn att-btn-sim" onclick="openModal('wa-sim-modal')">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                                <span>Simulator</span>
                             </button>
-                            <button type="button" class="btn btn-outline" style="border-color: #10b981; color: #10b981; font-weight: 700; font-size: 11.5px; padding: 5px 10px;" onclick="openModal('wa-settings-modal')">
-                                ⚙️ Setup
+                            <button type="button" class="emp-act-btn emp-act-roles att-toolbar-act-btn" onclick="openModal('wa-settings-modal')">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                                <span>Setup</span>
                             </button>
-                            <button type="button" class="btn btn-primary" style="font-weight: 700; font-size: 11.5px; padding: 5px 12px;" onclick="WhatsAppAtt.loadLogs()">
-                                🔄 Refresh
+                            <button type="button" class="emp-primary-btn att-sync-btn" onclick="WhatsAppAtt.loadLogs()">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                                <span>Refresh</span>
                             </button>
                         </div>
                     </div>
@@ -817,69 +828,66 @@ try {
                     </div>
 
                     <!-- Smart Single-Line Compact Filter Bar -->
-                    <div class="att-stream-filter" style="background: var(--bg-card-elevated); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; box-shadow: var(--shadow-sm);">
+                    <div class="att-stream-filter att-toolbar-clean">
                         
                         <!-- Left Group: Date & Filters -->
-                        <div class="att-stream-filter-left" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1;">
+                        <div class="att-stream-filter-left att-toolbar-group">
                             <div class="att-stream-date-row" style="display: inline-flex; align-items: center; gap: 6px;">
                                 <!-- Date Stepper Widget -->
-                                <div class="att-stream-date-pill" style="display: inline-flex; align-items: center; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1px 3px;">
-                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="WhatsAppAtt.stepDate(-1)" title="Previous Day">
-                                        ◀
+                                <div class="att-stream-date-pill att-date-stepper">
+                                    <button type="button" class="att-step-btn" onclick="WhatsAppAtt.stepDate(-1)" title="Previous Day" aria-label="Previous Day">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
                                     </button>
-                                    <input type="date" id="wa-logs-date-filter" class="input-control" value="<?= date('Y-m-d') ?>" style="padding: 4px 6px; font-size: 11.5px; font-weight: 700; border: none; background: transparent; width: 122px;" onchange="WhatsAppAtt.onDateChange()">
-                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="WhatsAppAtt.stepDate(1)" title="Next Day">
-                                        ▶
+                                    <input type="date" id="wa-logs-date-filter" class="att-date-input" value="<?= date('Y-m-d') ?>" onchange="WhatsAppAtt.onDateChange()">
+                                    <button type="button" class="att-step-btn" onclick="WhatsAppAtt.stepDate(1)" title="Next Day" aria-label="Next Day">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                                     </button>
                                 </div>
 
-                                <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700; height: 32px; white-space: nowrap;" onclick="WhatsAppAtt.jumpToday()" title="Jump to Today">
-                                    ⚡ Today
-                                </button>
+                                <button type="button" class="att-today-btn" onclick="WhatsAppAtt.jumpToday()" title="Jump to Today">Today</button>
 
-                                <button type="button" id="wa-btn-all-dates" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700; height: 32px; white-space: nowrap;" onclick="WhatsAppAtt.toggleAllDates()" title="Show all dates">
-                                    🌐 All
-                                </button>
+                                <button type="button" id="wa-btn-all-dates" class="att-today-btn" onclick="WhatsAppAtt.toggleAllDates()" title="Show all dates">All</button>
                             </div>
 
                             <!-- Instant Search Box (with inline clear) -->
-                            <div class="att-stream-search-wrap" style="position: relative; display: inline-flex; align-items: center; min-width: 185px; max-width: 235px; flex: 1;">
-                                <input type="text" id="wa-logs-search-filter" class="input-control" placeholder="🔍 Search name, code, msg..." style="padding: 4px 24px 4px 9px; font-size: 11.5px; width: 100%; height: 34px; border-radius: var(--radius-md);" oninput="WhatsAppAtt.onSearchInput(this.value)" autocomplete="off">
-                                <button type="button" id="wa-logs-search-clear" onclick="WhatsAppAtt.clearSearch()" style="display: none; position: absolute; right: 7px; background: transparent; border: none; font-size: 11px; cursor: pointer; color: var(--text-muted); line-height: 1;" title="Clear search">✕</button>
+                            <div class="att-stream-search-wrap emp-search-wrap" style="min-width: 185px; max-width: 245px; flex: 1;">
+                                <svg class="emp-search-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                                <input type="text" id="wa-logs-search-filter" class="input-control emp-search-input att-toolbar-search" placeholder="Search name, code, msg..." oninput="WhatsAppAtt.onSearchInput(this.value)" autocomplete="off">
+                                <button type="button" id="wa-logs-search-clear" class="att-search-clear" onclick="WhatsAppAtt.clearSearch()" style="display: none;" title="Clear search" aria-label="Clear search">✕</button>
                             </div>
 
                             <div class="att-stream-select-row" style="display: inline-flex; align-items: center; gap: 6px;">
                                 <!-- Action Filter Dropdown -->
-                                <select id="wa-logs-action-filter" class="input-control" style="padding: 4px 8px; font-size: 11.5px; max-width: 140px; border-radius: var(--radius-md);" onchange="WhatsAppAtt.loadLogs()">
-                                    <option value="all">⚡ All Actions</option>
-                                    <option value="check_in">🟢 Check In</option>
-                                    <option value="check_out">🔵 Check Out</option>
-                                    <option value="task_assigned">🎯 Task Assigned</option>
-                                    <option value="field_visit">🚗 Field Visit</option>
-                                    <option value="back_in_office">🏢 Back in Office</option>
-                                    <option value="leave_notice">🌴 Leave Notice</option>
-                                    <option value="leaving_early">⚠️ Early Leave</option>
-                                    <option value="short_leave">⏱️ Short Leave</option>
-                                    <option value="unknown">⚪ Chat / Noise</option>
+                                <select id="wa-logs-action-filter" class="input-control emp-filter-select" style="max-width: 150px;" onchange="WhatsAppAtt.loadLogs()">
+                                    <option value="all">All Actions</option>
+                                    <option value="check_in">Check In</option>
+                                    <option value="check_out">Check Out</option>
+                                    <option value="task_assigned">Task Assigned</option>
+                                    <option value="field_visit">Field Visit</option>
+                                    <option value="back_in_office">Back in Office</option>
+                                    <option value="leave_notice">Leave Notice</option>
+                                    <option value="leaving_early">Early Leave</option>
+                                    <option value="short_leave">Short Leave</option>
+                                    <option value="unknown">Chat / Noise</option>
                                 </select>
 
                                 <!-- Status Filter Dropdown -->
-                                <select id="wa-logs-status-filter" class="input-control" style="padding: 4px 8px; font-size: 11.5px; max-width: 125px; border-radius: var(--radius-md);" onchange="WhatsAppAtt.loadLogs()">
-                                    <option value="all">📋 All Statuses</option>
-                                    <option value="applied">Applied ✅</option>
-                                    <option value="unmatched">Unmatched ⚠️</option>
-                                    <option value="ignored">Ignored ⚪</option>
+                                <select id="wa-logs-status-filter" class="input-control emp-filter-select" style="max-width: 135px;" onchange="WhatsAppAtt.loadLogs()">
+                                    <option value="all">All Statuses</option>
+                                    <option value="applied">Applied</option>
+                                    <option value="unmatched">Unmatched</option>
+                                    <option value="ignored">Ignored</option>
                                 </select>
                             </div>
 
                         </div>
 
                         <!-- Right Group: Counter & Reset -->
-                        <div class="att-stream-filter-right" style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
-                            <span id="wa-filter-count-badge" style="font-size: 11px; color: var(--text-muted); font-weight: 600; white-space: nowrap;">
+                        <div class="att-stream-filter-right" style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+                            <span id="wa-filter-count-badge" style="font-size: 11.5px; color: var(--text-muted); font-weight: 600; white-space: nowrap;">
                                 Loading...
                             </span>
-                            <button type="button" class="btn btn-outline" style="font-size: 11px; padding: 4px 8px; font-weight: 700;" onclick="WhatsAppAtt.resetFilters()" title="Reset all filters">
+                            <button type="button" class="att-today-btn" onclick="WhatsAppAtt.resetFilters()" title="Reset all filters">
                                 ↺ Reset
                             </button>
                         </div>
@@ -923,17 +931,21 @@ try {
                             </p>
                         </div>
                         <div class="att-stream-hdr-btns zk-btns" style="display: flex; gap: 6px; flex-wrap: wrap;">
-                            <button type="button" class="btn btn-outline" style="padding: 5px 12px; font-size: 11.5px; font-weight: 700;" onclick="ZKTecoAtt.openMdbModal()">
-                                📂 .MDB Import
+                            <button type="button" class="emp-act-btn att-toolbar-act-btn" onclick="ZKTecoAtt.openMdbModal()">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                                <span>.MDB Import</span>
                             </button>
-                            <button type="button" class="btn btn-outline" style="padding: 5px 12px; font-size: 11.5px; font-weight: 700;" onclick="ZKTecoAtt.openSimModal()">
-                                🧪 Simulator
+                            <button type="button" class="emp-act-btn att-toolbar-act-btn att-btn-sim" onclick="ZKTecoAtt.openSimModal()">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                                <span>Simulator</span>
                             </button>
-                            <button type="button" class="btn btn-outline" style="padding: 5px 12px; font-size: 11.5px; font-weight: 700;" onclick="ZKTecoAtt.openSetupModal()">
-                                ⚙️ ADMS Setup
+                            <button type="button" class="emp-act-btn emp-act-roles att-toolbar-act-btn" onclick="ZKTecoAtt.openSetupModal()">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                                <span>ADMS Setup</span>
                             </button>
-                            <button type="button" id="zk-btn-refresh-stream" class="btn btn-primary" style="padding: 5px 12px; font-size: 11.5px; font-weight: 700;" onclick="ZKTecoAtt.refreshStream()">
-                                🔄 Refresh
+                            <button type="button" id="zk-btn-refresh-stream" class="emp-primary-btn att-sync-btn" onclick="ZKTecoAtt.refreshStream()">
+                                <svg class="att-sync-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                                <span>Refresh</span>
                             </button>
                         </div>
                     </div>
@@ -976,51 +988,59 @@ try {
                     </div>
 
                     <!-- Filter Controls Bar -->
-                    <div class="att-stream-filter" style="background: var(--bg-card-elevated); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; box-shadow: var(--shadow-sm);">
-                        <div class="att-stream-filter-left" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1;">
+                    <div class="att-stream-filter att-toolbar-clean" style="margin-bottom: 12px;">
+                        <div class="att-stream-filter-left att-toolbar-group">
                             <div class="att-stream-date-row" style="display: inline-flex; align-items: center; gap: 6px;">
                                 <!-- Date Stepper -->
-                                <div class="att-stream-date-pill" style="display: inline-flex; align-items: center; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1px 3px;">
-                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="ZKTecoAtt.stepDate(-1)" title="Previous Day">◀</button>
-                                    <input type="date" id="zk-logs-date-filter" class="input-control" value="<?= date('Y-m-d') ?>" onchange="ZKTecoAtt.onDateChange()" style="padding: 4px 6px; font-size: 11.5px; font-weight: 700; border: none; background: transparent; width: 125px;">
-                                    <button type="button" class="btn btn-outline" style="padding: 4px 7px; font-size: 11px; font-weight: 800; border: none; background: transparent; cursor: pointer;" onclick="ZKTecoAtt.stepDate(1)" title="Next Day">▶</button>
+                                <div class="att-stream-date-pill att-date-stepper">
+                                    <button type="button" class="att-step-btn" onclick="ZKTecoAtt.stepDate(-1)" title="Previous Day" aria-label="Previous Day">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                                    </button>
+                                    <input type="date" id="zk-logs-date-filter" class="att-date-input" value="<?= date('Y-m-d') ?>" onchange="ZKTecoAtt.onDateChange()">
+                                    <button type="button" class="att-step-btn" onclick="ZKTecoAtt.stepDate(1)" title="Next Day" aria-label="Next Day">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                    </button>
                                 </div>
 
-                                <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700; height: 32px; white-space: nowrap;" onclick="ZKTecoAtt.jumpToday()" title="Jump to Today">⚡ Today</button>
-                                <button type="button" id="zk-btn-all-dates" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700; height: 32px; white-space: nowrap;" onclick="ZKTecoAtt.toggleAllDates()" title="Show All Dates">🌐 All</button>
+                                <button type="button" class="att-today-btn" onclick="ZKTecoAtt.jumpToday()" title="Jump to Today">Today</button>
+                                <button type="button" id="zk-btn-all-dates" class="att-today-btn" onclick="ZKTecoAtt.toggleAllDates()" title="Show All Dates">All</button>
                             </div>
 
                             <div class="att-stream-select-row" style="display: inline-flex; align-items: center; gap: 6px;">
-                                <!-- Search Input -->
-                                <input type="text" id="zk-logs-search-filter" class="input-control" placeholder="🔍 PIN, name, code..." oninput="ZKTecoAtt.onSearchInput()" style="padding: 4px 8px; font-size: 11.5px; width: 170px;">
+                                <!-- Search Input (with inline clear) -->
+                                <div class="emp-search-wrap" style="min-width: 175px; max-width: 225px; flex: 1;">
+                                    <svg class="emp-search-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                                    <input type="text" id="zk-logs-search-filter" class="input-control emp-search-input att-toolbar-search" placeholder="PIN, name, code..." oninput="ZKTecoAtt.onSearchInput(this.value)" autocomplete="off">
+                                    <button type="button" id="zk-logs-search-clear" class="att-search-clear" onclick="ZKTecoAtt.clearSearch()" style="display: none;" title="Clear search" aria-label="Clear search">✕</button>
+                                </div>
 
                                 <!-- Status Filter -->
-                                <select id="zk-logs-status-filter" class="input-control" onchange="ZKTecoAtt.loadLogs()" style="padding: 4px 8px; font-size: 11.5px; max-width: 130px;">
-                                    <option value="all">📋 All Statuses</option>
-                                    <option value="applied">Applied ✅</option>
-                                    <option value="unmatched">Unmatched ⚠️</option>
-                                    <option value="duplicate">Duplicates ⚪</option>
+                                <select id="zk-logs-status-filter" class="input-control emp-filter-select" onchange="ZKTecoAtt.loadLogs()" style="max-width: 140px;">
+                                    <option value="all">All Statuses</option>
+                                    <option value="applied">Applied</option>
+                                    <option value="unmatched">Unmatched</option>
+                                    <option value="duplicate">Duplicates</option>
                                 </select>
                             </div>
                         </div>
 
                         <div class="att-stream-filter-right" style="display: flex; align-items: center; gap: 8px;">
-                            <span id="zk-logs-count-badge" style="font-size: 11.5px; color: var(--text-muted);">Showing activity logs</span>
-                            <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 700;" onclick="ZKTecoAtt.resetFilters()">↺ Reset</button>
+                            <span id="zk-logs-count-badge" style="font-size: 11.5px; color: var(--text-muted); font-weight: 600;">Showing activity logs</span>
+                            <button type="button" class="att-today-btn" onclick="ZKTecoAtt.resetFilters()">↺ Reset</button>
                         </div>
                     </div>
 
                     <!-- Biometric Logs Table (Desktop) + Native Mobile Cards -->
-                    <div class="table-responsive att-stream-desktop-table" style="border-radius: var(--radius-md); border: 1px solid var(--border-color); background: var(--bg-card);">
-                        <table class="data-table" style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                    <div class="table-responsive att-stream-desktop-table">
+                        <table class="interactive-table">
                             <thead>
-                                <tr style="background: var(--bg-header); border-bottom: 2px solid var(--border-color); text-align: left;">
-                                    <th style="padding: 9px 12px; font-weight: 800; color: var(--text-main); width: 110px;">Punch Time</th>
-                                    <th style="padding: 9px 12px; font-weight: 800; color: var(--text-main); width: 220px;">Employee / PIN</th>
-                                    <th style="padding: 9px 12px; font-weight: 800; color: var(--text-main); width: 130px;">Punch State</th>
-                                    <th style="padding: 9px 12px; font-weight: 800; color: var(--text-main); width: 140px;">Verification</th>
-                                    <th style="padding: 9px 12px; font-weight: 800; color: var(--text-main);">Remarks & Sheet Record</th>
-                                    <th style="padding: 9px 12px; font-weight: 800; color: var(--text-main); text-align: center; width: 100px;">Status</th>
+                                <tr>
+                                    <th style="width: 110px;">Punch Time</th>
+                                    <th style="width: 220px;">Employee / PIN</th>
+                                    <th style="width: 130px;">Punch State</th>
+                                    <th style="width: 140px;">Verification</th>
+                                    <th>Remarks &amp; Sheet Record</th>
+                                    <th style="text-align: center; width: 100px;">Status</th>
                                 </tr>
                             </thead>
                             <tbody id="zk-logs-tbody">

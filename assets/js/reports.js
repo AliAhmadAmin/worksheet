@@ -1505,6 +1505,19 @@ function bulkPrintSelectedSheets() {
     document.body.removeChild(form);
 }
 
+function clearLiveRosterSearch() {
+    const searchInput = document.getElementById('live-att-search');
+    const clearBtn = document.getElementById('live-att-search-clear');
+    if (searchInput) {
+        searchInput.value = '';
+        searchInput.focus();
+    }
+    if (clearBtn) {
+        clearBtn.style.display = 'none';
+    }
+    renderLiveAttendanceTable();
+}
+
 function handleLiveRosterSortChange(val) {
     currentLiveRosterSort = val || 'active_first';
     try { localStorage.setItem('live_att_sort', currentLiveRosterSort); } catch (e) {}
@@ -1627,7 +1640,7 @@ function renderLiveAttendanceTable() {
     const search = (searchInput?.value || '').toLowerCase().trim();
     const clearBtn = document.getElementById('live-att-search-clear');
     if (clearBtn) {
-        clearBtn.style.display = search ? 'inline-block' : 'none';
+        clearBtn.style.display = search ? 'inline-flex' : 'none';
     }
 
     if (search) {
@@ -2275,7 +2288,7 @@ function openRepAttEmpDropdown() {
 function handleRepAttSearchInput(query) {
     const clearBtn = document.getElementById('rep-att-search-clear');
     if (clearBtn) {
-        clearBtn.style.display = (query && query.trim()) ? 'inline-block' : 'none';
+        clearBtn.style.display = (query && query.trim()) ? 'inline-flex' : 'none';
     }
     const menu = document.getElementById('rep-att-emp-dropdown-menu');
     if (menu) menu.style.display = 'block';
@@ -2293,7 +2306,10 @@ function clearRepAttSearch() {
     const input = document.getElementById('rep-att-search-input');
     const clearBtn = document.getElementById('rep-att-search-clear');
     const menu = document.getElementById('rep-att-emp-dropdown-menu');
-    if (input) input.value = '';
+    if (input) {
+        input.value = '';
+        input.focus();
+    }
     if (clearBtn) clearBtn.style.display = 'none';
     if (menu) menu.style.display = 'none';
 
@@ -2405,7 +2421,7 @@ async function loadAttendanceReport(targetEmpId = null) {
 
     const clearDatesBtn = document.getElementById('rep-att-clear-dates-btn');
     if (clearDatesBtn) {
-        clearDatesBtn.style.display = (startDate || endDate) ? 'inline-block' : 'none';
+        clearDatesBtn.style.display = (startDate || endDate) ? 'inline-flex' : 'none';
     }
 
     if (kpisGrid) {
@@ -2521,7 +2537,7 @@ function handleRepAttCustomDateChange() {
     const eVal = endInput?.value || '';
 
     if (clearBtn) {
-        clearBtn.style.display = (sVal || eVal) ? 'inline-block' : 'none';
+        clearBtn.style.display = (sVal || eVal) ? 'inline-flex' : 'none';
     }
 
     if (sVal) {

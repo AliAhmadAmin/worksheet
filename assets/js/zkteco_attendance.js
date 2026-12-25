@@ -77,9 +77,11 @@ const ZKTecoAtt = {
 
     async refreshStream() {
         const btn = document.getElementById('zk-btn-refresh-stream');
+        const syncSvg = '<svg class="att-sync-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>';
         if (btn) {
             btn.disabled = true;
-            btn.innerHTML = '⏳ Syncing...';
+            btn.classList.add('is-syncing');
+            btn.innerHTML = `${syncSvg}<span>Syncing...</span>`;
         }
         try {
             await fetch('api/zkteco_manage.php?action=trigger_auto_sync&force=1');
@@ -91,7 +93,8 @@ const ZKTecoAtt = {
         } finally {
             if (btn) {
                 btn.disabled = false;
-                btn.innerHTML = '🔄 Refresh Stream';
+                btn.classList.remove('is-syncing');
+                btn.innerHTML = `${syncSvg}<span>Refresh</span>`;
             }
         }
     },
@@ -213,11 +216,27 @@ const ZKTecoAtt = {
         }
     },
 
-    onSearchInput() {
+    onSearchInput(val) {
+        const q = val !== undefined ? val : (document.getElementById('zk-logs-search-filter')?.value || '');
+        const clearBtn = document.getElementById('zk-logs-search-clear');
+        if (clearBtn) {
+            clearBtn.style.display = (q && q.trim()) ? 'inline-flex' : 'none';
+        }
         clearTimeout(this.searchTimer);
         this.searchTimer = setTimeout(() => {
             this.loadLogs();
         }, 300);
+    },
+
+    clearSearch() {
+        const searchInput = document.getElementById('zk-logs-search-filter');
+        const clearBtn = document.getElementById('zk-logs-search-clear');
+        if (searchInput) {
+            searchInput.value = '';
+            searchInput.focus();
+        }
+        if (clearBtn) clearBtn.style.display = 'none';
+        this.loadLogs();
     },
 
     resetFilters() {
@@ -230,11 +249,13 @@ const ZKTecoAtt = {
         const statusInput = document.getElementById('zk-logs-status-filter');
         const empInput = document.getElementById('zk-logs-emp-filter');
         const searchInput = document.getElementById('zk-logs-search-filter');
+        const clearBtn = document.getElementById('zk-logs-search-clear');
 
         if (dateInput) dateInput.value = `${yyyy}-${mm}-${dd}`;
         if (statusInput) statusInput.value = 'all';
         if (empInput) empInput.value = '';
         if (searchInput) searchInput.value = '';
+        if (clearBtn) clearBtn.style.display = 'none';
 
         this.updateDateBadge();
         this.loadLogs();

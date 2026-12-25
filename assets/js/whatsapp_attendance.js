@@ -207,7 +207,7 @@ const WhatsAppAtt = {
     onSearchInput(val) {
         const clearBtn = document.getElementById('wa-logs-search-clear');
         if (clearBtn) {
-            clearBtn.style.display = (val && val.trim()) ? 'inline-block' : 'none';
+            clearBtn.style.display = (val && val.trim()) ? 'inline-flex' : 'none';
         }
         clearTimeout(this.searchTimer);
         this.searchTimer = setTimeout(() => {
@@ -218,7 +218,10 @@ const WhatsAppAtt = {
     clearSearch() {
         const searchInput = document.getElementById('wa-logs-search-filter');
         const clearBtn = document.getElementById('wa-logs-search-clear');
-        if (searchInput) searchInput.value = '';
+        if (searchInput) {
+            searchInput.value = '';
+            searchInput.focus();
+        }
         if (clearBtn) clearBtn.style.display = 'none';
         this.loadLogs();
     },

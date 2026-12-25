@@ -6888,20 +6888,35 @@ body.dark-theme .login-card-fresh {
 
 .att-search-clear {
     position: absolute;
-    right: 8px;
+    right: 6px;
     top: 50%;
     transform: translateY(-50%);
+    z-index: 2;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
     background: transparent;
     border: none;
     color: var(--text-muted);
     font-size: 11px;
+    font-weight: 700;
     cursor: pointer;
-    padding: 3px;
+    padding: 0;
     line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.14s ease, color 0.14s ease;
 }
 
 .att-search-clear:hover {
+    background: rgba(15, 23, 42, 0.08);
     color: var(--text-main);
+}
+
+[data-theme="dark"] .att-search-clear:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #f8fafc;
 }
 
 .att-toolbar-select {
@@ -7285,3 +7300,69 @@ tr.att-row-selected td {
 [data-theme="dark"] .att-sub-ok { color: #34d399; }
 [data-theme="dark"] .att-sub-flex { color: #60a5fa; }
 [data-theme="dark"] .att-sub-overnight { color: #a78bfa; }
+
+
+/* ============================================================
+   UNIFIED ATTENDANCE SUB-TABS TOOLBAR & RANGE CONTROLS
+   ============================================================ */
+.att-toolbar-act-btn {
+    height: 36px;
+    padding: 0 12px;
+    font-size: 12px;
+    border-radius: 9px;
+}
+
+.att-btn-sim {
+    border-color: rgba(139, 92, 246, 0.38);
+    color: #7c3aed;
+    background: rgba(139, 92, 246, 0.06);
+}
+.att-btn-sim:hover,
+.att-btn-sim:active {
+    background: #7c3aed !important;
+    border-color: #7c3aed !important;
+    color: #ffffff !important;
+}
+[data-theme="dark"] .att-btn-sim {
+    color: #a78bfa;
+    border-color: rgba(167, 139, 250, 0.4);
+    background: rgba(167, 139, 250, 0.12);
+}
+
+.att-range-pill-clean {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 36px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    padding: 0 9px;
+    border-radius: 9px;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease;
+}
+.att-range-pill-clean:focus-within {
+    border-color: var(--primary);
+}
+.att-range-clear-btn {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(239, 68, 68, 0.1);
+    color: #dc2626;
+    font-size: 10.5px;
+    font-weight: 800;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.14s ease, color 0.14s ease;
+}
+.att-range-clear-btn:hover {
+    background: #dc2626;
+    color: #ffffff;
+}
