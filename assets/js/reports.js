@@ -2798,34 +2798,33 @@ function renderSingleEmployeeTimesheet(item, globalData) {
     const records = item.daily_records;
 
     const avatarHtml = emp.avatar
-        ? `<img src="${escapeHtml(emp.avatar)}" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border-color); flex-shrink: 0;" alt="${escapeHtml(emp.name)}" onerror="this.outerHTML='<div class=\\'user-avatar\\' style=\\'width: 40px; height: 40px; font-size: 15px; font-weight: 800;\\'>${escapeHtml(emp.name.charAt(0).toUpperCase())}</div>';">`
-        : `<div class="user-avatar" style="width: 40px; height: 40px; font-size: 15px; font-weight: 800; flex-shrink: 0;">${escapeHtml(emp.name.charAt(0).toUpperCase())}</div>`;
+        ? `<img src="${escapeHtml(emp.avatar)}" style="width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border-color); flex-shrink: 0;" alt="${escapeHtml(emp.name)}" onerror="this.outerHTML='<div class=\\'user-avatar\\' style=\\'width: 42px; height: 42px; font-size: 15px; font-weight: 800;\\'>${escapeHtml(emp.name.charAt(0).toUpperCase())}</div>';">`
+        : `<div class="user-avatar" style="width: 42px; height: 42px; font-size: 15px; font-weight: 800; flex-shrink: 0;">${escapeHtml(emp.name.charAt(0).toUpperCase())}</div>`;
 
-    // Compact Weekly Pills + Comp-Off Bank Pills
-    let weeklyPillsHtml = '';
-    for (let w = 1; w <= 5; w++) {
-        const hrs = sum.weekly_hours[w] || 0;
-        weeklyPillsHtml += `
-            <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 6px; font-size: 11.5px;">
-                <span style="color: var(--text-muted); font-weight: 700;">W${w}:</span>
-                <strong style="color: ${hrs > 0 ? 'var(--primary)' : 'var(--text-dim)'};">${hrs.toFixed(1)}h</strong>
-            </span>
-        `;
-    }
-
+    // Conditional Comp-Off Bank strip (only shown when employee worked an off day or took an alternate off)
+    let compOffBarHtml = '';
     if (sum.off_days_worked > 0 || sum.alt_days_taken > 0) {
-        weeklyPillsHtml += `
-            <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; background: rgba(245, 158, 11, 0.12); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 6px; font-size: 11.5px; font-weight: 700;" title="Days worked on scheduled weekly off / rest days">
-                ⭐ Off Days Worked: <strong>${sum.off_days_worked}</strong>
-            </span>
-            <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; background: rgba(139, 92, 246, 0.12); color: #7c3aed; border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 6px; font-size: 11.5px; font-weight: 700;" title="Rotated weekly days off or compensatory days taken">
-                🔄 Swapped / Alt Off: <strong>${sum.alt_days_taken}</strong>
-            </span>
-            <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; background: ${(sum.comp_off_balance || 0) >= 0 ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)'}; color: ${(sum.comp_off_balance || 0) >= 0 ? '#059669' : '#dc2626'}; border: 1px solid ${(sum.comp_off_balance || 0) >= 0 ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}; border-radius: 6px; font-size: 11.5px; font-weight: 700;" title="Extra off-days worked minus alternate days taken">
-                🎯 Comp-Off Bank: <strong>${(sum.comp_off_balance || 0) >= 0 ? '+' : ''}${sum.comp_off_balance || 0}</strong>
-            </span>
+        const compBal = sum.comp_off_balance || 0;
+        compOffBarHtml = `
+            <div class="att-ts-comp-bar">
+                <span style="font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);">Comp-Off Bank:</span>
+                <span style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; background: rgba(245, 158, 11, 0.1); color: #b45309; border: 1px solid rgba(245, 158, 11, 0.28); border-radius: 6px; font-size: 11px; font-weight: 700;" title="Days worked on scheduled weekly off / rest days">
+                    Off Days Worked: <strong>${sum.off_days_worked}</strong>
+                </span>
+                <span style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; background: rgba(139, 92, 246, 0.1); color: #7c3aed; border: 1px solid rgba(139, 92, 246, 0.28); border-radius: 6px; font-size: 11px; font-weight: 700;" title="Rotated weekly days off or compensatory days taken">
+                    Swapped / Alt Off: <strong>${sum.alt_days_taken}</strong>
+                </span>
+                <span style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; background: ${compBal >= 0 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)'}; color: ${compBal >= 0 ? '#059669' : '#dc2626'}; border: 1px solid ${compBal >= 0 ? 'rgba(16, 185, 129, 0.28)' : 'rgba(239, 68, 68, 0.28)'}; border-radius: 6px; font-size: 11px; font-weight: 700;" title="Extra off-days worked minus alternate days taken">
+                    Balance: <strong>${compBal >= 0 ? '+' : ''}${compBal}</strong>
+                </span>
+            </div>
         `;
     }
+
+    const svgClock = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+    const svgAlert = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+    const svgCheck = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+    const svgBack = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>';
 
     const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     let rowsHtml = '';
@@ -2841,23 +2840,31 @@ function renderSingleEmployeeTimesheet(item, globalData) {
         }
 
         let badgeStyle = 'background: rgba(148, 163, 184, 0.12); color: #64748b; border: 1px solid rgba(148, 163, 184, 0.25);';
+        let dotColor = '#94a3b8';
         if (r.status === 'full_day' || r.status === 'working') {
-            badgeStyle = 'background: rgba(16, 185, 129, 0.12); color: #059669; border: 1px solid rgba(16, 185, 129, 0.3); font-weight: 700;';
+            badgeStyle = 'background: rgba(16, 185, 129, 0.1); color: #059669; border: 1px solid rgba(16, 185, 129, 0.28); font-weight: 700;';
+            dotColor = '#10b981';
         } else if (r.status === 'short_leave') {
-            badgeStyle = 'background: rgba(245, 158, 11, 0.12); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.3); font-weight: 700;';
+            badgeStyle = 'background: rgba(245, 158, 11, 0.1); color: #b45309; border: 1px solid rgba(245, 158, 11, 0.28); font-weight: 700;';
+            dotColor = '#f59e0b';
         } else if (r.status === 'half_leave') {
-            badgeStyle = 'background: rgba(249, 115, 22, 0.12); color: #ea580c; border: 1px solid rgba(249, 115, 22, 0.3); font-weight: 700;';
+            badgeStyle = 'background: rgba(249, 115, 22, 0.1); color: #c2410c; border: 1px solid rgba(249, 115, 22, 0.28); font-weight: 700;';
+            dotColor = '#f97316';
         } else if (r.status === 'approved_leave') {
-            badgeStyle = 'background: rgba(59, 130, 246, 0.12); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.3); font-weight: 700;';
+            badgeStyle = 'background: rgba(59, 130, 246, 0.1); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.28); font-weight: 700;';
+            dotColor = '#3b82f6';
         } else if (r.status === 'today_pending') {
-            badgeStyle = 'background: rgba(245, 158, 11, 0.12); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.3); font-weight: 700;';
+            badgeStyle = 'background: rgba(245, 158, 11, 0.1); color: #b45309; border: 1px solid rgba(245, 158, 11, 0.28); font-weight: 700;';
+            dotColor = '#f59e0b';
         } else if (r.status === 'incomplete' || r.status === 'absent') {
-            badgeStyle = 'background: rgba(239, 68, 68, 0.1); color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.25); font-weight: 600;';
+            badgeStyle = 'background: rgba(239, 68, 68, 0.09); color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.24); font-weight: 600;';
+            dotColor = '#ef4444';
         } else if (r.status === 'not_joined') {
-            badgeStyle = 'background: rgba(148, 163, 184, 0.12); color: #64748b; border: 1px solid rgba(148, 163, 184, 0.25); font-weight: 600;';
+            badgeStyle = 'background: rgba(148, 163, 184, 0.1); color: #64748b; border: 1px solid rgba(148, 163, 184, 0.22); font-weight: 600;';
+            dotColor = '#94a3b8';
         }
 
-        const rowBg = r.is_weekend ? 'style="background: rgba(0,0,0,0.015);"' : '';
+        const rowBg = r.is_weekend ? 'style="background: rgba(15, 23, 42, 0.018);"' : '';
 
         const isLeaveDay = (r.status === 'approved_leave');
         const isSwappedOff = (r.status === 'swapped_off' || r.is_swapped_off);
@@ -2873,34 +2880,32 @@ function renderSingleEmployeeTimesheet(item, globalData) {
             let mergedContentHtml = '';
             if (isLeaveDay) {
                 const lType = (r.leave_type || 'Leave').toUpperCase();
-                const reasonStr = r.leave_reason ? ` • ${escapeHtml(r.leave_reason)}` : ' (HR Approved)';
-                mergedContentHtml = `<span style="background: rgba(59, 130, 246, 0.12); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.3); font-weight: 700; padding: 4px 14px; border-radius: 6px; font-size: 11.5px; display: inline-block;">🌴 ${lType} LEAVE${reasonStr}</span>`;
+                const reasonStr = r.leave_reason ? ` · ${escapeHtml(r.leave_reason)}` : ' · HR Approved';
+                mergedContentHtml = `<span style="background: rgba(59, 130, 246, 0.1); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.28); font-weight: 700; padding: 3px 12px; border-radius: 6px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 6px;"><span class="att-ts-dot" style="background:#3b82f6;"></span>${lType} LEAVE${reasonStr}</span>`;
             } else if (isSwappedOff) {
-                const noteText = r.swapped_note ? ` • ${escapeHtml(r.swapped_note)}` : '';
-                mergedContentHtml = `<span style="background: rgba(139, 92, 246, 0.12); color: #7c3aed; border: 1px solid rgba(139, 92, 246, 0.35); font-weight: 700; padding: 4px 14px; border-radius: 6px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 6px;">🔄 Swapped Weekly Off${noteText}</span>`;
+                const noteText = r.swapped_note ? ` · ${escapeHtml(r.swapped_note)}` : '';
+                mergedContentHtml = `<span style="background: rgba(139, 92, 246, 0.1); color: #7c3aed; border: 1px solid rgba(139, 92, 246, 0.3); font-weight: 700; padding: 3px 12px; border-radius: 6px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 6px;"><span class="att-ts-dot" style="background:#7c3aed;"></span>Swapped Weekly Off${noteText}</span>`;
             } else if (isAltOff) {
-                const noteText = r.swapped_note ? ` • ${escapeHtml(r.swapped_note)}` : '';
-                mergedContentHtml = `<span style="background: rgba(245, 158, 11, 0.12); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.35); font-weight: 700; padding: 4px 14px; border-radius: 6px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 6px;">⭐ Alternate Day Off${noteText}</span>`;
+                const noteText = r.swapped_note ? ` · ${escapeHtml(r.swapped_note)}` : '';
+                mergedContentHtml = `<span style="background: rgba(245, 158, 11, 0.1); color: #b45309; border: 1px solid rgba(245, 158, 11, 0.3); font-weight: 700; padding: 3px 12px; border-radius: 6px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 6px;"><span class="att-ts-dot" style="background:#f59e0b;"></span>Alternate Day Off${noteText}</span>`;
             } else if (r.status === 'day_off' || r.status === 'holiday') {
-                mergedContentHtml = `<span style="background: rgba(139, 92, 246, 0.12); color: #8b5cf6; border: 1px solid rgba(139, 92, 246, 0.3); font-weight: 700; padding: 4px 14px; border-radius: 6px; font-size: 11.5px; display: inline-block;">🏖️ Scheduled Day Off (Duty Roster)</span>`;
+                mergedContentHtml = `<span style="background: rgba(139, 92, 246, 0.1); color: #7c3aed; border: 1px solid rgba(139, 92, 246, 0.28); font-weight: 700; padding: 3px 12px; border-radius: 6px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 6px;"><span class="att-ts-dot" style="background:#8b5cf6;"></span>Scheduled Day Off</span>`;
             } else if (isWeekendOff) {
-                mergedContentHtml = `<span style="color: #d97706; font-weight: 700; font-size: 11.5px;">Weekly Off</span>`;
+                mergedContentHtml = `<span style="background: rgba(139, 92, 246, 0.08); color: #7c3aed; border: 1px solid rgba(139, 92, 246, 0.22); font-weight: 600; padding: 3px 12px; border-radius: 999px; font-size: 11px;">Weekly Off</span>`;
             }
 
             rowsHtml += `
                 <tr ${rowBg}>
                     <td style="white-space: nowrap;">
-                        <a href="javascript:void(0)" onclick="inspectEmployeeWorksheet(${emp.id}, '${r.date}')" style="font-size: 12.5px; font-weight: 700; color: var(--primary); text-decoration: none; display: inline-flex; align-items: center; gap: 4px;" title="Inspect Worksheet for ${r.date}">
-                            <span>${r.date}</span>
-                        </a> 
-                        <span style="font-size: 11px; color: ${r.is_weekend ? '#f59e0b' : 'var(--text-muted)'}; font-weight: 600; margin-left: 3px;">(${escapeHtml(fullDay)})</span>
+                        <a href="javascript:void(0)" class="att-ts-date-link" onclick="inspectEmployeeWorksheet(${emp.id}, '${r.date}')" title="Inspect Worksheet for ${r.date}">${r.date}</a>
+                        <span style="font-size: 11px; color: ${r.is_weekend ? '#d97706' : 'var(--text-muted)'}; font-weight: 500; margin-left: 5px;">${escapeHtml(fullDay)}</span>
                     </td>
                     <td colspan="4" style="text-align: center; padding: 8px;">
                         ${mergedContentHtml}
                     </td>
                     <td style="text-align: right;">
-                        <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 600;" onclick="openAdminShiftModal(${adjustArgs})" title="Adjust or Add Remarks to Shift Record">
-                            ⏱️ Adjust
+                        <button type="button" class="att-ts-row-act" onclick="openAdminShiftModal(${adjustArgs})" title="Adjust or Add Remarks to Shift Record">
+                            ${svgClock}<span>Adjust</span>
                         </button>
                     </td>
                 </tr>
@@ -2909,89 +2914,90 @@ function renderSingleEmployeeTimesheet(item, globalData) {
             mobileCardsHtml += `
                 <div class="att-mcard" style="padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
                     <div style="min-width: 0; flex: 1;">
-                        <a href="javascript:void(0)" onclick="inspectEmployeeWorksheet(${emp.id}, '${r.date}')" style="font-size: 12.5px; font-weight: 800; color: var(--primary); text-decoration: none;">${r.date} <span style="font-size: 11px; color: ${r.is_weekend ? '#f59e0b' : 'var(--text-muted)'}; font-weight: 600;">(${escapeHtml(fullDay.slice(0, 3))})</span></a>
+                        <a href="javascript:void(0)" class="att-ts-date-link" onclick="inspectEmployeeWorksheet(${emp.id}, '${r.date}')">${r.date} <span style="font-size: 11px; color: ${r.is_weekend ? '#d97706' : 'var(--text-muted)'}; font-weight: 500;">${escapeHtml(fullDay.slice(0, 3))}</span></a>
                         <div style="margin-top: 4px;">${mergedContentHtml}</div>
                     </div>
-                    <button type="button" class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; font-weight: 600; flex-shrink: 0;" onclick="openAdminShiftModal(${adjustArgs})">⏱️</button>
+                    <button type="button" class="att-ts-row-act att-ts-row-act-icon" onclick="openAdminShiftModal(${adjustArgs})" title="Adjust Shift">${svgClock}</button>
                 </div>
             `;
         } else {
-            let cleanStatusText = (r.status_label || 'Scheduled').replace(/\s*\([^)]*\)/g, '').trim();
-            if (r.status === 'full_day') cleanStatusText = '🟢 Full Day';
-            else if (r.status === 'working') cleanStatusText = r.status_label || '🟢 Working';
-            else if (r.status === 'short_leave') cleanStatusText = r.leave_session ? `🟡 Short Leave (${r.leave_session})` : '🟡 Short Leave';
-            else if (r.status === 'half_leave') cleanStatusText = r.leave_session ? `🟠 Half Day (${r.leave_session})` : '🟠 Half Day';
-            else if (r.status === 'today_pending') cleanStatusText = '⏳ Shift Pending';
-            else if (r.status === 'incomplete') cleanStatusText = '🔴 Incomplete';
-            else if (r.status === 'absent') cleanStatusText = '🔴 Absent';
-            else if (r.status === 'not_joined') cleanStatusText = '⚪ Not Joined Yet';
+            let cleanStatusText = (r.status_label || 'Scheduled').replace(/^[^\w]+/, '').replace(/\s*\([^)]*\)/g, '').trim();
+            if (r.status === 'full_day') cleanStatusText = 'Full Day';
+            else if (r.status === 'working') cleanStatusText = (r.status_label || 'Working').replace(/^[^\w]+/, '').trim();
+            else if (r.status === 'short_leave') cleanStatusText = r.leave_session ? `Short Leave (${r.leave_session})` : 'Short Leave';
+            else if (r.status === 'half_leave') cleanStatusText = r.leave_session ? `Half Day (${r.leave_session})` : 'Half Day';
+            else if (r.status === 'today_pending') cleanStatusText = 'Shift Pending';
+            else if (r.status === 'incomplete') cleanStatusText = 'Incomplete';
+            else if (r.status === 'absent') cleanStatusText = 'Absent';
+            else if (r.status === 'not_joined') cleanStatusText = 'Not Joined Yet';
 
             const offWorkedPill = r.is_off_day_worked
-                ? `<span style="background: rgba(245, 158, 11, 0.15); color: #b45309; border: 1px solid rgba(245, 158, 11, 0.35); font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; margin-left: 4px; white-space: nowrap;" title="Worked on scheduled weekly off / rest day (Earned compensatory day off credit)">⭐ Off Worked</span>`
+                ? `<span style="background: rgba(245, 158, 11, 0.12); color: #b45309; border: 1px solid rgba(245, 158, 11, 0.3); font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px; margin-left: 4px; white-space: nowrap;" title="Worked on scheduled weekly off / rest day (Earned compensatory day off credit)">Off Worked</span>`
                 : '';
 
             const mistakesPill = (r.mistakes_count > 0)
-                ? `<span class="badge" style="background: rgba(239, 68, 68, 0.15); color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.35); font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; margin-left: 4px; cursor: pointer; white-space: nowrap;" onclick="openMistakesModal(${emp.id}, '${escapeHtml(emp.name)}', null, null, '${r.date}', '${r.date}')" title="${r.mistakes_count} quality mistake(s) logged on this date. Click to view.">⚠️ ${r.mistakes_count}</span>`
+                ? `<span class="badge" style="background: rgba(239, 68, 68, 0.12); color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.3); font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px; margin-left: 4px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px;" onclick="openMistakesModal(${emp.id}, '${escapeHtml(emp.name)}', null, null, '${r.date}', '${r.date}')" title="${r.mistakes_count} quality mistake(s) logged on this date. Click to view.">${svgAlert} ${r.mistakes_count}</span>`
                 : '';
 
             let latePillHtml = '';
             if (r.check_in) {
                 if (r.is_late) {
                     if (r.late_excused) {
-                        latePillHtml = `<span class="badge" style="background: rgba(16, 185, 129, 0.12); color: #059669; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; margin-left: 5px; cursor: pointer;" onclick="openAdminShiftModal(${adjustArgs})" title="Late arrival excused by ${escapeHtml(r.late_excused_by || 'Admin')}: ${escapeHtml(r.late_excused_reason || 'Approved')}">✓ Excused</span>`;
+                        latePillHtml = `<span class="badge" style="background: rgba(16, 185, 129, 0.1); color: #059669; border: 1px solid rgba(16, 185, 129, 0.28); font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-left: 6px; cursor: pointer;" onclick="openAdminShiftModal(${adjustArgs})" title="Late arrival excused by ${escapeHtml(r.late_excused_by || 'Admin')}: ${escapeHtml(r.late_excused_reason || 'Approved')}">Excused</span>`;
                     } else {
-                        latePillHtml = `<span class="badge" style="background: rgba(244, 63, 94, 0.12); color: #e11d48; border: 1px solid rgba(244, 63, 94, 0.3); font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; margin-left: 5px; cursor: pointer;" onclick="openAdminShiftModal(${adjustArgs})" title="Late arrival by ${r.late_minutes} minutes (${formatLateDuration(r.late_minutes)}) from shift timing (${escapeHtml(r.effective_shift_timing || '')}). Click to excuse or adjust.">⏱️ Late ${formatLateDuration(r.late_minutes)}</span>`;
+                        latePillHtml = `<span class="badge" style="background: rgba(244, 63, 94, 0.1); color: #e11d48; border: 1px solid rgba(244, 63, 94, 0.28); font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-left: 6px; cursor: pointer;" onclick="openAdminShiftModal(${adjustArgs})" title="Late arrival by ${r.late_minutes} minutes (${formatLateDuration(r.late_minutes)}) from shift timing (${escapeHtml(r.effective_shift_timing || '')}). Click to excuse or adjust.">Late ${formatLateDuration(r.late_minutes)}</span>`;
                     }
                 } else {
-                    latePillHtml = `<span class="badge" style="background: rgba(16, 185, 129, 0.08); color: #10b981; font-size: 10px; font-weight: 600; padding: 1px 4px; border-radius: 3px; margin-left: 5px;">✓ On Time</span>`;
+                    latePillHtml = `<span class="badge" style="background: rgba(16, 185, 129, 0.08); color: #059669; font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 4px; margin-left: 6px;">On Time</span>`;
                 }
             }
 
             rowsHtml += `
                 <tr ${rowBg}>
                     <td style="white-space: nowrap;">
-                        <a href="javascript:void(0)" onclick="inspectEmployeeWorksheet(${emp.id}, '${r.date}')" style="font-size: 12.5px; font-weight: 700; color: var(--primary); text-decoration: none; display: inline-flex; align-items: center; gap: 4px;" title="Inspect Worksheet for ${r.date}">
-                            <span>${r.date}</span>
-                        </a> 
-                        <span style="font-size: 11px; color: ${r.is_weekend ? '#f59e0b' : 'var(--text-muted)'}; font-weight: 600; margin-left: 3px;">(${escapeHtml(fullDay)})</span>
+                        <a href="javascript:void(0)" class="att-ts-date-link" onclick="inspectEmployeeWorksheet(${emp.id}, '${r.date}')" title="Inspect Worksheet for ${r.date}">${r.date}</a>
+                        <span style="font-size: 11px; color: ${r.is_weekend ? '#d97706' : 'var(--text-muted)'}; font-weight: 500; margin-left: 5px;">${escapeHtml(fullDay)}</span>
                     </td>
                     <td>
                         <div style="display: flex; flex-direction: column;">
                             <div style="display: flex; align-items: center;">
-                                <code style="font-size: 12px; color: ${r.check_in ? '#10b981' : 'var(--text-dim)'}; font-weight: 700;">${r.check_in ? formatTimeTo12h(r.check_in) : '-'}</code>
+                                <code style="font-size: 12px; color: ${r.check_in ? '#059669' : 'var(--text-dim)'}; font-weight: 700;">${r.check_in ? formatTimeTo12h(r.check_in) : '—'}</code>
                                 ${latePillHtml}
                             </div>
-                            ${r.biometric_in && r.biometric_in !== r.check_in ? `<span style="font-size: 10px; color: #0284c7; font-weight: 600;" title="Biometric Check-In">📟 ${escapeHtml(r.biometric_in)}</span>` : ''}
-                            ${r.whatsapp_in && r.whatsapp_in !== r.check_in ? `<span style="font-size: 10px; color: #16a34a; font-weight: 600;" title="WhatsApp Check-In">💬 ${escapeHtml(r.whatsapp_in)}</span>` : ''}
+                            ${r.biometric_in && r.biometric_in !== r.check_in ? `<span style="font-size: 10px; color: #0284c7; font-weight: 600;" title="Biometric Check-In">Bio: ${escapeHtml(r.biometric_in)}</span>` : ''}
+                            ${r.whatsapp_in && r.whatsapp_in !== r.check_in ? `<span style="font-size: 10px; color: #16a34a; font-weight: 600;" title="WhatsApp Check-In">WA: ${escapeHtml(r.whatsapp_in)}</span>` : ''}
                         </div>
                     </td>
                     <td>
                         <div style="display: flex; flex-direction: column;">
-                            <code style="font-size: 12px; color: ${r.check_out ? '#3b82f6' : 'var(--text-dim)'}; font-weight: 700;">${r.check_out ? formatTimeTo12h(r.check_out) : '-'}</code>
-                            ${r.biometric_out && r.biometric_out !== r.check_out ? `<span style="font-size: 10px; color: #0284c7; font-weight: 600;" title="Biometric Check-Out">📟 ${escapeHtml(r.biometric_out)}</span>` : ''}
-                            ${r.whatsapp_out && r.whatsapp_out !== r.check_out ? `<span style="font-size: 10px; color: #16a34a; font-weight: 600;" title="WhatsApp Check-Out">💬 ${escapeHtml(r.whatsapp_out)}</span>` : ''}
+                            <code style="font-size: 12px; color: ${r.check_out ? '#2563eb' : 'var(--text-dim)'}; font-weight: 700;">${r.check_out ? formatTimeTo12h(r.check_out) : '—'}</code>
+                            ${r.biometric_out && r.biometric_out !== r.check_out ? `<span style="font-size: 10px; color: #0284c7; font-weight: 600;" title="Biometric Check-Out">Bio: ${escapeHtml(r.biometric_out)}</span>` : ''}
+                            ${r.whatsapp_out && r.whatsapp_out !== r.check_out ? `<span style="font-size: 10px; color: #16a34a; font-weight: 600;" title="WhatsApp Check-Out">WA: ${escapeHtml(r.whatsapp_out)}</span>` : ''}
                         </div>
                     </td>
-                    <td><strong style="font-size: 13px; color: ${r.duty_seconds > 0 ? 'var(--text-main)' : 'var(--text-dim)'}; font-family: monospace;">${r.duty_formatted}</strong></td>
+                    <td><strong style="font-size: 12.5px; color: ${r.duty_seconds > 0 ? 'var(--text-main)' : 'var(--text-dim)'}; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums;">${r.duty_formatted}</strong></td>
                     <td style="white-space: nowrap;">
-                        <span style="padding: 3px 8px; border-radius: 6px; font-size: 11px; display: inline-flex; align-items: center; ${badgeStyle}">
+                        <span style="padding: 3px 9px; border-radius: 999px; font-size: 11px; display: inline-flex; align-items: center; gap: 5px; ${badgeStyle}">
+                            <span class="att-ts-dot" style="background: ${dotColor};"></span>
                             ${escapeHtml(cleanStatusText)}
                         </span>
                         ${offWorkedPill}
                         ${mistakesPill}
                     </td>
                     <td style="text-align: right; white-space: nowrap;">
-                        <button type="button" class="btn btn-outline" style="padding: 3px 6px; font-size: 11px; font-weight: 700; color: #dc2626; border-color: rgba(239, 68, 68, 0.35); margin-right: 4px;" onclick="openAddMistakeModal(null, ${emp.id}, '${r.date}')" title="Log Quality Mistake for this Date">
-                            ⚠️
-                        </button>
-                        ${r.is_late && !r.late_excused ? `
-                            <button type="button" class="btn btn-outline" style="padding: 3px 7px; font-size: 10.5px; font-weight: 700; color: #059669; border-color: rgba(16, 185, 129, 0.4); margin-right: 4px;" onclick="handleExcuseLateQuick(${emp.id}, '${r.date}')" title="1-Click Excuse Late Arrival">
-                                🛡️ Excuse
+                        <div style="display: inline-flex; align-items: center; gap: 5px;">
+                            <button type="button" class="att-ts-row-act att-ts-row-act-icon att-ts-row-act-warn" onclick="openAddMistakeModal(null, ${emp.id}, '${r.date}')" title="Log Quality Mistake for this Date">
+                                ${svgAlert}
                             </button>
-                        ` : ''}
-                        <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 600;" onclick="openAdminShiftModal(${adjustArgs})" title="Adjust or Add Remarks to Shift Record">
-                            ⏱️ Adjust
-                        </button>
+                            ${r.is_late && !r.late_excused ? `
+                                <button type="button" class="att-ts-row-act att-ts-row-act-ok" onclick="handleExcuseLateQuick(${emp.id}, '${r.date}')" title="1-Click Excuse Late Arrival">
+                                    ${svgCheck}<span>Excuse</span>
+                                </button>
+                            ` : ''}
+                            <button type="button" class="att-ts-row-act" onclick="openAdminShiftModal(${adjustArgs})" title="Adjust or Add Remarks to Shift Record">
+                                ${svgClock}<span>Adjust</span>
+                            </button>
+                        </div>
                     </td>
                 </tr>
             `;
@@ -2999,10 +3005,10 @@ function renderSingleEmployeeTimesheet(item, globalData) {
             mobileCardsHtml += `
                 <div class="att-mcard">
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                        <a href="javascript:void(0)" onclick="inspectEmployeeWorksheet(${emp.id}, '${r.date}')" style="font-size: 12.5px; font-weight: 800; color: var(--primary); text-decoration: none;">
-                            ${r.date} <span style="font-size: 11px; color: ${r.is_weekend ? '#f59e0b' : 'var(--text-muted)'}; font-weight: 600;">(${escapeHtml(fullDay.slice(0, 3))})</span>
+                        <a href="javascript:void(0)" class="att-ts-date-link" onclick="inspectEmployeeWorksheet(${emp.id}, '${r.date}')">
+                            ${r.date} <span style="font-size: 11px; color: ${r.is_weekend ? '#d97706' : 'var(--text-muted)'}; font-weight: 500;">${escapeHtml(fullDay.slice(0, 3))}</span>
                         </a>
-                        <span style="padding: 3px 8px; border-radius: 99px; font-size: 10.5px; display: inline-flex; align-items: center; white-space: nowrap; ${badgeStyle}">${escapeHtml(cleanStatusText)}</span>
+                        <span style="padding: 3px 8px; border-radius: 999px; font-size: 10.5px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; ${badgeStyle}"><span class="att-ts-dot" style="background: ${dotColor};"></span>${escapeHtml(cleanStatusText)}</span>
                     </div>
                     <div class="att-mcard-times">
                         <div class="att-mcard-tcol">
@@ -3021,9 +3027,9 @@ function renderSingleEmployeeTimesheet(item, globalData) {
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--border-color);">
                         <div style="display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">${latePillHtml}${offWorkedPill}${mistakesPill}</div>
                         <div style="display: inline-flex; align-items: center; gap: 4px;">
-                            <button type="button" class="btn btn-outline" style="padding: 3px 7px; font-size: 11px; font-weight: 700; color: #dc2626; border-color: rgba(239, 68, 68, 0.35);" onclick="openAddMistakeModal(null, ${emp.id}, '${r.date}')" title="Log Mistake">⚠️</button>
-                            ${r.is_late && !r.late_excused ? `<button type="button" class="btn btn-outline" style="padding: 3px 7px; font-size: 10.5px; font-weight: 700; color: #059669; border-color: rgba(16, 185, 129, 0.4);" onclick="handleExcuseLateQuick(${emp.id}, '${r.date}')">🛡️ Excuse</button>` : ''}
-                            <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 600;" onclick="openAdminShiftModal(${adjustArgs})">⏱️ Adjust</button>
+                            <button type="button" class="att-ts-row-act att-ts-row-act-icon att-ts-row-act-warn" onclick="openAddMistakeModal(null, ${emp.id}, '${r.date}')" title="Log Mistake">${svgAlert}</button>
+                            ${r.is_late && !r.late_excused ? `<button type="button" class="att-ts-row-act att-ts-row-act-ok" onclick="handleExcuseLateQuick(${emp.id}, '${r.date}')">${svgCheck}<span>Excuse</span></button>` : ''}
+                            <button type="button" class="att-ts-row-act" onclick="openAdminShiftModal(${adjustArgs})">${svgClock}<span>Adjust</span></button>
                         </div>
                     </div>
                 </div>
@@ -3032,86 +3038,88 @@ function renderSingleEmployeeTimesheet(item, globalData) {
     });
 
     const isOvertime = sum.hour_balance >= 0;
-    const balanceSign = isOvertime ? '+' : '';
-    const balanceColor = isOvertime ? '#10b981' : '#ef4444';
-    const balanceBg = isOvertime ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)';
-    const balanceBorder = isOvertime ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)';
-    const balanceText = `${balanceSign}${sum.hour_balance}h`;
+    const balanceColor = isOvertime ? '#059669' : '#dc2626';
+    const balanceText = `${isOvertime ? '+' : ''}${sum.hour_balance}h`;
+    const absentsTotal = (sum.absences || 0) + (sum.incomplete || 0);
+    const shortHalfCount = (sum.short_leaves || 0) + (sum.half_leaves || 0);
+    const desigStr = (emp.designation || '').trim();
+    const deptStr = (emp.department_name || '').trim();
+    const showDesigPill = desigStr && desigStr.toLowerCase() !== deptStr.toLowerCase();
+    const mistakesTotal = sum.total_mistakes || 0;
 
     container.innerHTML = `
-        <div style="background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); overflow: hidden; margin-bottom: 20px; box-shadow: var(--shadow-sm);">
-            
+        <div class="att-ts-card">
             <!-- Employee Profile & Action Bar -->
-            <div style="padding: 14px 18px; background: var(--bg-card-elevated); border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-                <div style="display: flex; align-items: center; gap: 12px;">
+            <div class="att-ts-header">
+                <div class="att-ts-identity">
                     ${avatarHtml}
-                    <div>
-                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                            <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: var(--text-main);">${escapeHtml(emp.name)}</h3>
-                            <span style="background: rgba(59, 130, 246, 0.1); color: var(--primary); font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px;">${escapeHtml(emp.designation || 'Staff')}</span>
-                            <span style="background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-muted); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 5px;">${escapeHtml(emp.department_name || 'Digital')}</span>
+                    <div style="min-width: 0;">
+                        <div class="att-ts-name-row">
+                            <h3 class="att-ts-name">${escapeHtml(emp.name)}</h3>
+                            ${deptStr ? `<span class="att-ts-pill att-ts-pill-dept">${escapeHtml(deptStr)}</span>` : ''}
+                            ${showDesigPill ? `<span class="att-ts-pill att-ts-pill-desig">${escapeHtml(desigStr)}</span>` : ''}
                         </div>
-                        <div style="margin-top: 2px; font-size: 11.5px; color: var(--text-muted);">
-                            ${escapeHtml(emp.email)}
+                        <div class="att-ts-sub">
+                            ${escapeHtml(emp.email || '')}
                         </div>
                     </div>
                 </div>
 
-                <div>
-                    <button type="button" class="btn btn-outline" onclick="resetToAllStaffReport()" style="font-size: 11.5px; padding: 5px 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;">
-                        ← Back to All Staff
+                <div class="att-ts-header-actions">
+                    <button type="button" class="att-ts-btn ${mistakesTotal > 0 ? 'att-ts-btn-danger' : ''}" onclick="openMistakesModal(${emp.id}, '${escapeHtml(emp.name)}', AppState.selectedMonth, AppState.selectedYear)" title="View employee mistake history">
+                        ${svgAlert}
+                        <span>Mistakes: <strong>${mistakesTotal}</strong></span>
+                    </button>
+                    <button type="button" class="att-ts-btn" onclick="resetToAllStaffReport()">
+                        ${svgBack}
+                        <span>Back to All Staff</span>
                     </button>
                 </div>
             </div>
 
-            <!-- Key Metrics Toolbar (Clean & Streamlined) -->
-            <div class="att-rep-metrics-strip" style="padding: 10px 18px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: rgba(0,0,0,0.015);">
-                <!-- Stat Pills -->
-                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <div style="padding: 4px 10px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 6px; font-size: 12px;">
-                        <span style="color: var(--text-muted); font-weight: 600;">Total Duty:</span>
-                        <strong style="color: var(--primary); font-weight: 800; margin-left: 4px;">${sum.duty_formatted}</strong>
-                    </div>
-
-                    <div style="padding: 4px 10px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 6px; font-size: 12px;">
-                        <span style="color: #10b981; font-weight: 600;">Full Days:</span>
-                        <strong style="color: #10b981; font-weight: 800; margin-left: 4px;">${sum.full_days}</strong>
-                    </div>
-
-                    <div style="padding: 4px 10px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 6px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px;">
-                        <span><span style="color: #f59e0b; font-weight: 600;">Short:</span> <b style="color: #f59e0b;">${sum.short_leaves}</b></span>
-                        <span style="color: var(--border-color);">|</span>
-                        <span><span style="color: #ea580c; font-weight: 600;">Half:</span> <b style="color: #ea580c;">${sum.half_leaves}</b></span>
-                        <span style="color: var(--border-color);">|</span>
-                        <span><span style="color: #3b82f6; font-weight: 600;">Leaves:</span> <b style="color: #3b82f6;">${sum.approved_leaves}</b></span>
-                        <span style="color: var(--border-color);">|</span>
-                        <span><span style="color: #ef4444; font-weight: 600;">Absents:</span> <b style="color: #ef4444;">${(sum.absences || 0) + (sum.incomplete || 0)}</b></span>
-                        <span style="color: var(--border-color);">|</span>
-                        <span><span style="color: #f43f5e; font-weight: 600;">Lates:</span> <b style="color: #f43f5e;">${sum.late_days || 0}</b> <small style="color: var(--text-muted); font-size: 10px;">(${formatLateDuration(sum.late_minutes || 0)})</small></span>
-                        ${(sum.late_excused_days || 0) > 0 ? `
-                            <span style="color: var(--border-color);">|</span>
-                            <span><span style="color: #10b981; font-weight: 600;">Excused:</span> <b style="color: #10b981;">${sum.late_excused_days}</b></span>
-                        ` : ''}
-                    </div>
-
-                    <div style="padding: 4px 10px; background: ${balanceBg}; border: 1px solid ${balanceBorder}; border-radius: 6px; font-size: 12px;">
-                        <span style="color: ${balanceColor}; font-weight: 600;">Balance:</span>
-                        <strong style="color: ${balanceColor}; font-weight: 800; margin-left: 4px;">${balanceText}</strong>
-                    </div>
-
-                    <div style="padding: 4px 10px; background: ${(sum.total_mistakes || 0) > 0 ? 'rgba(239, 68, 68, 0.1)' : 'var(--bg-card)'}; border: 1px solid ${(sum.total_mistakes || 0) > 0 ? 'rgba(239, 68, 68, 0.3)' : 'var(--border-color)'}; border-radius: 6px; font-size: 12px; cursor: pointer;" onclick="openMistakesModal(${emp.id}, '${escapeHtml(emp.name)}', AppState.selectedMonth, AppState.selectedYear)" title="Click to view detailed employee mistake history">
-                        <span style="color: #dc2626; font-weight: 600;">⚠️ Mistakes:</span>
-                        <strong style="color: ${(sum.total_mistakes || 0) > 0 ? '#dc2626' : 'var(--text-muted)'}; font-weight: 800; margin-left: 4px;">${sum.total_mistakes || 0}</strong>
-                    </div>
+            <!-- Executive KPI Summary Grid -->
+            <div class="att-ts-kpi-grid">
+                <div class="att-ts-kpi">
+                    <span class="att-ts-kpi-lbl">Total Duty</span>
+                    <span class="att-ts-kpi-val" style="color: var(--primary);">${sum.duty_formatted}</span>
                 </div>
-
-                <!-- Weekly Hours Pills -->
-                <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
-                    <span style="font-size: 11px; font-weight: 700; color: var(--text-muted); margin-right: 2px;">WEEKLY:</span>
-                    ${weeklyPillsHtml}
-                    <span style="font-size: 11px; color: var(--text-muted); margin-left: 4px;">(Avg: <b style="color: var(--primary);">${sum.avg_weekly_hours}h</b>/wk)</span>
+                <div class="att-ts-kpi">
+                    <span class="att-ts-kpi-lbl">Expected</span>
+                    <span class="att-ts-kpi-val" style="color: var(--text-muted);">${sum.expected_duty_hours} <span class="att-ts-kpi-sub">hrs</span></span>
+                </div>
+                <div class="att-ts-kpi">
+                    <span class="att-ts-kpi-lbl">Hour Balance</span>
+                    <span class="att-ts-kpi-val" style="color: ${balanceColor};">${balanceText}</span>
+                </div>
+                <div class="att-ts-kpi">
+                    <span class="att-ts-kpi-lbl">Full Days</span>
+                    <span class="att-ts-kpi-val" style="color: #059669;">${sum.full_days}</span>
+                </div>
+                <div class="att-ts-kpi">
+                    <span class="att-ts-kpi-lbl">Short / Half</span>
+                    <span class="att-ts-kpi-val" style="color: ${shortHalfCount > 0 ? '#d97706' : 'var(--text-muted)'};">
+                        ${sum.short_leaves || 0} <span class="att-ts-kpi-sub">/</span> ${sum.half_leaves || 0}
+                    </span>
+                </div>
+                <div class="att-ts-kpi">
+                    <span class="att-ts-kpi-lbl">Leaves / Absent</span>
+                    <span class="att-ts-kpi-val">
+                        <span style="color: ${(sum.approved_leaves || 0) > 0 ? '#2563eb' : 'var(--text-muted)'};">${sum.approved_leaves || 0}</span>
+                        <span class="att-ts-kpi-sub">/</span>
+                        <span style="color: ${absentsTotal > 0 ? '#dc2626' : 'var(--text-muted)'};">${absentsTotal}</span>
+                    </span>
+                </div>
+                <div class="att-ts-kpi">
+                    <span class="att-ts-kpi-lbl">Lates</span>
+                    <span class="att-ts-kpi-val" style="color: ${(sum.late_days || 0) > 0 ? '#e11d48' : 'var(--text-muted)'};">
+                        ${sum.late_days || 0}
+                        ${(sum.late_minutes || 0) > 0 ? `<span class="att-ts-kpi-sub">(${formatLateDuration(sum.late_minutes)})</span>` : ''}
+                        ${(sum.late_excused_days || 0) > 0 ? `<span class="att-ts-kpi-sub" style="color:#059669;">· ${sum.late_excused_days} exc</span>` : ''}
+                    </span>
                 </div>
             </div>
+
+            ${compOffBarHtml}
 
             <!-- Timesheet Table (Desktop) + Native Mobile Cards -->
             <div class="table-responsive att-rep-desktop-table">
@@ -3207,8 +3215,9 @@ function renderMultiEmployeeAttendanceMatrix(data) {
                     </strong>
                 </td>
                 <td style="text-align: right;">
-                    <button type="button" class="btn btn-outline" style="padding: 3px 8px; font-size: 11px; font-weight: 700; white-space: nowrap;" onclick="event.stopPropagation(); selectEmployeeForReport(${emp.id})">
-                        👁️ View
+                    <button type="button" class="att-ts-row-act" onclick="event.stopPropagation(); selectEmployeeForReport(${emp.id})">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <span>View</span>
                     </button>
                 </td>
             </tr>
