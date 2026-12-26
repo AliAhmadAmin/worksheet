@@ -87,9 +87,13 @@ function populateProgDropdowns() {
     }
 }
 
+let _progFetchAbortCtrl = null;
+let _progHasLoadedOnce = false;
+
 async function loadProgrammingDispatches() {
     const tbody = document.getElementById('prog-matrix-tbody');
     if (!tbody) return;
+    const tableWrap = tbody.closest('.table-responsive');
 
     const fromVal = document.getElementById('prog-filter-from')?.value || '';
     const toVal = document.getElementById('prog-filter-to')?.value || '';
@@ -115,15 +119,27 @@ async function loadProgrammingDispatches() {
     // Sync active KPI card style
     highlightActiveProgCard(statusVal);
 
+    if (_progHasLoadedOnce && tableWrap) {
+        tableWrap.classList.add('dp-date-loading');
+    }
+
+    if (_progFetchAbortCtrl) {
+        try { _progFetchAbortCtrl.abort(); } catch (e) {}
+    }
+    const ctrl = new AbortController();
+    _progFetchAbortCtrl = ctrl;
+
     try {
-        const res = await fetch(url);
+        const res = await fetch(url, { signal: ctrl.signal });
         const data = await res.json();
+        if (ctrl.signal.aborted) return;
 
         if (!data.success) {
-            tbody.innerHTML = `<tr><td colspan="15" style="text-align: center; color: #ef4444; padding: 25px;">${escapeHtml(data.message || 'Error loading records.')}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="12" style="text-align: center; color: #ef4444; padding: 25px;">${escapeHtml(data.message || 'Error loading records.')}</td></tr>`;
             return;
         }
 
+        _progHasLoadedOnce = true;
         ProgState.dispatches = data.dispatches || [];
         ProgState.stats = data.stats || {};
         ProgState.currentUser = data.current_user || {};
@@ -147,8 +163,12 @@ async function loadProgrammingDispatches() {
         renderProgrammingMatrix(ProgState.dispatches);
 
     } catch (err) {
+        if (err && err.name === 'AbortError') return;
         console.error("Error loading programming records:", err);
-        tbody.innerHTML = `<tr><td colspan="15" style="text-align: center; color: #ef4444; padding: 25px;">Network error loading dispatch pipeline.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="12" style="text-align: center; color: #ef4444; padding: 25px;">Network error loading dispatch pipeline.</td></tr>`;
+    } finally {
+        if (_progFetchAbortCtrl === ctrl) _progFetchAbortCtrl = null;
+        if (tableWrap) tableWrap.classList.remove('dp-date-loading');
     }
 }
 

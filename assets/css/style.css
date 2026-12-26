@@ -7819,3 +7819,394 @@ tr.att-row-selected td {
     color: var(--text-muted);
     line-height: 1.45;
 }
+
+/* ================= DISCIPLINARY & SHOW CAUSE EXECUTIVE UI ================= */
+.disc-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.disc-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+}
+
+.disc-title-ico {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: rgba(245, 158, 11, 0.12);
+    color: #d97706;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.disc-actions-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.disc-btn-showcause {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 9px;
+    background: rgba(245, 158, 11, 0.1);
+    color: #b45309;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    font-size: 12.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.disc-btn-showcause:hover {
+    background: #d97706;
+    border-color: #d97706;
+    color: #ffffff;
+}
+
+.disc-btn-fine {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 9px;
+    background: var(--primary);
+    color: #ffffff;
+    border: 1px solid var(--primary);
+    font-size: 12.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: filter 0.15s ease;
+}
+
+.disc-btn-fine:hover {
+    filter: brightness(0.94);
+    color: #ffffff;
+}
+
+.disc-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.disc-kpi-card {
+    padding: 14px 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.disc-kpi-card:hover {
+    border-color: rgba(148, 163, 184, 0.55);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+}
+
+.disc-kpi-lbl {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+}
+
+.disc-kpi-val {
+    font-size: 20px;
+    font-weight: 800;
+    margin-top: 4px;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-main);
+}
+
+.disc-kpi-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 4px;
+    font-weight: 500;
+}
+
+.disc-kpi-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.disc-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.disc-search-wrap {
+    position: relative;
+    flex: 1 1 220px;
+    min-width: 190px;
+}
+
+.disc-search-ico {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    pointer-events: none;
+}
+
+.disc-search-input {
+    width: 100%;
+    height: 36px;
+    padding: 0 30px 0 33px;
+    border-radius: 9px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-main);
+    font-size: 12.5px;
+    font-weight: 500;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.disc-search-input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(0, 179, 0, 0.1);
+}
+
+.disc-select {
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 9px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-main);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    outline: none;
+}
+
+.disc-select:focus {
+    border-color: var(--primary);
+}
+
+.disc-empty-state {
+    text-align: center;
+    padding: 46px 20px;
+    color: var(--text-muted);
+}
+
+.disc-empty-ico {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    margin: 0 auto 12px;
+    background: rgba(148, 163, 184, 0.12);
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+@media (max-width: 1024px) {
+    .disc-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .disc-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+    .disc-select {
+        flex: 1 1 140px;
+    }
+}
+
+/* ================= DISCIPLINARY MODALS (PORTAL THEME) ================= */
+.disc-modal-card {
+    max-width: 520px;
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+.disc-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 15px 20px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-card);
+}
+
+.disc-modal-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.disc-modal-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: rgba(0, 179, 0, 0.1);
+    color: var(--primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.disc-modal-title {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.01em;
+}
+
+.disc-modal-close {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+}
+
+.disc-modal-close:hover {
+    background: rgba(148, 163, 184, 0.14);
+    color: var(--text-main);
+}
+
+.disc-modal-body {
+    padding: 18px 20px;
+    max-height: 76vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+}
+
+.disc-field-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.disc-field-lbl {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+}
+
+.disc-input,
+.disc-modal-card select.disc-input {
+    width: 100%;
+    height: 38px;
+    padding: 0 11px;
+    border-radius: 9px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 600;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.disc-input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(0, 179, 0, 0.1);
+}
+
+.disc-textarea {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 9px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-main);
+    font-size: 13px;
+    line-height: 1.5;
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.disc-textarea:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(0, 179, 0, 0.1);
+}
+
+.disc-amount-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.disc-amount-prefix {
+    position: absolute;
+    left: 11px;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--text-muted);
+    pointer-events: none;
+    letter-spacing: 0.03em;
+}
+
+.disc-amount-wrap .disc-input {
+    padding-left: 44px;
+    font-variant-numeric: tabular-nums;
+}
+
+.disc-modal-footer {
+    padding: 13px 20px;
+    border-top: 1px solid var(--border-color);
+    background: var(--bg-card-elevated);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+@media (max-width: 520px) {
+    .disc-field-grid {
+        grid-template-columns: 1fr;
+    }
+}

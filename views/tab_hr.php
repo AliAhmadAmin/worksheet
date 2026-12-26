@@ -1297,160 +1297,155 @@ $canManageClaims = !empty($authUser) && (
 
         <!-- Executive Header & KPI Strip Card -->
         <div class="worksheet-card" style="margin-bottom: 16px; padding: 16px 20px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-                <div style="flex: 1 1 280px; min-width: 0;">
-                    <h2 style="font-size: 17px; font-weight: 800; color: var(--text-main); margin: 0 0 2px; display: flex; align-items: center; gap: 8px; letter-spacing: -0.2px;">
-                        <span>⚠️</span>
-                        <span class="admin-only" style="<?= $canIssueDisciplinary ? '' : 'display: none;' ?>">Disciplinary &amp; Show Cause Center</span>
-                        <span class="employee-only" style="<?= $canIssueDisciplinary ? 'display: none;' : '' ?>">My Disciplinary &amp; Show Cause Notices</span>
+            <div class="disc-header-row">
+                <div class="disc-title-wrap">
+                    <span class="disc-title-ico">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    </span>
+                    <h2 style="font-size: 17px; font-weight: 800; color: var(--text-main); margin: 0; letter-spacing: -0.01em;">
+                        <span class="admin-only" style="<?= $canIssueDisciplinary ? '' : 'display: none;' ?>">Disciplinary &amp; Fines</span>
+                        <span class="employee-only" style="<?= $canIssueDisciplinary ? 'display: none;' : '' ?>">My Disciplinary Records</span>
                     </h2>
-                    <p class="admin-only" style="color: var(--text-muted); font-size: 12px; margin: 0; <?= $canIssueDisciplinary ? '' : 'display: none;' ?>">
-                        Issue show cause notices, review explanations, and manage payroll fine deductions.
-                    </p>
-                    <p class="employee-only" style="color: var(--text-muted); font-size: 12px; margin: 0; <?= $canIssueDisciplinary ? 'display: none;' : '' ?>">
-                        Review show cause notices issued to you, submit explanations, and track disciplinary records.
-                    </p>
                 </div>
 
-                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0;">
-                    <button type="button" class="btn admin-only" onclick="openIssueShowCauseModal()" style="display: <?= $canIssueDisciplinary ? 'inline-flex' : 'none' ?>; align-items: center; gap: 6px; padding: 7px 13px; font-size: 12.5px; font-weight: 700; background: #d97706; color: #ffffff; border: 1px solid #b45309; border-radius: var(--radius-md); box-shadow: 0 1px 2px rgba(217, 119, 6, 0.25);">
-                        📜 Show Cause Notice
+                <div class="disc-actions-row">
+                    <button type="button" class="disc-btn-showcause admin-only" onclick="openIssueShowCauseModal()" style="display: <?= $canIssueDisciplinary ? 'inline-flex' : 'none' ?>;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                        <span>Show Cause</span>
                     </button>
-                    <button type="button" class="btn btn-primary admin-only" onclick="openIssueFineModal()" style="display: <?= $canIssueDisciplinary ? 'inline-flex' : 'none' ?>; align-items: center; gap: 6px; padding: 7px 13px; font-size: 12.5px; font-weight: 700;">
-                        + Direct Fine
-                    </button>
-                    <button type="button" class="btn btn-outline" onclick="refreshDisciplinaryCenter()" style="padding: 7px 12px; font-size: 12.5px; font-weight: 600;" title="Refresh All Disciplinary Records">
-                        🔄 Refresh
+                    <button type="button" class="disc-btn-fine admin-only" onclick="openIssueFineModal()" style="display: <?= $canIssueDisciplinary ? 'inline-flex' : 'none' ?>;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <span>Direct Fine</span>
                     </button>
                 </div>
             </div>
 
-            <!-- Executive Light-Tinted KPI Strip -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-top: 14px;">
-                <div style="padding: 12px 15px; background: linear-gradient(180deg, rgba(245, 158, 11, 0.08) 0%, rgba(255, 255, 255, 0.6) 100%); border-radius: var(--radius-md); border: 1px solid rgba(245, 158, 11, 0.22); border-top: 3px solid #d97706;">
-                    <div style="display: flex; align-items: center; justify-content: space-between;">
-                        <span style="font-size: 10.5px; font-weight: 800; color: #b45309; text-transform: uppercase; letter-spacing: 0.45px;">Show Cause Inquiries</span>
-                        <span style="font-size: 14px;">📜</span>
+            <!-- Executive KPI Grid -->
+            <div class="disc-kpi-grid">
+                <div class="disc-kpi-card">
+                    <div style="min-width: 0;">
+                        <div class="disc-kpi-lbl">Show Cause</div>
+                        <div id="hr-sc-stat-total" class="disc-kpi-val" style="color: #b45309;"><span class="ws-skel-bar" style="display:inline-block;width:44px;height:22px;border-radius:6px;"></span></div>
                     </div>
-                    <div id="hr-sc-stat-total" style="font-size: 20px; font-weight: 800; color: #92400e; margin-top: 3px; line-height: 1.2; font-variant-numeric: tabular-nums;">0 Inquiries</div>
-                    <div id="hr-sc-stat-sub" style="font-size: 11px; color: var(--text-muted); margin-top: 3px; font-weight: 500;">0 pending employee reply</div>
+                    <span class="disc-kpi-ico" style="background: rgba(245, 158, 11, 0.12); color: #d97706;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                    </span>
                 </div>
 
-                <div style="padding: 12px 15px; background: linear-gradient(180deg, rgba(239, 68, 68, 0.07) 0%, rgba(255, 255, 255, 0.6) 100%); border-radius: var(--radius-md); border: 1px solid rgba(239, 68, 68, 0.22); border-top: 3px solid #dc2626;">
-                    <div style="display: flex; align-items: center; justify-content: space-between;">
-                        <span style="font-size: 10.5px; font-weight: 800; color: #b91c1c; text-transform: uppercase; letter-spacing: 0.45px;">Active Fine Deductions</span>
-                        <span style="font-size: 14px;">⚖️</span>
+                <div class="disc-kpi-card">
+                    <div style="min-width: 0;">
+                        <div class="disc-kpi-lbl">Active Fines</div>
+                        <div id="hr-fines-total-applied-amount" class="disc-kpi-val" style="color: #dc2626;"><span class="ws-skel-bar" style="display:inline-block;width:82px;height:22px;border-radius:6px;"></span></div>
                     </div>
-                    <div id="hr-fines-total-applied-amount" style="font-size: 20px; font-weight: 800; color: #dc2626; margin-top: 3px; line-height: 1.2; font-variant-numeric: tabular-nums;">PKR 0</div>
-                    <div id="hr-fines-total-applied-count" style="font-size: 11px; color: var(--text-muted); margin-top: 3px; font-weight: 500;">0 penalties applied to payroll</div>
+                    <span class="disc-kpi-ico" style="background: rgba(239, 68, 68, 0.1); color: #dc2626;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    </span>
                 </div>
 
-                <div style="padding: 12px 15px; background: linear-gradient(180deg, rgba(16, 185, 129, 0.07) 0%, rgba(255, 255, 255, 0.6) 100%); border-radius: var(--radius-md); border: 1px solid rgba(16, 185, 129, 0.22); border-top: 3px solid #059669;">
-                    <div style="display: flex; align-items: center; justify-content: space-between;">
-                        <span style="font-size: 10.5px; font-weight: 800; color: #047857; text-transform: uppercase; letter-spacing: 0.45px;">Waived / Cleared</span>
-                        <span style="font-size: 14px;">✅</span>
+                <div class="disc-kpi-card">
+                    <div style="min-width: 0;">
+                        <div class="disc-kpi-lbl">Waived</div>
+                        <div id="hr-fines-total-waived-amount" class="disc-kpi-val" style="color: #059669;"><span class="ws-skel-bar" style="display:inline-block;width:68px;height:22px;border-radius:6px;"></span></div>
                     </div>
-                    <div id="hr-fines-total-waived-amount" style="font-size: 20px; font-weight: 800; color: #059669; margin-top: 3px; line-height: 1.2; font-variant-numeric: tabular-nums;">PKR 0</div>
-                    <div id="hr-fines-total-waived-count" style="font-size: 11px; color: var(--text-muted); margin-top: 3px; font-weight: 500;">0 forgiven penalties</div>
+                    <span class="disc-kpi-ico" style="background: rgba(16, 185, 129, 0.12); color: #059669;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                    </span>
                 </div>
 
-                <div style="padding: 12px 15px; background: linear-gradient(180deg, rgba(59, 130, 246, 0.07) 0%, rgba(255, 255, 255, 0.6) 100%); border-radius: var(--radius-md); border: 1px solid rgba(59, 130, 246, 0.22); border-top: 3px solid #2563eb;">
-                    <div style="display: flex; align-items: center; justify-content: space-between;">
-                        <span style="font-size: 10.5px; font-weight: 800; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.45px;">Total Records</span>
-                        <span style="font-size: 14px;">📋</span>
+                <div class="disc-kpi-card">
+                    <div style="min-width: 0;">
+                        <div class="disc-kpi-lbl">Total Records</div>
+                        <div id="hr-fines-total-count" class="disc-kpi-val" style="color: #2563eb;"><span class="ws-skel-bar" style="display:inline-block;width:44px;height:22px;border-radius:6px;"></span></div>
                     </div>
-                    <div id="hr-fines-total-count" style="font-size: 20px; font-weight: 800; color: #2563eb; margin-top: 3px; line-height: 1.2; font-variant-numeric: tabular-nums;">0 Records</div>
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px; font-weight: 500;">Logged incidents &amp; inquiries</div>
+                    <span class="disc-kpi-ico" style="background: rgba(37, 99, 235, 0.1); color: #2563eb;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+                    </span>
                 </div>
             </div>
         </div>
 
         <!-- Disciplinary Center Tabs & Tables Card -->
-        <div class="worksheet-card">
-            <!-- Clean Sub-Tab Header + Active Count Pill -->
+        <div class="worksheet-card" style="padding: 16px 20px;">
+            <!-- Clean Segmented Sub-Tab Header -->
             <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 14px;">
-                <div style="display: inline-flex; background: var(--bg-card-elevated); padding: 3px; border-radius: var(--radius-md); border: 1px solid var(--border-color); gap: 4px;">
-                    <button type="button" id="hr-disc-tab-btn-showcause" class="btn btn-primary" onclick="switchDisciplinarySubView('showcause')" style="font-weight: 700; font-size: 12px; border-radius: var(--radius-sm); padding: 6px 14px; border: none; background: #d97706; color: #ffffff; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(217, 119, 6, 0.28);">
-                        📜 Show Cause Notices
+                <div style="display: inline-flex; background: var(--bg-card-elevated); padding: 3px; border-radius: 10px; border: 1px solid var(--border-color); gap: 4px;">
+                    <button type="button" id="hr-disc-tab-btn-showcause" class="btn btn-primary" onclick="switchDisciplinarySubView('showcause')" style="font-weight: 700; font-size: 12px; border-radius: 8px; padding: 6px 14px; border: none; background: #d97706; color: #ffffff; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(217, 119, 6, 0.28);">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        <span>Show Cause</span>
                         <span id="hr-sc-pending-badge" style="background: rgba(255,255,255,0.28); color: #fff; padding: 1px 6px; border-radius: 10px; font-size: 10.5px; font-weight: 800;">0</span>
                     </button>
-                    <button type="button" id="hr-disc-tab-btn-fines" class="btn btn-outline" onclick="switchDisciplinarySubView('fines')" style="font-weight: 600; font-size: 12px; border-radius: var(--radius-sm); padding: 6px 14px; border: 1px solid transparent; background: transparent; color: var(--text-muted); cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px;">
-                        ⚠️ Fines &amp; Deductions
+                    <button type="button" id="hr-disc-tab-btn-fines" class="btn btn-outline" onclick="switchDisciplinarySubView('fines')" style="font-weight: 600; font-size: 12px; border-radius: 8px; padding: 6px 14px; border: 1px solid transparent; background: transparent; color: var(--text-muted); cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px;">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                        <span>Fines</span>
                         <span id="hr-fines-count-badge" style="background: rgba(148, 163, 184, 0.18); color: var(--text-muted); padding: 1px 6px; border-radius: 10px; font-size: 10.5px; font-weight: 700;">0</span>
                     </button>
-                </div>
-
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <span id="hr-sc-count-label" class="filter-count-chip">Showing 0 notice(s)</span>
-                    <span id="hr-fines-count-label" class="filter-count-chip" style="display: none;">Showing 0 fine record(s)</span>
                 </div>
             </div>
 
             <!-- SUBVIEW 1: SHOW CAUSE NOTICES & INQUIRIES -->
             <div id="hr-disc-view-showcause">
-                <!-- Clean 2-Row Filter Toolbar (matches Leaves & Loans pages) -->
-                <div class="modern-filter-toolbar">
-                    <div class="filter-row-primary">
-                        <div class="filter-search-wrap">
-                            <span class="search-icon">🔍</span>
-                            <input type="text" id="hr-sc-search" placeholder="Search employee, notice title, allegation..." oninput="applyShowCauseClientFilters()">
-                        </div>
-
-                        <div class="filter-date-group">
-                            <span class="date-label">📅 Month:</span>
-                            <input type="month" id="hr-sc-month-filter" value="<?php echo date('Y-m'); ?>" onchange="loadHrShowCauseNotices()" style="background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 4px 7px; font-size: 12px; font-weight: 600; color: var(--text-main); cursor: pointer; width: 145px;">
-                        </div>
-
-                        <div class="filter-toolbar-actions">
-                            <button type="button" id="hr-sc-reset-filters-btn" class="btn btn-outline" style="padding: 5px 10px; font-size: 11.5px; font-weight: 700; border-radius: var(--radius-md); display: none; color: #ef4444; border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.05);" onclick="resetShowCauseFilters()" title="Reset all filters">
-                                ↺ Reset
-                            </button>
-                        </div>
+                <!-- Unified Single-Row Filter Bar -->
+                <div class="disc-toolbar">
+                    <div class="att-date-stepper">
+                        <button type="button" class="att-step-btn" onclick="stepDiscMonth('sc', -1)" title="Previous Month" aria-label="Previous Month">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                        </button>
+                        <input type="month" id="hr-sc-month-filter" class="att-date-input" value="<?php echo date('Y-m'); ?>" onchange="loadHrShowCauseNotices()" style="width: 136px;" title="Select Month">
+                        <button type="button" class="att-step-btn" onclick="stepDiscMonth('sc', 1)" title="Next Month" aria-label="Next Month">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                        </button>
                     </div>
 
-                    <div class="filter-row-secondary">
-                        <select id="hr-sc-dept-filter" class="admin-only" style="<?= $canIssueDisciplinary ? '' : 'display: none;' ?>" onchange="applyShowCauseClientFilters()">
-                            <option value="">🏢 All Departments</option>
-                        </select>
-
-                        <select id="hr-sc-status-filter" onchange="loadHrShowCauseNotices()">
-                            <option value="all" selected>All Inquiry Statuses</option>
-                            <option value="pending_reply">⏳ Awaiting Reply</option>
-                            <option value="under_review">🔍 Under Review</option>
-                            <option value="satisfied_closed">✅ Explanation Accepted</option>
-                            <option value="fine_issued">⚖️ Fine Imposed</option>
-                        </select>
-
-                        <select id="hr-sc-cat-filter" onchange="loadHrShowCauseNotices()">
-                            <option value="all">⚠️ All Violations</option>
-                            <option value="late_arrival">⏱️ Late Arrival</option>
-                            <option value="unauthorized_absence">🚫 Unauthorized Absence</option>
-                            <option value="sop_violation">⚠️ Policy / SOP Breach</option>
-                            <option value="negligence">⚠️ Negligence / Damage</option>
-                            <option value="misconduct">🛑 Misconduct</option>
-                            <option value="other">📝 Other Reason</option>
-                        </select>
+                    <div class="disc-search-wrap">
+                        <svg class="disc-search-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="text" id="hr-sc-search" class="disc-search-input" placeholder="Search..." oninput="applyShowCauseClientFilters()" autocomplete="off">
+                        <button type="button" id="hr-sc-search-clear" class="att-search-clear" onclick="clearShowCauseSearch()" style="display: none;" title="Clear search" aria-label="Clear search">✕</button>
                     </div>
+
+                    <select id="hr-sc-dept-filter" class="disc-select admin-only" style="<?= $canIssueDisciplinary ? '' : 'display: none;' ?>" onchange="applyShowCauseClientFilters()">
+                        <option value="">Departments</option>
+                    </select>
+
+                    <select id="hr-sc-status-filter" class="disc-select" onchange="loadHrShowCauseNotices()">
+                        <option value="all" selected>Status</option>
+                        <option value="pending_reply">Awaiting Reply</option>
+                        <option value="under_review">Under Review</option>
+                        <option value="satisfied_closed">Accepted</option>
+                        <option value="fine_issued">Fine Imposed</option>
+                    </select>
+
+                    <select id="hr-sc-cat-filter" class="disc-select" onchange="loadHrShowCauseNotices()">
+                        <option value="all">Violation</option>
+                        <option value="late_arrival">Late Arrival</option>
+                        <option value="unauthorized_absence">Unauthorized Absence</option>
+                        <option value="sop_violation">Policy / SOP Breach</option>
+                        <option value="negligence">Negligence / Damage</option>
+                        <option value="misconduct">Misconduct</option>
+                        <option value="other">Other</option>
+                    </select>
+
+                    <button type="button" id="hr-sc-reset-filters-btn" class="att-today-btn" style="display: none; height: 36px; color: #dc2626; border-color: rgba(239, 68, 68, 0.35);" onclick="resetShowCauseFilters()" title="Reset filters">
+                        ↺ Reset
+                    </button>
                 </div>
 
-                <div class="table-responsive">
+                <div class="table-responsive" id="hr-sc-table-wrap">
                     <table class="interactive-table">
                         <thead>
                             <tr>
                                 <th style="width: 20%; min-width: 165px;">Employee</th>
-                                <th style="width: 26%; min-width: 200px;">Violation &amp; Allegation</th>
-                                <th style="width: 13%; min-width: 115px;">Dates &amp; Deadline</th>
-                                <th style="width: 18%; min-width: 145px;">Employee Explanation</th>
+                                <th style="width: 26%; min-width: 200px;">Violation</th>
+                                <th style="width: 13%; min-width: 115px;">Deadline</th>
+                                <th style="width: 18%; min-width: 145px;">Explanation</th>
                                 <th style="width: 12%; min-width: 115px; text-align: center;">Status</th>
                                 <th style="width: 11%; min-width: 105px; text-align: center;">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="hr-sc-table-body">
-                            <tr>
-                                <td colspan="6" style="text-align: center; padding: 30px; color: var(--text-muted);">
-                                    Loading show cause notices...
-                                </td>
-                            </tr>
+                            <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar"></div></td></tr>
+                            <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width: 90%;"></div></td></tr>
+                            <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width: 82%;"></div></td></tr>
+                            <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width: 88%;"></div></td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1458,67 +1453,66 @@ $canManageClaims = !empty($authUser) && (
 
             <!-- SUBVIEW 2: DIRECT FINES & DEDUCTIONS -->
             <div id="hr-disc-view-fines" style="display: none;">
-                <!-- Clean 2-Row Filter Toolbar (matches Leaves & Loans pages) -->
-                <div class="modern-filter-toolbar">
-                    <div class="filter-row-primary">
-                        <div class="filter-search-wrap">
-                            <span class="search-icon">🔍</span>
-                            <input type="text" id="hr-fines-search" placeholder="Search employee, violation, reason..." oninput="applyFinesClientFilters()">
-                        </div>
-
-                        <div class="filter-date-group">
-                            <span class="date-label">📅 Month:</span>
-                            <input type="month" id="hr-fines-month-filter" value="<?php echo date('Y-m'); ?>" onchange="loadHrFines()" style="background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 4px 7px; font-size: 12px; font-weight: 600; color: var(--text-main); cursor: pointer; width: 145px;">
-                        </div>
-
-                        <div class="filter-toolbar-actions">
-                            <button type="button" id="hr-fines-reset-filters-btn" class="btn btn-outline" style="padding: 5px 10px; font-size: 11.5px; font-weight: 700; border-radius: var(--radius-md); display: none; color: #ef4444; border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.05);" onclick="resetFinesFilters()" title="Reset all filters">
-                                ↺ Reset
-                            </button>
-                        </div>
+                <!-- Unified Single-Row Filter Bar -->
+                <div class="disc-toolbar">
+                    <div class="att-date-stepper">
+                        <button type="button" class="att-step-btn" onclick="stepDiscMonth('fines', -1)" title="Previous Month" aria-label="Previous Month">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                        </button>
+                        <input type="month" id="hr-fines-month-filter" class="att-date-input" value="<?php echo date('Y-m'); ?>" onchange="loadHrFines()" style="width: 136px;" title="Select Month">
+                        <button type="button" class="att-step-btn" onclick="stepDiscMonth('fines', 1)" title="Next Month" aria-label="Next Month">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                        </button>
                     </div>
 
-                    <div class="filter-row-secondary">
-                        <select id="hr-fines-dept-filter" class="admin-only" style="<?= $canIssueDisciplinary ? '' : 'display: none;' ?>" onchange="applyFinesClientFilters()">
-                            <option value="">🏢 All Departments</option>
-                        </select>
-
-                        <select id="hr-fines-status-filter" onchange="loadHrFines()">
-                            <option value="all" selected>All Fine Statuses</option>
-                            <option value="applied">⚖️ Applied to Payroll</option>
-                            <option value="waived">✅ Waived Off</option>
-                        </select>
-
-                        <select id="hr-fines-cat-filter" onchange="loadHrFines()">
-                            <option value="all">⚠️ All Violations</option>
-                            <option value="late_arrival">⏱️ Late Arrival</option>
-                            <option value="unauthorized_absence">🚫 Unauthorized Absence</option>
-                            <option value="sop_violation">⚠️ Policy / SOP Breach</option>
-                            <option value="negligence">⚠️ Negligence / Damage</option>
-                            <option value="misconduct">🛑 Misconduct</option>
-                            <option value="other">📝 Other Reason</option>
-                        </select>
+                    <div class="disc-search-wrap">
+                        <svg class="disc-search-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="text" id="hr-fines-search" class="disc-search-input" placeholder="Search..." oninput="applyFinesClientFilters()" autocomplete="off">
+                        <button type="button" id="hr-fines-search-clear" class="att-search-clear" onclick="clearFinesSearch()" style="display: none;" title="Clear search" aria-label="Clear search">✕</button>
                     </div>
+
+                    <select id="hr-fines-dept-filter" class="disc-select admin-only" style="<?= $canIssueDisciplinary ? '' : 'display: none;' ?>" onchange="applyFinesClientFilters()">
+                        <option value="">Departments</option>
+                    </select>
+
+                    <select id="hr-fines-status-filter" class="disc-select" onchange="loadHrFines()">
+                        <option value="all" selected>Status</option>
+                        <option value="applied">Applied</option>
+                        <option value="waived">Waived</option>
+                    </select>
+
+                    <select id="hr-fines-cat-filter" class="disc-select" onchange="loadHrFines()">
+                        <option value="all">Violation</option>
+                        <option value="late_arrival">Late Arrival</option>
+                        <option value="unauthorized_absence">Unauthorized Absence</option>
+                        <option value="sop_violation">Policy / SOP Breach</option>
+                        <option value="negligence">Negligence / Damage</option>
+                        <option value="misconduct">Misconduct</option>
+                        <option value="other">Other</option>
+                    </select>
+
+                    <button type="button" id="hr-fines-reset-filters-btn" class="att-today-btn" style="display: none; height: 36px; color: #dc2626; border-color: rgba(239, 68, 68, 0.35);" onclick="resetFinesFilters()" title="Reset filters">
+                        ↺ Reset
+                    </button>
                 </div>
 
-                <div class="table-responsive">
+                <div class="table-responsive" id="hr-fines-table-wrap">
                     <table class="interactive-table">
                         <thead>
                             <tr>
                                 <th style="width: 21%; min-width: 165px;">Employee</th>
-                                <th style="width: 29%; min-width: 210px;">Violation &amp; Details</th>
-                                <th style="width: 14%; min-width: 115px;">Date &amp; Payroll</th>
-                                <th style="width: 12%; min-width: 100px; font-weight: 800;">Fine Amount</th>
+                                <th style="width: 29%; min-width: 210px;">Violation</th>
+                                <th style="width: 14%; min-width: 115px;">Date</th>
+                                <th style="width: 12%; min-width: 100px; font-weight: 800;">Amount</th>
                                 <th style="width: 11%; min-width: 95px; text-align: center;">Status</th>
                                 <th style="width: 13%; min-width: 105px; text-align: center;">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="hr-fines-table-body">
-                            <tr>
-                                <td colspan="6" style="text-align: center; padding: 30px; color: var(--text-muted);">
-                                    Loading disciplinary fine records...
-                                </td>
-                            </tr>
+                            <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar"></div></td></tr>
+                            <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width: 90%;"></div></td></tr>
+                            <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width: 82%;"></div></td></tr>
+                            <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width: 88%;"></div></td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -2265,27 +2259,32 @@ $canManageClaims = !empty($authUser) && (
 
 <!-- 5. Issue Disciplinary Fine Modal -->
 <div id="hr-issue-fine-modal" class="modal-overlay">
-    <div class="modal-card" style="max-width: 520px;">
-        <div class="modal-header">
-            <h3 class="modal-title">⚠️ Issue Direct Fine</h3>
-            <button type="button" class="modal-close" onclick="closeModal('hr-issue-fine-modal')">&times;</button>
+    <div class="modal-card disc-modal-card">
+        <div class="disc-modal-header">
+            <div class="disc-modal-title-wrap">
+                <span class="disc-modal-ico">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                </span>
+                <h3 class="disc-modal-title">Issue Direct Fine</h3>
+            </div>
+            <button type="button" class="disc-modal-close" onclick="closeModal('hr-issue-fine-modal')" aria-label="Close">✕</button>
         </div>
         <form id="hr-issue-fine-form" onsubmit="handleIssueFineSubmit(event)">
-            <div class="modal-body" style="max-height: 78vh; overflow-y: auto;">
-                <div class="form-group" style="margin-bottom: 12px;">
-                    <label class="form-label" style="font-weight: 700;">Employee</label>
+            <div class="disc-modal-body">
+                <div>
+                    <label class="disc-field-lbl">Employee</label>
                     <div style="display: flex; align-items: center; gap: 10px;">
-                        <div id="hr-fine-emp-avatar" class="admin-inspector-avatar" style="width: 38px; height: 38px; font-size: 15px; flex-shrink: 0;">👤</div>
-                        <div class="searchable-dropdown-wrapper" id="hr-fine-emp-search-wrapper" style="position: relative; flex: 1;">
-                            <button type="button" id="hr-fine-emp-dropdown-btn" class="input-control" style="font-weight: 700; font-size: 13px; padding: 8px 12px; width: 100%; background: var(--bg-card); cursor: pointer; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleHrFineEmpDropdown()">
-                                <span id="hr-fine-emp-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">-- Select Employee --</span>
-                                <span style="font-size: 10px; color: var(--text-muted); flex-shrink: 0;">▼</span>
+                        <div id="hr-fine-emp-avatar" class="admin-inspector-avatar" style="width: 38px; height: 38px; font-size: 14px; flex-shrink: 0;">U</div>
+                        <div class="searchable-dropdown-wrapper" id="hr-fine-emp-search-wrapper" style="position: relative; flex: 1; min-width: 0;">
+                            <button type="button" id="hr-fine-emp-dropdown-btn" class="disc-input" style="cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleHrFineEmpDropdown()">
+                                <span id="hr-fine-emp-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Select employee...</span>
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted); flex-shrink: 0;"><polyline points="6 9 12 15 18 9"/></svg>
                             </button>
                             <input type="hidden" id="hr-fine-form-emp-id" value="">
 
-                            <div id="hr-fine-emp-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated, var(--bg-card)); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 1060; padding: 8px; text-align: left;">
+                            <div id="hr-fine-emp-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated, var(--bg-card)); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: var(--shadow-lg); z-index: 1060; padding: 8px; text-align: left;">
                                 <div style="padding-bottom: 6px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px;">
-                                    <input type="text" id="hr-fine-emp-search-input" class="input-control" placeholder="🔍 Search by Name, Code (DP-025), Dept..." style="width: 100%; padding: 6px 10px; font-size: 12.5px;" oninput="filterHrFineEmpDropdown(this.value)" autocomplete="off">
+                                    <input type="text" id="hr-fine-emp-search-input" class="disc-input" placeholder="Search name, code, dept..." style="height: 34px; font-size: 12.5px; font-weight: 500;" oninput="filterHrFineEmpDropdown(this.value)" autocomplete="off">
                                 </div>
                                 <div id="hr-fine-emp-dropdown-list" style="max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;"></div>
                             </div>
@@ -2293,43 +2292,46 @@ $canManageClaims = !empty($authUser) && (
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label" style="font-weight: 700;">Incident Date</label>
-                        <input type="date" id="hr-fine-form-date" class="input-control" style="width: 100%;" required onchange="updateFineFormSalaryMonth()">
+                <div class="disc-field-grid">
+                    <div>
+                        <label class="disc-field-lbl" for="hr-fine-form-date">Incident Date</label>
+                        <input type="date" id="hr-fine-form-date" class="disc-input" required onchange="updateFineFormSalaryMonth()">
                     </div>
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label" style="font-weight: 700;">Payroll Deduction Month</label>
-                        <input type="month" id="hr-fine-form-month" class="input-control" style="width: 100%; font-weight: 700;" required>
+                    <div>
+                        <label class="disc-field-lbl" for="hr-fine-form-month">Payroll Month</label>
+                        <input type="month" id="hr-fine-form-month" class="disc-input" required>
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label" style="font-weight: 700;">Violation Category</label>
-                        <select id="hr-fine-form-category" class="input-control" style="width: 100%; font-weight: 600;" required>
-                            <option value="late_arrival">⏱️ Late Arrival</option>
-                            <option value="unauthorized_absence">🚫 Unauthorized Absence</option>
-                            <option value="sop_violation" selected>⚠️ Policy / SOP Breach</option>
-                            <option value="negligence">⚠️ Negligence / Damage</option>
-                            <option value="misconduct">🛑 Misconduct</option>
-                            <option value="other">📝 Other Reason</option>
+                <div class="disc-field-grid">
+                    <div>
+                        <label class="disc-field-lbl" for="hr-fine-form-category">Category</label>
+                        <select id="hr-fine-form-category" class="disc-input" required>
+                            <option value="late_arrival">Late Arrival</option>
+                            <option value="unauthorized_absence">Unauthorized Absence</option>
+                            <option value="sop_violation" selected>Policy / SOP Breach</option>
+                            <option value="negligence">Negligence / Damage</option>
+                            <option value="misconduct">Misconduct</option>
+                            <option value="other">Other</option>
                         </select>
                     </div>
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label" style="font-weight: 700;">Fine Amount (PKR)</label>
-                        <input type="number" step="any" min="0" id="hr-fine-form-amount" class="input-control" placeholder="e.g. 1000" style="width: 100%; font-weight: 700; color: #dc2626;" required>
+                    <div>
+                        <label class="disc-field-lbl" for="hr-fine-form-amount">Amount</label>
+                        <div class="disc-amount-wrap">
+                            <span class="disc-amount-prefix">PKR</span>
+                            <input type="number" step="any" min="0" id="hr-fine-form-amount" class="disc-input" placeholder="1000" required>
+                        </div>
                     </div>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 6px;">
-                    <label class="form-label" style="font-weight: 700;">Reason &amp; Incident Details</label>
-                    <textarea id="hr-fine-form-reason" class="input-control" rows="3" placeholder="Explain the exact incident, policy breach, or disciplinary reason..." style="width: 100%; resize: vertical;" required></textarea>
+                <div>
+                    <label class="disc-field-lbl" for="hr-fine-form-reason">Reason</label>
+                    <textarea id="hr-fine-form-reason" class="disc-textarea" rows="3" placeholder="Describe the reason for this fine..." required></textarea>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline" onclick="closeModal('hr-issue-fine-modal')">Cancel</button>
-                <button type="submit" class="btn btn-primary" style="background: #dc2626; border-color: #dc2626;">⚠️ Issue Fine</button>
+            <div class="disc-modal-footer">
+                <button type="button" class="btn btn-outline" style="height: 36px; padding: 0 14px; border-radius: 9px; font-weight: 600;" onclick="closeModal('hr-issue-fine-modal')">Cancel</button>
+                <button type="submit" class="disc-btn-fine">Issue Fine</button>
             </div>
         </form>
     </div>
@@ -2445,27 +2447,32 @@ $canManageClaims = !empty($authUser) && (
 
 <!-- Modal A: Issue Show Cause Notice Modal -->
 <div id="hr-issue-showcause-modal" class="modal-overlay">
-    <div class="modal-card" style="max-width: 540px;">
-        <div class="modal-header">
-            <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">📜 Issue Show Cause Notice</h3>
-            <button type="button" class="modal-close" onclick="closeModal('hr-issue-showcause-modal')">&times;</button>
+    <div class="modal-card disc-modal-card">
+        <div class="disc-modal-header">
+            <div class="disc-modal-title-wrap">
+                <span class="disc-modal-ico">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                </span>
+                <h3 class="disc-modal-title">Issue Show Cause Notice</h3>
+            </div>
+            <button type="button" class="disc-modal-close" onclick="closeModal('hr-issue-showcause-modal')" aria-label="Close">✕</button>
         </div>
         <form id="hr-issue-showcause-form" onsubmit="handleIssueShowCauseSubmit(event)">
-            <div class="modal-body" style="max-height: 78vh; overflow-y: auto;">
-                <div class="form-group" style="margin-bottom: 12px;">
-                    <label class="form-label" style="font-weight: 700;">Employee</label>
+            <div class="disc-modal-body">
+                <div>
+                    <label class="disc-field-lbl">Employee</label>
                     <div style="display: flex; align-items: center; gap: 10px;">
-                        <div id="hr-sc-emp-avatar" class="admin-inspector-avatar" style="width: 38px; height: 38px; font-size: 15px; flex-shrink: 0;">👤</div>
-                        <div class="searchable-dropdown-wrapper" id="hr-sc-emp-search-wrapper" style="position: relative; flex: 1;">
-                            <button type="button" id="hr-sc-emp-dropdown-btn" class="input-control" style="font-weight: 700; font-size: 13px; padding: 8px 12px; width: 100%; background: var(--bg-card); cursor: pointer; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleHrScEmpDropdown()">
-                                <span id="hr-sc-emp-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">-- Select Employee --</span>
-                                <span style="font-size: 10px; color: var(--text-muted); flex-shrink: 0;">▼</span>
+                        <div id="hr-sc-emp-avatar" class="admin-inspector-avatar" style="width: 38px; height: 38px; font-size: 14px; flex-shrink: 0;">U</div>
+                        <div class="searchable-dropdown-wrapper" id="hr-sc-emp-search-wrapper" style="position: relative; flex: 1; min-width: 0;">
+                            <button type="button" id="hr-sc-emp-dropdown-btn" class="disc-input" style="cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleHrScEmpDropdown()">
+                                <span id="hr-sc-emp-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Select employee...</span>
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted); flex-shrink: 0;"><polyline points="6 9 12 15 18 9"/></svg>
                             </button>
                             <input type="hidden" id="hr-sc-form-emp-id" value="">
 
-                            <div id="hr-sc-emp-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated, var(--bg-card)); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 1060; padding: 8px; text-align: left;">
+                            <div id="hr-sc-emp-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated, var(--bg-card)); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: var(--shadow-lg); z-index: 1060; padding: 8px; text-align: left;">
                                 <div style="padding-bottom: 6px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px;">
-                                    <input type="text" id="hr-sc-emp-search-input" class="input-control" placeholder="🔍 Search by Name, Code (DP-025), Dept..." style="width: 100%; padding: 6px 10px; font-size: 12.5px;" oninput="filterHrScEmpDropdown(this.value)" autocomplete="off">
+                                    <input type="text" id="hr-sc-emp-search-input" class="disc-input" placeholder="Search name, code, dept..." style="height: 34px; font-size: 12.5px; font-weight: 500;" oninput="filterHrScEmpDropdown(this.value)" autocomplete="off">
                                 </div>
                                 <div id="hr-sc-emp-dropdown-list" style="max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;"></div>
                             </div>
@@ -2473,49 +2480,48 @@ $canManageClaims = !empty($authUser) && (
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label" style="font-weight: 700;">Notice Date</label>
-                        <input type="date" id="hr-sc-form-notice-date" class="input-control" style="width: 100%;" required>
+                <div class="disc-field-grid">
+                    <div>
+                        <label class="disc-field-lbl" for="hr-sc-form-notice-date">Notice Date</label>
+                        <input type="date" id="hr-sc-form-notice-date" class="disc-input" required>
                     </div>
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label" style="font-weight: 700;">Incident Date</label>
-                        <input type="date" id="hr-sc-form-incident-date" class="input-control" style="width: 100%; font-weight: 600;" required>
+                    <div>
+                        <label class="disc-field-lbl" for="hr-sc-form-incident-date">Incident Date</label>
+                        <input type="date" id="hr-sc-form-incident-date" class="disc-input" required>
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label" style="font-weight: 700;">Violation Category</label>
-                        <select id="hr-sc-form-category" class="input-control" style="width: 100%; font-weight: 600;" required>
-                            <option value="late_arrival">⏱️ Late Arrival</option>
-                            <option value="unauthorized_absence">🚫 Unauthorized Absence</option>
-                            <option value="sop_violation" selected>⚠️ Policy / SOP Breach</option>
-                            <option value="negligence">⚠️ Negligence / Damage</option>
-                            <option value="misconduct">🛑 Misconduct</option>
-                            <option value="other">📝 Other Incident</option>
+                <div class="disc-field-grid">
+                    <div>
+                        <label class="disc-field-lbl" for="hr-sc-form-category">Category</label>
+                        <select id="hr-sc-form-category" class="disc-input" required>
+                            <option value="late_arrival">Late Arrival</option>
+                            <option value="unauthorized_absence">Unauthorized Absence</option>
+                            <option value="sop_violation" selected>Policy / SOP Breach</option>
+                            <option value="negligence">Negligence / Damage</option>
+                            <option value="misconduct">Misconduct</option>
+                            <option value="other">Other</option>
                         </select>
                     </div>
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label" style="font-weight: 700;">Reply Deadline</label>
-                        <input type="date" id="hr-sc-form-deadline" class="input-control" style="width: 100%; font-weight: 600;" required>
+                    <div>
+                        <label class="disc-field-lbl" for="hr-sc-form-deadline">Reply Deadline</label>
+                        <input type="date" id="hr-sc-form-deadline" class="disc-input" required>
                     </div>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 12px;">
-                    <label class="form-label" style="font-weight: 700;">Subject / Allegation Title</label>
-                    <input type="text" id="hr-sc-form-title" class="input-control" placeholder="e.g. Explanation called regarding unannounced absence" style="width: 100%; font-weight: 600;" required>
+                <div>
+                    <label class="disc-field-lbl" for="hr-sc-form-title">Subject</label>
+                    <input type="text" id="hr-sc-form-title" class="disc-input" placeholder="e.g. Unannounced absence explanation" required>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 6px;">
-                    <label class="form-label" style="font-weight: 700;">Allegation &amp; Incident Details</label>
-                    <textarea id="hr-sc-form-details" class="input-control" rows="3" placeholder="Detail the specific incident, policy breach, or negligence..." style="width: 100%; resize: vertical;" required></textarea>
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">💡 Paragraphs are preserved. Use <b>**bold**</b> for emphasis.</div>
+                <div>
+                    <label class="disc-field-lbl" for="hr-sc-form-details">Details</label>
+                    <textarea id="hr-sc-form-details" class="disc-textarea" rows="3" placeholder="Describe the incident or policy breach..." required></textarea>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline" onclick="closeModal('hr-issue-showcause-modal')">Cancel</button>
-                <button type="submit" class="btn btn-primary" style="background: #d97706; border-color: #d97706;">📜 Issue Notice</button>
+            <div class="disc-modal-footer">
+                <button type="button" class="btn btn-outline" style="height: 36px; padding: 0 14px; border-radius: 9px; font-weight: 600;" onclick="closeModal('hr-issue-showcause-modal')">Cancel</button>
+                <button type="submit" class="disc-btn-fine">Issue Notice</button>
             </div>
         </form>
     </div>

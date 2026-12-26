@@ -1013,12 +1013,11 @@
                             </button>
                         </td>
                         <td style="text-align: center; white-space: nowrap;">${digitalHtml}</td>
-                        <td style="white-space: nowrap;">
-                            <div style="display: flex; align-items: center; gap: 6px;">
-                                <span style="font-weight: 700; font-size: 12px; color: var(--text-main);">${formatShortDate(prog.program_date)}</span>
-                                ${prog.air_time ? `<span style="font-size: 10.5px; font-weight: 700; color: #059669; background: rgba(16, 185, 129, 0.12); padding: 1px 6px; border-radius: 5px;">🕒 ${escapeHtml(formatAirTime12h(prog.air_time))}</span>` : ''}
-                            </div>
-                            <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${escapeHtml(prog.broadcast_day || '')}${extraLinks.length ? ` <span style="margin-left: 6px;">${extraLinks.join(' ')}</span>` : ''}</div>
+                        <td style="text-align: center; white-space: nowrap;">
+                            ${prog.air_time
+                                ? `<span style="display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; color: #059669; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.25); padding: 3px 9px; border-radius: 999px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>${escapeHtml(formatAirTime12h(prog.air_time))}</span>`
+                                : `<span style="font-size: 12px; color: var(--text-dim);">—</span>`}
+                            ${extraLinks.length ? `<div style="font-size: 11px; margin-top: 4px;">${extraLinks.join(' ')}</div>` : ''}
                         </td>
                     </tr>
                 `;

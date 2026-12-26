@@ -65,42 +65,42 @@ $canExportNewsTab = in_array($newsRoleTab, ['super_admin', 'admin', 'manager', '
         <div class="news-kpi-grid">
             <div id="card-news-stat-total" class="news-kpi-card" onclick="filterNewsByCard('all')" style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 14px; border-left: 4px solid #dc2626;" title="Click to view all stories">
                 <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">📺 Total Stories</div>
-                <div id="news-stat-total" style="font-size: 24px; font-weight: 800; color: #dc2626; margin-top: 4px; line-height: 1;">0</div>
+                <div id="news-stat-total" style="font-size: 24px; font-weight: 800; color: #dc2626; margin-top: 4px; line-height: 1;"><span class="ws-skel-bar" style="display:inline-block;width:38px;height:22px;border-radius:6px;"></span></div>
             </div>
 
             <div id="card-news-stat-dp" class="news-kpi-card" onclick="filterNewsByCard('published_dp')" style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 14px; border-left: 4px solid #16a34a;" title="Click to filter DP Published">
                 <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">🟢 DP Published</div>
-                <div id="news-stat-dp" style="font-size: 24px; font-weight: 800; color: #16a34a; margin-top: 4px; line-height: 1;">0</div>
+                <div id="news-stat-dp" style="font-size: 24px; font-weight: 800; color: #16a34a; margin-top: 4px; line-height: 1;"><span class="ws-skel-bar" style="display:inline-block;width:34px;height:22px;border-radius:6px;"></span></div>
             </div>
 
             <div id="card-news-stat-pt" class="news-kpi-card" onclick="filterNewsByCard('published_pt')" style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 14px; border-left: 4px solid #dc2626;" title="Click to filter PT Published">
                 <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">🔴 PT Published</div>
-                <div id="news-stat-pt" style="font-size: 24px; font-weight: 800; color: #dc2626; margin-top: 4px; line-height: 1;">0</div>
+                <div id="news-stat-pt" style="font-size: 24px; font-weight: 800; color: #dc2626; margin-top: 4px; line-height: 1;"><span class="ws-skel-bar" style="display:inline-block;width:34px;height:22px;border-radius:6px;"></span></div>
             </div>
 
             <div id="card-news-stat-move-pt" class="news-kpi-card" onclick="filterNewsByCard('Move to PT')" style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 14px; border-left: 4px solid #b45309;" title="Click to filter Move to PT">
                 <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">🟤 Move to PT</div>
-                <div id="news-stat-move-pt" style="font-size: 24px; font-weight: 800; color: #b45309; margin-top: 4px; line-height: 1;">0</div>
+                <div id="news-stat-move-pt" style="font-size: 24px; font-weight: 800; color: #b45309; margin-top: 4px; line-height: 1;"><span class="ws-skel-bar" style="display:inline-block;width:30px;height:22px;border-radius:6px;"></span></div>
             </div>
 
             <div id="card-news-stat-corrections" class="news-kpi-card" onclick="filterNewsByCard('Correction')" style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 14px; border-left: 4px solid #2563eb;" title="Click to filter Corrections & Violations">
                 <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">🔵 Corrections</div>
-                <div id="news-stat-corrections" style="font-size: 24px; font-weight: 800; color: #2563eb; margin-top: 4px; line-height: 1;">0</div>
+                <div id="news-stat-corrections" style="font-size: 24px; font-weight: 800; color: #2563eb; margin-top: 4px; line-height: 1;"><span class="ws-skel-bar" style="display:inline-block;width:28px;height:22px;border-radius:6px;"></span></div>
             </div>
 
             <div id="card-news-stat-pending" class="news-kpi-card" onclick="filterNewsByCard('Pending')" style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 14px; border-left: 4px solid #eab308;" title="Click to filter Pending (Unclaimed)">
                 <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">⏳ Pending</div>
-                <div id="news-stat-pending" style="font-size: 24px; font-weight: 800; color: #eab308; margin-top: 4px; line-height: 1;">0</div>
+                <div id="news-stat-pending" style="font-size: 24px; font-weight: 800; color: #eab308; margin-top: 4px; line-height: 1;"><span class="ws-skel-bar" style="display:inline-block;width:32px;height:22px;border-radius:6px;"></span></div>
             </div>
 
             <div id="card-news-stat-inprogress" class="news-kpi-card" onclick="filterNewsByCard('In Progress')" style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 14px; border-left: 4px solid #8b5cf6;" title="Click to filter In Progress">
                 <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">⚡ In Progress</div>
-                <div id="news-stat-inprogress" style="font-size: 24px; font-weight: 800; color: #8b5cf6; margin-top: 4px; line-height: 1;">0</div>
+                <div id="news-stat-inprogress" style="font-size: 24px; font-weight: 800; color: #8b5cf6; margin-top: 4px; line-height: 1;"><span class="ws-skel-bar" style="display:inline-block;width:28px;height:22px;border-radius:6px;"></span></div>
             </div>
 
             <div id="card-news-stat-scheduled" class="news-kpi-card" onclick="filterNewsByCard('Scheduled')" style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 14px; border-left: 4px solid #0284c7;" title="Click to filter Scheduled posts">
                 <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">🕒 Scheduled</div>
-                <div id="news-stat-scheduled" style="font-size: 24px; font-weight: 800; color: #0284c7; margin-top: 4px; line-height: 1;">0</div>
+                <div id="news-stat-scheduled" style="font-size: 24px; font-weight: 800; color: #0284c7; margin-top: 4px; line-height: 1;"><span class="ws-skel-bar" style="display:inline-block;width:28px;height:22px;border-radius:6px;"></span></div>
             </div>
         </div>
     </div>
@@ -193,12 +193,22 @@ $canExportNewsTab = in_array($newsRoleTab, ['super_admin', 'admin', 'manager', '
                     </tr>
                 </thead>
                 <tbody id="news-matrix-tbody">
-                    <tr>
-                        <td colspan="12" style="text-align: center; padding: 40px; color: var(--text-muted);">
-                            <div class="spinner" style="margin: 0 auto 10px;"></div>
-                            Loading newsroom dispatches...
-                        </td>
+                    <?php for ($si = 0; $si < 7; $si++): $tw = [88, 72, 94, 70, 82, 76, 86][$si]; ?>
+                    <tr class="ws-skel-row">
+                        <td><div class="ws-skel-bar" style="width: 72px; height: 12px;"></div></td>
+                        <td><div class="ws-skel-bar" style="width: <?= $tw ?>%; height: 13px;"></div></td>
+                        <td><div class="ws-skel-bar" style="width: 82%; height: 12px;"></div></td>
+                        <td style="text-align: center;"><div class="ws-skel-bar" style="width: 44px; height: 20px; border-radius: 999px; margin: 0 auto;"></div></td>
+                        <td><div class="ws-skel-bar" style="width: 80%; height: 12px; margin-bottom: 4px;"></div><div class="ws-skel-bar" style="width: 52%; height: 9px;"></div></td>
+                        <td style="text-align: center;"><div class="ws-skel-bar" style="width: 62px; height: 22px; border-radius: 6px; margin: 0 auto;"></div></td>
+                        <td><div class="ws-skel-bar" style="width: 86px; height: 24px; border-radius: 6px;"></div></td>
+                        <td style="text-align: center;"><div class="ws-skel-bar" style="width: 56px; height: 12px; margin: 0 auto;"></div></td>
+                        <td><div class="ws-skel-bar" style="width: 76%; height: 12px;"></div></td>
+                        <td><div class="ws-skel-bar" style="width: 66%; height: 12px;"></div></td>
+                        <td style="text-align: center;"><div class="ws-skel-bar" style="width: 30px; height: 12px; margin: 0 auto;"></div></td>
+                        <td style="text-align: center;"><div class="ws-skel-bar" style="width: 42px; height: 22px; border-radius: 6px; margin: 0 auto;"></div></td>
                     </tr>
+                    <?php endfor; ?>
                 </tbody>
             </table>
         </div>

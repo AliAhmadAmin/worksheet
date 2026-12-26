@@ -3792,9 +3792,44 @@ async function refreshDisciplinaryCenter() {
     await Promise.all([loadHrShowCauseNotices(), loadHrFines()]);
 }
 
+function stepDiscMonth(view, delta) {
+    const inputId = view === 'fines' ? 'hr-fines-month-filter' : 'hr-sc-month-filter';
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const val = input.value || new Date().toISOString().slice(0, 7);
+    const [y, m] = val.split('-').map(Number);
+    const d = new Date(y, (m - 1) + delta, 1);
+    input.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const wrap = document.getElementById(view === 'fines' ? 'hr-fines-table-wrap' : 'hr-sc-table-wrap');
+    if (typeof triggerDateTransition === 'function' && wrap) {
+        triggerDateTransition(wrap, input.closest('.att-date-stepper'), delta);
+    }
+    if (view === 'fines') loadHrFines();
+    else loadHrShowCauseNotices();
+}
+window.stepDiscMonth = stepDiscMonth;
+
+function clearShowCauseSearch() {
+    const el = document.getElementById('hr-sc-search');
+    if (el) { el.value = ''; el.focus(); }
+    applyShowCauseClientFilters();
+}
+window.clearShowCauseSearch = clearShowCauseSearch;
+
+function clearFinesSearch() {
+    const el = document.getElementById('hr-fines-search');
+    if (el) { el.value = ''; el.focus(); }
+    applyFinesClientFilters();
+}
+window.clearFinesSearch = clearFinesSearch;
+
 async function loadHrShowCauseNotices() {
     const tbody = document.getElementById('hr-sc-table-body');
     if (!tbody) return;
+    const tableWrap = document.getElementById('hr-sc-table-wrap');
+    if (tableWrap && HrState.showCauseNotices && !tbody.querySelector('.ws-skel-row')) {
+        tableWrap.classList.add('dp-date-loading');
+    }
 
     const monthFilter = document.getElementById('hr-sc-month-filter')?.value || '';
     const statusFilter = document.getElementById('hr-sc-status-filter')?.value || 'all';
@@ -3817,21 +3852,27 @@ async function loadHrShowCauseNotices() {
             const statSubEl = document.getElementById('hr-sc-stat-sub');
             const pendingBadgeEl = document.getElementById('hr-sc-pending-badge');
 
-            if (statTotalEl) statTotalEl.textContent = `${stats.total_notices || 0} Inquiries`;
-            if (statSubEl) statSubEl.textContent = `${stats.pending_reply_count || 0} awaiting reply • ${stats.under_review_count || 0} under review`;
+            if (statTotalEl) statTotalEl.textContent = `${stats.total_notices || 0}`;
+            if (statSubEl) statSubEl.textContent = `${stats.pending_reply_count || 0} awaiting reply · ${stats.under_review_count || 0} under review`;
             if (pendingBadgeEl) pendingBadgeEl.textContent = `${(stats.pending_reply_count || 0) + (stats.under_review_count || 0)}`;
 
             applyShowCauseClientFilters();
         } else {
-            tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: #ef4444; padding: 25px;">${escapeHtml(data.message || 'Error loading notices')}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #ef4444; padding: 25px;">${escapeHtml(data.message || 'Error loading notices')}</td></tr>`;
         }
     } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: #ef4444; padding: 25px;">Network error loading show cause notices.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #ef4444; padding: 25px;">Network error loading show cause notices.</td></tr>`;
+    } finally {
+        if (typeof finishDateTransition === 'function' && tableWrap) finishDateTransition(tableWrap);
+        else if (tableWrap) tableWrap.classList.remove('dp-date-loading');
     }
 }
 
 function applyShowCauseClientFilters() {
-    const search = (document.getElementById('hr-sc-search')?.value || '').toLowerCase().trim();
+    const searchEl = document.getElementById('hr-sc-search');
+    const search = (searchEl?.value || '').toLowerCase().trim();
+    const clearBtn = document.getElementById('hr-sc-search-clear');
+    if (clearBtn) clearBtn.style.display = (searchEl && searchEl.value.length > 0) ? 'inline-flex' : 'none';
     const dept = (document.getElementById('hr-sc-dept-filter')?.value || '').toLowerCase().trim();
     const status = document.getElementById('hr-sc-status-filter')?.value || 'all';
     const cat = document.getElementById('hr-sc-cat-filter')?.value || 'all';
@@ -3914,14 +3955,11 @@ function renderShowCauseTable(notices) {
     if (!notices || notices.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="6" style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
-                    <div style="font-size: 30px; margin-bottom: 8px;">📜</div>
-                    <div style="font-weight: 700; font-size: 14px; color: var(--text-main);">No Show Cause Inquiries Found</div>
-                    <div style="font-size: 12px; margin-top: 4px;">
-                        ${canManage 
-                            ? 'Click "📜 Show Cause Notice" above to issue a formal inquiry.' 
-                            : 'You have no active show cause notices or inquiries.'}
+                <td colspan="6" class="disc-empty-state">
+                    <div class="disc-empty-ico">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                     </div>
+                    <div style="font-weight: 700; font-size: 13.5px; color: var(--text-main);">No Show Cause Notices</div>
                 </td>
             </tr>
         `;
@@ -4527,6 +4565,10 @@ async function handleDeleteShowCause(noticeId) {
 async function loadHrFines() {
     const tbody = document.getElementById('hr-fines-table-body');
     if (!tbody) return;
+    const tableWrap = document.getElementById('hr-fines-table-wrap');
+    if (tableWrap && HrState.fines && !tbody.querySelector('.ws-skel-row')) {
+        tableWrap.classList.add('dp-date-loading');
+    }
 
     const monthFilter = document.getElementById('hr-fines-month-filter')?.value || '';
     const statusFilter = document.getElementById('hr-fines-status-filter')?.value || 'all';
@@ -4556,19 +4598,25 @@ async function loadHrFines() {
             if (appliedCntEl) appliedCntEl.textContent = `${stats.applied_count || 0} penalties applied to payroll`;
             if (waivedAmtEl) waivedAmtEl.textContent = `PKR ${Math.round(parseFloat(stats.total_waived_amount || 0)).toLocaleString('en-US')}`;
             if (waivedCntEl) waivedCntEl.textContent = `${stats.waived_count || 0} forgiven penalties`;
-            if (totalCntEl) totalCntEl.textContent = `${stats.total_fines || 0} Records`;
+            if (totalCntEl) totalCntEl.textContent = `${stats.total_fines || 0}`;
 
             applyFinesClientFilters();
         } else {
-            tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: #ef4444; padding: 25px;">${escapeHtml(data.message || 'Error loading fines')}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #ef4444; padding: 25px;">${escapeHtml(data.message || 'Error loading fines')}</td></tr>`;
         }
     } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: #ef4444; padding: 25px;">Network error loading fines.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #ef4444; padding: 25px;">Network error loading fines.</td></tr>`;
+    } finally {
+        if (typeof finishDateTransition === 'function' && tableWrap) finishDateTransition(tableWrap);
+        else if (tableWrap) tableWrap.classList.remove('dp-date-loading');
     }
 }
 
 function applyFinesClientFilters() {
-    const search = (document.getElementById('hr-fines-search')?.value || '').toLowerCase().trim();
+    const searchEl = document.getElementById('hr-fines-search');
+    const search = (searchEl?.value || '').toLowerCase().trim();
+    const clearBtn = document.getElementById('hr-fines-search-clear');
+    if (clearBtn) clearBtn.style.display = (searchEl && searchEl.value.length > 0) ? 'inline-flex' : 'none';
     const dept = (document.getElementById('hr-fines-dept-filter')?.value || '').toLowerCase().trim();
     const status = document.getElementById('hr-fines-status-filter')?.value || 'all';
     const cat = document.getElementById('hr-fines-cat-filter')?.value || 'all';
@@ -4641,14 +4689,11 @@ function renderFinesTable(fines) {
     if (!fines || fines.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="6" style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
-                    <div style="font-size: 30px; margin-bottom: 8px;">✨</div>
-                    <div style="font-weight: 700; font-size: 14px; color: var(--text-main);">No Disciplinary Fines Recorded</div>
-                    <div style="font-size: 12px; margin-top: 4px;">
-                        ${canManage 
-                            ? 'Click "+ Direct Fine" above to log a payroll penalty.' 
-                            : 'You have no disciplinary fines recorded.'}
+                <td colspan="6" class="disc-empty-state">
+                    <div class="disc-empty-ico">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
                     </div>
+                    <div style="font-weight: 700; font-size: 13.5px; color: var(--text-main);">No Fines Found</div>
                 </td>
             </tr>
         `;

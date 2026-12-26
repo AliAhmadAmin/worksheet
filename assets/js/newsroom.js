@@ -87,9 +87,13 @@ function populateNewsDropdowns() {
     }
 }
 
+let _newsFetchAbortCtrl = null;
+let _newsHasLoadedOnce = false;
+
 async function loadNewsroomDispatches(isSilent = false) {
     const tbody = document.getElementById('news-matrix-tbody');
     if (!tbody) return;
+    const tableWrap = tbody.closest('.table-responsive');
 
     const fromVal = document.getElementById('news-filter-from')?.value || '';
     const toVal = document.getElementById('news-filter-to')?.value || '';
@@ -115,15 +119,27 @@ async function loadNewsroomDispatches(isSilent = false) {
     // Sync active KPI card style
     highlightActiveNewsCard(statusVal);
 
+    if (!isSilent && _newsHasLoadedOnce && tableWrap) {
+        tableWrap.classList.add('dp-date-loading');
+    }
+
+    if (!isSilent && _newsFetchAbortCtrl) {
+        try { _newsFetchAbortCtrl.abort(); } catch (e) {}
+    }
+    const ctrl = new AbortController();
+    if (!isSilent) _newsFetchAbortCtrl = ctrl;
+
     try {
-        const res = await fetch(url);
+        const res = await fetch(url, { signal: ctrl.signal });
         const data = await res.json();
+        if (ctrl.signal.aborted) return;
 
         if (!data.success) {
-            if (!isSilent) tbody.innerHTML = `<tr><td colspan="15" style="text-align: center; color: #ef4444; padding: 25px;">${escapeHtml(data.message || 'Error loading news records.')}</td></tr>`;
+            if (!isSilent) tbody.innerHTML = `<tr><td colspan="12" style="text-align: center; color: #ef4444; padding: 25px;">${escapeHtml(data.message || 'Error loading news records.')}</td></tr>`;
             return;
         }
 
+        _newsHasLoadedOnce = true;
         NewsState.dispatches = data.dispatches || [];
         NewsState.stats = data.stats || {};
         NewsState.currentUser = data.current_user || {};
@@ -146,8 +162,12 @@ async function loadNewsroomDispatches(isSilent = false) {
         updateNewsKpis(data.stats);
         renderNewsroomMatrix(NewsState.dispatches);
     } catch (err) {
+        if (err && err.name === 'AbortError') return;
         console.error("Error loading newsroom records:", err);
-        if (!isSilent) tbody.innerHTML = `<tr><td colspan="15" style="text-align: center; color: #ef4444; padding: 25px;">Network error loading news dispatch pipeline.</td></tr>`;
+        if (!isSilent) tbody.innerHTML = `<tr><td colspan="12" style="text-align: center; color: #ef4444; padding: 25px;">Network error loading news dispatch pipeline.</td></tr>`;
+    } finally {
+        if (_newsFetchAbortCtrl === ctrl) _newsFetchAbortCtrl = null;
+        if (tableWrap) tableWrap.classList.remove('dp-date-loading');
     }
 }
 

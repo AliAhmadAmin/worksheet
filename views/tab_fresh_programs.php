@@ -1602,7 +1602,7 @@ $currentEmpId = (int)($authUser['id'] ?? 0);
                                 <th style="width: 1%; white-space: nowrap; text-align: left;">Anchor &amp; Producer</th>
                                 <th style="width: 1%; white-space: nowrap; text-align: center;">Workspace</th>
                                 <th style="width: 1%; white-space: nowrap; text-align: center;">Digital (Post-Edit)</th>
-                                <th style="text-align: left; white-space: nowrap;">Air Date &amp; Time</th>
+                                <th style="width: 1%; text-align: center; white-space: nowrap;">Air Time</th>
                             </tr>
                         </thead>
                         <tbody id="fresh-programs-tbody">
