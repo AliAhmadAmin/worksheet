@@ -36,7 +36,7 @@ if ($isHod) {
     $managedDeptIds = getHodManagedDepartmentIds($pdo, $currentUserId, $userDeptId);
 }
 
-if (in_array($action, ['live_board', 'status', 'monthly_report', 'employee_report', 'summary', 'get_report', 'detailed_report'], true)) {
+if (in_array($action, ['live_board', 'status', 'attendance_report', 'monthly_report', 'employee_report', 'summary', 'get_report', 'detailed_report'], true)) {
     session_write_close();
 }
 

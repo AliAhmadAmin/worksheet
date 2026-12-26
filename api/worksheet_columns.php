@@ -38,6 +38,10 @@ if ($isHod) {
 
 require_once __DIR__ . '/../includes/worksheet_columns_helper.php';
 
+if (in_array($action, ['get', 'list'], true) && session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+
 switch ($action) {
     case 'get':
     case 'list':

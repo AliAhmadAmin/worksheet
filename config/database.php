@@ -116,6 +116,15 @@ function migratePermissionsSchema($pdo) {
     if ($migrated) return;
     $migrated = true;
 
+    // Skip heavy DDL migrations once completed for this exact database.php version & DB.
+    // Re-runs automatically whenever config/database.php is updated (deploy/pull).
+    $stampDir = rtrim(sys_get_temp_dir(), '/\\');
+    $stampKey = md5(DB_HOST . '|' . DB_NAME . '|' . __FILE__ . '|' . (int)@filemtime(__FILE__) . '|' . (int)@filesize(__FILE__));
+    $stampFile = $stampDir . DIRECTORY_SEPARATOR . 'dp_ws_schema_' . $stampKey . '.done';
+    if (is_file($stampFile)) {
+        return;
+    }
+
     try {
         // Change role column to VARCHAR(50) if needed to support custom roles
         $pdo->exec("ALTER TABLE employees MODIFY COLUMN role VARCHAR(50) DEFAULT 'employee'");
@@ -864,6 +873,7 @@ function migratePermissionsSchema($pdo) {
         try { $pdo->exec("ALTER TABLE digital_fresh_programs ADD COLUMN broadcast_day VARCHAR(20) NULL"); } catch (Exception $e) {}
         try { $pdo->exec("ALTER TABLE digital_fresh_programs ADD COLUMN is_recurring TINYINT(1) DEFAULT 1"); } catch (Exception $e) {}
 
+        @file_put_contents($stampFile, date('c'));
     } catch (Exception $e) {
         // Ignore if already migrated
     }

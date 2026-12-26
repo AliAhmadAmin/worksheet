@@ -141,9 +141,9 @@
                             <!-- Group 2: Date Navigation -->
                             <?php $wsInitDate = !empty($_GET['date']) ? htmlspecialchars($_GET['date']) : (!empty($_GET['sheet_date']) ? htmlspecialchars($_GET['sheet_date']) : date('Y-m-d')); ?>
                             <div class="admin-ctrl-group admin-ctrl-date">
-                                <button type="button" class="btn btn-outline" style="padding: 6px 10px; font-size: 12px;" onclick="goToPrevDay()" title="Previous Day">◀</button>
+                                <button type="button" class="btn btn-outline" style="padding: 6px 10px; font-size: 12px;" onclick="goToPrevDay()" title="Previous Day (←)">◀</button>
                                 <input type="date" id="worksheet-date-picker" class="input-control worksheet-date-input" value="<?= $wsInitDate ?>" style="padding: 6px 10px; font-weight: 600;" onchange="changeWorksheetDate(this.value)">
-                                <button type="button" class="btn btn-outline" style="padding: 6px 10px; font-size: 12px;" onclick="goToNextDay()" title="Next Day">▶</button>
+                                <button type="button" class="btn btn-outline" style="padding: 6px 10px; font-size: 12px;" onclick="goToNextDay()" title="Next Day (→)">▶</button>
                             </div>
 
                             <!-- Group 3: Admin Live Attendance Controls (hidden until real shift state loads) -->
@@ -245,9 +245,9 @@
 
                         <div class="controls-group">
                             <div style="display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">
-                                <button type="button" class="btn btn-outline" style="padding: 6px 10px; font-size: 12px;" onclick="goToPrevDay()" title="Previous Day">◀</button>
+                                <button type="button" class="btn btn-outline" style="padding: 6px 10px; font-size: 12px;" onclick="goToPrevDay()" title="Previous Day (←)">◀</button>
                                 <input type="date" class="input-control worksheet-date-input" value="<?= $wsInitDate ?>" style="padding: 6px 10px;" onchange="changeWorksheetDate(this.value)">
-                                <button type="button" class="btn btn-outline" style="padding: 6px 10px; font-size: 12px;" onclick="goToNextDay()" title="Next Day">▶</button>
+                                <button type="button" class="btn btn-outline" style="padding: 6px 10px; font-size: 12px;" onclick="goToNextDay()" title="Next Day (→)">▶</button>
                                 <button type="button" class="btn btn-outline" style="padding: 6px 10px; font-size: 11.5px;" onclick="goToToday()" title="Jump to Today">Today</button>
                             </div>
                             <button type="button" id="btn-add-row" class="btn btn-outline" onclick="addNewRowBelow()">
@@ -382,16 +382,11 @@
                     <!-- Summary & Remarks Grid -->
                     <div class="form-split-grid">
                         <div class="form-group">
-                            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                                <label class="form-label" style="margin-bottom: 0;">Work Summary</label>
-                                <button type="button" class="btn btn-sm btn-outline" style="font-size: 11.5px; font-weight: 600; padding: 3px 10px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; border-color: var(--primary); color: var(--primary);" onclick="autoCalculateWorkSummary()" title="Auto-calculate counts from logged work entries">
-                                    ⚡ Auto-Calculate Summary
-                                </button>
-                            </div>
+                            <label class="form-label" for="worksheet-work-summary">Work Summary</label>
                             <textarea id="worksheet-work-summary" class="form-textarea" placeholder="Overall summary of the day's completed tasks..."></textarea>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Remarks</label>
+                            <label class="form-label" for="worksheet-remarks">Remarks</label>
                             <textarea id="worksheet-remarks" class="form-textarea" placeholder="Any special remarks or blockers..."></textarea>
                         </div>
                     </div>

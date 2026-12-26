@@ -37,6 +37,10 @@ if ($isHod) {
     $managedDeptIds = getHodManagedDepartmentIds($pdo, $currentUserId, $userDeptId);
 }
 
+if (in_array($action, ['list', 'summary', 'get'], true) && session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+
 switch ($action) {
     case 'list':
         $empId = isset($_GET['employee_id']) ? (int)$_GET['employee_id'] : 0;

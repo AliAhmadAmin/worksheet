@@ -7366,3 +7366,115 @@ tr.att-row-selected td {
     background: #dc2626;
     color: #ffffff;
 }
+
+
+/* ============================================================
+   DATE STEPPER PULSE, LOADING BAR & DIRECTIONAL MICRO-SLIDE
+   ============================================================ */
+@keyframes dpDatePulseRing {
+    0% {
+        box-shadow: 0 0 0 0 rgba(0, 179, 0, 0.34);
+        border-color: var(--primary);
+    }
+    70% {
+        box-shadow: 0 0 0 4px rgba(0, 179, 0, 0.12);
+        border-color: var(--primary);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(0, 179, 0, 0);
+    }
+}
+
+.dp-date-pulse {
+    animation: dpDatePulseRing 0.26s ease-out;
+}
+
+@keyframes dpDateProgressSlide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(260%); }
+}
+
+.dp-date-loading {
+    position: relative;
+    opacity: 0.62;
+    transition: opacity 0.12s ease;
+    pointer-events: none;
+}
+.dp-date-loading::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2.5px;
+    background: rgba(0, 179, 0, 0.14);
+    z-index: 6;
+    overflow: hidden;
+    border-radius: 99px;
+}
+.dp-date-loading::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 38%;
+    height: 2.5px;
+    background: linear-gradient(90deg, transparent, var(--primary), transparent);
+    z-index: 7;
+    animation: dpDateProgressSlide 0.85s ease-in-out infinite;
+    border-radius: 99px;
+}
+
+@keyframes dpDateSlidePrev {
+    from {
+        opacity: 0.45;
+        transform: translateX(-12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes dpDateSlideNext {
+    from {
+        opacity: 0.45;
+        transform: translateX(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes dpDateFadeIn {
+    from {
+        opacity: 0.55;
+        transform: translateY(3px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.dp-date-enter-prev {
+    animation: dpDateSlidePrev 0.17s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dp-date-enter-next {
+    animation: dpDateSlideNext 0.17s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dp-date-enter-fade {
+    animation: dpDateFadeIn 0.16s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dp-date-pulse,
+    .dp-date-enter-prev,
+    .dp-date-enter-next,
+    .dp-date-enter-fade,
+    .dp-date-loading::after {
+        animation: none !important;
+        transform: none !important;
+    }
+}

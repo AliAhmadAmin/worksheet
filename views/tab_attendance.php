@@ -522,11 +522,11 @@ try {
                             <div class="att-live-row1">
                                 <!-- Date Stepper Widget -->
                                 <div class="att-date-pill att-date-stepper">
-                                    <button type="button" class="att-step-btn" onclick="stepLiveDate(-1)" title="Previous Day" aria-label="Previous Day">
+                                    <button type="button" class="att-step-btn" onclick="stepLiveDate(-1)" title="Previous Day (←)" aria-label="Previous Day">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
                                     </button>
                                     <input type="date" id="attendance-board-date" class="att-date-input" value="<?= date('Y-m-d') ?>" onchange="loadLiveAttendance()">
-                                    <button type="button" class="att-step-btn" onclick="stepLiveDate(1)" title="Next Day" aria-label="Next Day">
+                                    <button type="button" class="att-step-btn" onclick="stepLiveDate(1)" title="Next Day (→)" aria-label="Next Day">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                                     </button>
                                 </div>
@@ -684,11 +684,11 @@ try {
                             <div class="att-rep-row1" style="display: inline-flex; align-items: center; gap: 8px;">
                                 <!-- Month Stepper Pill -->
                                 <div class="att-rep-month-pill att-date-stepper">
-                                    <button type="button" class="att-step-btn" onclick="stepRepAttMonth(-1)" title="Previous Month" aria-label="Previous Month">
+                                    <button type="button" class="att-step-btn" onclick="stepRepAttMonth(-1)" title="Previous Month (←)" aria-label="Previous Month">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
                                     </button>
                                     <input type="month" id="rep-att-month-select" class="att-date-input" value="<?= date('Y-m') ?>" onchange="handleRepAttMonthChange()" style="width: 136px;" title="Select Month">
-                                    <button type="button" class="att-step-btn" onclick="stepRepAttMonth(1)" title="Next Month" aria-label="Next Month">
+                                    <button type="button" class="att-step-btn" onclick="stepRepAttMonth(1)" title="Next Month (→)" aria-label="Next Month">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                                     </button>
                                 </div>
@@ -835,11 +835,11 @@ try {
                             <div class="att-stream-date-row" style="display: inline-flex; align-items: center; gap: 6px;">
                                 <!-- Date Stepper Widget -->
                                 <div class="att-stream-date-pill att-date-stepper">
-                                    <button type="button" class="att-step-btn" onclick="WhatsAppAtt.stepDate(-1)" title="Previous Day" aria-label="Previous Day">
+                                    <button type="button" class="att-step-btn" onclick="WhatsAppAtt.stepDate(-1)" title="Previous Day (←)" aria-label="Previous Day">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
                                     </button>
                                     <input type="date" id="wa-logs-date-filter" class="att-date-input" value="<?= date('Y-m-d') ?>" onchange="WhatsAppAtt.onDateChange()">
-                                    <button type="button" class="att-step-btn" onclick="WhatsAppAtt.stepDate(1)" title="Next Day" aria-label="Next Day">
+                                    <button type="button" class="att-step-btn" onclick="WhatsAppAtt.stepDate(1)" title="Next Day (→)" aria-label="Next Day">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                                     </button>
                                 </div>
@@ -993,11 +993,11 @@ try {
                             <div class="att-stream-date-row" style="display: inline-flex; align-items: center; gap: 6px;">
                                 <!-- Date Stepper -->
                                 <div class="att-stream-date-pill att-date-stepper">
-                                    <button type="button" class="att-step-btn" onclick="ZKTecoAtt.stepDate(-1)" title="Previous Day" aria-label="Previous Day">
+                                    <button type="button" class="att-step-btn" onclick="ZKTecoAtt.stepDate(-1)" title="Previous Day (←)" aria-label="Previous Day">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
                                     </button>
                                     <input type="date" id="zk-logs-date-filter" class="att-date-input" value="<?= date('Y-m-d') ?>" onchange="ZKTecoAtt.onDateChange()">
-                                    <button type="button" class="att-step-btn" onclick="ZKTecoAtt.stepDate(1)" title="Next Day" aria-label="Next Day">
+                                    <button type="button" class="att-step-btn" onclick="ZKTecoAtt.stepDate(1)" title="Next Day (→)" aria-label="Next Day">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                                     </button>
                                 </div>

@@ -38,8 +38,10 @@ async function initNewsroomModule(force = false) {
     if (!force && (newsroomIsInitializing || newsroomIsInitialized)) return;
     newsroomIsInitializing = true;
     try {
-        await fetchNewsMetadata();
-        await loadNewsroomDispatches();
+        await Promise.all([
+            fetchNewsMetadata(),
+            loadNewsroomDispatches()
+        ]);
         newsroomIsInitialized = true;
     } finally {
         newsroomIsInitializing = false;

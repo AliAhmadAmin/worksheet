@@ -18,10 +18,14 @@ $startDate = $_GET['start_date'] ?? date('Y-m-d', strtotime('-7 days'));
 $endDate = $_GET['end_date'] ?? date('Y-m-d');
 
 $currentUserId = $_SESSION['user_id'] ?? 0;
+$sessionRole = $_SESSION['role'] ?? 'employee';
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
 $stmtUserCheck = $pdo->prepare("SELECT * FROM employees WHERE id = ?");
 $stmtUserCheck->execute([$currentUserId]);
 $currentUserObj = $stmtUserCheck->fetch() ?: [];
-$currentUserRole = $currentUserObj['role'] ?? ($_SESSION['role'] ?? 'employee');
+$currentUserRole = $currentUserObj['role'] ?? $sessionRole;
 $isSuperAdmin = ($currentUserRole === 'super_admin' || $currentUserRole === 'admin');
 $isHod = ($currentUserRole === 'hod');
 $userDeptId = (int)($currentUserObj['department_id'] ?? 0);
@@ -482,8 +486,7 @@ switch ($action) {
         ];
         $programMatrix = [];
         try {
-            $progCols = $pdo->query("SHOW COLUMNS FROM digital_fresh_programs")->fetchAll(PDO::FETCH_COLUMN);
-            $hasPipelineCols = in_array('anchor_id', $progCols, true) && in_array('producer_id', $progCols, true);
+            $hasPipelineCols = true;
 
             if ($hasPipelineCols) {
                 $scopedEmpIds = array_map('intval', array_keys($empMap));

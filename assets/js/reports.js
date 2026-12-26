@@ -2076,6 +2076,15 @@ async function loadLiveAttendance(forceSync = false) {
     }
 
     const liveSection = document.getElementById('att-view-live-section');
+    const liveAnimTarget = document.querySelector('#att-view-live-section .att-live-desktop-table')?.offsetParent
+        ? document.querySelector('#att-view-live-section .att-live-desktop-table')
+        : document.getElementById('live-attendance-mobile-cards');
+    const isDateChange = _liveAttendanceLastKey && _liveAttendanceLastKey.split('|')[0] !== targetDate;
+    if (isDateChange && typeof triggerDateTransition === 'function' && liveAnimTarget && !liveAnimTarget.classList.contains('dp-date-loading')) {
+        const prevDt = _liveAttendanceLastKey.split('|')[0];
+        const dir = targetDate < prevDt ? -1 : 1;
+        triggerDateTransition(liveAnimTarget, document.querySelector('#att-view-live-section .att-date-stepper'), dir);
+    }
     try {
         const res = await fetch(url);
         const data = await res.json();
@@ -2142,6 +2151,10 @@ async function loadLiveAttendance(forceSync = false) {
             _liveAttendanceInFlightKey = null;
         }
         if (liveSection) liveSection.classList.remove('att-initial-loading');
+        if (typeof finishDateTransition === 'function') {
+            finishDateTransition(document.querySelector('#att-view-live-section .att-live-desktop-table'));
+            finishDateTransition(document.getElementById('live-attendance-mobile-cards'));
+        }
     }
 }
 
@@ -2485,6 +2498,10 @@ async function loadAttendanceReport(targetEmpId = null) {
     } catch (err) {
         console.error("Error generating attendance report:", err);
         container.innerHTML = `<div style="text-align: center; padding: 30px; color: #ef4444;">Error generating attendance report: ${escapeHtml(err.message || 'Network error')}</div>`;
+    } finally {
+        if (typeof finishDateTransition === 'function') {
+            finishDateTransition(container);
+        }
     }
 }
 
@@ -2499,6 +2516,10 @@ function handleRepAttMonthChange() {
         endInput.removeAttribute('min');
     }
     if (clearBtn) clearBtn.style.display = 'none';
+    const repContainer = document.getElementById('rep-att-table-container');
+    if (typeof triggerDateTransition === 'function' && repContainer && !repContainer.classList.contains('dp-date-loading')) {
+        triggerDateTransition(repContainer, document.querySelector('#att-view-report-section .att-date-stepper'), 0);
+    }
     loadAttendanceReport();
 }
 
@@ -2515,6 +2536,13 @@ function stepRepAttMonth(delta) {
     const d = new Date(y, m, 1);
     const newMonthStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     monthInput.value = newMonthStr;
+    if (typeof triggerDateTransition === 'function') {
+        triggerDateTransition(
+            document.getElementById('rep-att-table-container'),
+            document.querySelector('#att-view-report-section .att-date-stepper'),
+            delta
+        );
+    }
     handleRepAttMonthChange();
 }
 

@@ -36,6 +36,10 @@ $user = $stmtUser->fetch() ?: [];
 $userRole = strtolower($user['role'] ?? '');
 $isAdmin = in_array($userRole, ['admin', 'super_admin', 'it_admin', 'hod'], true) || !empty($user['can_manage_employees']) || !empty($user['can_manage_hr']);
 
+if (in_array($action, ['get_settings', 'get_logs'], true) && session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+
 switch ($action) {
     case 'get_settings':
         $settings = $service->getSettings();

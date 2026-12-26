@@ -11,8 +11,6 @@ require_once __DIR__ . '/../includes/notifications_helper.php';
 require_once __DIR__ . '/../includes/HodWhatsAppService.php';
 
 $pdo = getDbConnection();
-try { $pdo->exec("ALTER TABLE tasks ADD COLUMN start_date DATETIME NULL AFTER created_at"); } catch (Exception $e) {}
-try { $pdo->exec("ALTER TABLE tasks MODIFY COLUMN start_date DATETIME NULL"); } catch (Exception $e) {}
 
 function parseTaskStartDateTime($raw, $fallbackNow = true) {
     $raw = trim((string)$raw);

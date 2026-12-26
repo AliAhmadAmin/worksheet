@@ -27,6 +27,9 @@ async function changeWorksheetDate(newDateStr) {
     if (!newDateStr) return;
     if (newDateStr === AppState.selectedDate) return;
 
+    const prevDate = AppState.selectedDate || '';
+    const dir = prevDate ? (newDateStr < prevDate ? -1 : 1) : 0;
+
     // Flush any pending auto-save on current date before changing to another date
     if (typeof flushPendingAutoSave === 'function') {
         try {
@@ -42,10 +45,19 @@ async function changeWorksheetDate(newDateStr) {
         if (input.value !== newDateStr) input.value = newDateStr;
     });
 
+    const wsStepper = document.querySelector('#tab-worksheet .admin-ctrl-date, #tab-worksheet .worksheet-date-input');
+    const wsTarget = document.querySelector('#tab-worksheet .table-responsive') || document.getElementById('tab-worksheet');
+    if (typeof triggerDateTransition === 'function') {
+        triggerDateTransition(wsTarget, wsStepper, dir);
+    }
+
     try {
         await loadDailyWorksheet();
     } finally {
         AppState.isLoadingSheet = false;
+        if (typeof finishDateTransition === 'function') {
+            finishDateTransition(wsTarget);
+        }
     }
 }
 
@@ -530,8 +542,13 @@ function initGlobalZKTecoHeartbeat() {
         } catch (e) {}
     }
 
-    // Ping after 4s initial load
-    setTimeout(doHeartbeatPing, 4000);
+    // Delay initial ping so critical page data loads first without contention;
+    // run faster (5s) on Attendance/WorkSheet pages where live punches matter, 10s elsewhere
+    const isPunchSensitivePage = !!(
+        document.getElementById('tab-attendance')?.classList.contains('active') ||
+        document.getElementById('tab-worksheet')?.classList.contains('active')
+    );
+    setTimeout(doHeartbeatPing, isPunchSensitivePage ? 5000 : 10000);
     // Recurring ping every 30s (server-side throttle safely respects interval & lock)
     _zktecoHeartbeatTimer = setInterval(doHeartbeatPing, 30000);
 }
@@ -883,7 +900,14 @@ async function loadUserData(shouldLoadActiveTab = true) {
     updateGlobalSidebarBadges();
 }
 
-async function updateGlobalSidebarBadges() {
+let _badgesFetchInFlight = false;
+let _badgesLastFetchTs = 0;
+
+async function updateGlobalSidebarBadges(force = false) {
+    const now = Date.now();
+    if (_badgesFetchInFlight) return;
+    if (!force && (now - _badgesLastFetchTs) < 2500) return;
+
     const setBadges = (els, count) => {
         const n = parseInt(count, 10) || 0;
         els.forEach(badge => {
@@ -892,84 +916,47 @@ async function updateGlobalSidebarBadges() {
         });
     };
 
-    const jobs = [];
-
-    // 1. News Room Handover Pending Badge
     const newsBadges = [document.getElementById('pending-news-badge'), document.getElementById('pending-news-badge-nr')].filter(Boolean);
-    if (newsBadges.length > 0) {
-        jobs.push(
-            fetch('api/newsroom.php?action=list')
-                .then(r => r.json())
-                .then(d => { if (d.success && d.stats) setBadges(newsBadges, d.stats.pending_queue); })
-                .catch(() => {})
-        );
-    }
-
-    // 2. Programming Handover Pending Badge
     const progBadges = [document.getElementById('pending-programming-badge'), document.getElementById('pending-prog-badge-pg')].filter(Boolean);
-    if (progBadges.length > 0) {
-        jobs.push(
-            fetch('api/programming.php?action=list')
-                .then(r => r.json())
-                .then(d => { if (d.success && d.stats) setBadges(progBadges, d.stats.pending_queue); })
-                .catch(() => {})
-        );
-    }
-
-    // 3. Fresh Programs Active Production Badge
     const freshBadges = Array.from(document.querySelectorAll('.pending-fresh-programs-badge'));
-    if (freshBadges.length > 0) {
-        jobs.push(
-            fetch('api/digital_programs.php?action=badge_count')
-                .then(r => r.json())
-                .then(d => { if (d.success) setBadges(freshBadges, d.active_count); })
-                .catch(() => {})
-        );
-    }
-
-    // 4. Documentaries Pending Digital Upload Badge
     const docBadges = Array.from(document.querySelectorAll('.pending-documentaries-badge'));
-    if (docBadges.length > 0) {
-        jobs.push(
-            fetch('api/documentaries.php?action=badge_count')
-                .then(r => r.json())
-                .then(d => { if (d.success) setBadges(docBadges, d.pending_digital_count); })
-                .catch(() => {})
-        );
-    }
-
-    // 5. Pending / Active Tasks Badge
     const taskBadges = Array.from(document.querySelectorAll('#pending-task-badge'));
-    if (taskBadges.length > 0) {
-        jobs.push(
-            fetch('api/tasks.php?action=badge_count')
-                .then(r => r.json())
-                .then(d => { if (d.success) setBadges(taskBadges, d.pending_count); })
-                .catch(() => {})
-        );
-    }
-
-    // 6. Leaves, Punch Corrections & Advance Salary Badges (For HOD & HR)
     const leaveBadges = Array.from(document.querySelectorAll('.pending-leaves-badge, #pending-leaves-badge'));
     const loanBadges = Array.from(document.querySelectorAll('.pending-loans-badge, #pending-loans-badge'));
     const punchBadges = Array.from(document.querySelectorAll('.pending-punch-badge, #pending-punch-badge'));
-    if (leaveBadges.length > 0 || loanBadges.length > 0 || punchBadges.length > 0) {
-        jobs.push(
-            fetch('api/hr.php?action=get_overview')
-                .then(r => r.json())
-                .then(d => {
-                    if (d.success && d.overview) {
-                        setBadges(leaveBadges, d.overview.pending_leaves);
-                        setBadges(loanBadges, d.overview.pending_loans);
-                        setBadges(punchBadges, d.overview.pending_punch_corrections);
-                    }
-                })
-                .catch(() => {})
-        );
-    }
 
-    if (jobs.length > 0) {
-        await Promise.allSettled(jobs);
+    const want = [];
+    if (newsBadges.length > 0) want.push('newsroom');
+    if (progBadges.length > 0) want.push('programming');
+    if (freshBadges.length > 0) want.push('fresh_programs');
+    if (docBadges.length > 0) want.push('documentaries');
+    if (taskBadges.length > 0) want.push('tasks');
+    if (leaveBadges.length > 0) want.push('leaves');
+    if (loanBadges.length > 0) want.push('loans');
+    if (punchBadges.length > 0) want.push('punches');
+
+    if (want.length === 0) return;
+
+    _badgesFetchInFlight = true;
+    try {
+        const res = await fetch(`api/badges.php?want=${encodeURIComponent(want.join(','))}`);
+        const d = await res.json();
+        if (d && d.success && d.badges) {
+            _badgesLastFetchTs = Date.now();
+            const b = d.badges;
+            if (b.newsroom !== undefined) setBadges(newsBadges, b.newsroom);
+            if (b.programming !== undefined) setBadges(progBadges, b.programming);
+            if (b.fresh_programs !== undefined) setBadges(freshBadges, b.fresh_programs);
+            if (b.documentaries !== undefined) setBadges(docBadges, b.documentaries);
+            if (b.tasks !== undefined) setBadges(taskBadges, b.tasks);
+            if (b.leaves !== undefined) setBadges(leaveBadges, b.leaves);
+            if (b.loans !== undefined) setBadges(loanBadges, b.loans);
+            if (b.punches !== undefined) setBadges(punchBadges, b.punches);
+        }
+    } catch (e) {
+        // Silent fail for non-critical sidebar badges
+    } finally {
+        _badgesFetchInFlight = false;
     }
 }
 
@@ -1855,7 +1842,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     initApp();
-    updateGlobalSidebarBadges();
 
     const dateInput = document.getElementById('worksheet-date-picker');
     if (dateInput) {
@@ -2485,3 +2471,119 @@ function formatScheduledDisplay(scheduledAt, fallbackTime) {
     }
     return fallbackTime || 'Scheduled';
 }
+
+
+// ============================================================
+// DATE CHANGE MICRO-TRANSITIONS & KEYBOARD NAVIGATION
+// ============================================================
+window.triggerDateTransition = function(targetEl, stepperEl, dir = 0) {
+    if (stepperEl) {
+        stepperEl.classList.remove('dp-date-pulse');
+        void stepperEl.offsetWidth;
+        stepperEl.classList.add('dp-date-pulse');
+        clearTimeout(stepperEl._dpPulseTimer);
+        stepperEl._dpPulseTimer = setTimeout(() => stepperEl.classList.remove('dp-date-pulse'), 280);
+    }
+    if (targetEl) {
+        targetEl.dataset.dpDateDir = dir < 0 ? 'prev' : (dir > 0 ? 'next' : 'jump');
+        targetEl.classList.remove('dp-date-enter-prev', 'dp-date-enter-next', 'dp-date-enter-fade');
+        targetEl.classList.add('dp-date-loading');
+    }
+};
+
+window.finishDateTransition = function(targetEl) {
+    if (!targetEl) return;
+    const wasLoading = targetEl.classList.contains('dp-date-loading');
+    const dir = targetEl.dataset.dpDateDir || '';
+    targetEl.classList.remove('dp-date-loading', 'dp-date-enter-prev', 'dp-date-enter-next', 'dp-date-enter-fade');
+    if (!wasLoading && !dir) return;
+
+    const animClass = dir === 'prev' ? 'dp-date-enter-prev' : (dir === 'next' ? 'dp-date-enter-next' : 'dp-date-enter-fade');
+    delete targetEl.dataset.dpDateDir;
+    void targetEl.offsetWidth;
+    targetEl.classList.add(animClass);
+    clearTimeout(targetEl._dpAnimTimer);
+    targetEl._dpAnimTimer = setTimeout(() => targetEl.classList.remove(animClass), 240);
+};
+
+// ============================================================
+// KEYBOARD DATE NAVIGATION (ArrowLeft / ArrowRight)
+// ============================================================
+(function initKeyboardDateNavigation() {
+    let lastStepTs = 0;
+
+    function isElVisible(el) {
+        if (!el) return false;
+        const style = window.getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden' && el.offsetParent !== null;
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+
+        // 1. Never hijack arrows while typing or focused inside any form control / editable field
+        const target = e.target;
+        if (target) {
+            const tag = (target.tagName || '').toUpperCase();
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) {
+                return;
+            }
+            if (target.closest('[contenteditable="true"]')) return;
+        }
+
+        // 2. Skip if any modal dialog or open floating menu/panel is active
+        if (document.querySelector('.modal-overlay.active')) return;
+        const openMenus = ['#admin-emp-dropdown-menu', '#rep-att-emp-dropdown-menu', '#ws-actions-menu', '#dp-notif-panel'];
+        if (openMenus.some(sel => isElVisible(document.querySelector(sel)))) return;
+
+        // 3. Light throttle so holding a key never floods API endpoints
+        const now = Date.now();
+        if (now - lastStepTs < 140) return;
+
+        const dir = e.key === 'ArrowLeft' ? -1 : 1;
+
+        // 4a. Attendance Page (all 4 sub-tabs)
+        const attSection = document.getElementById('tab-attendance');
+        if (attSection && attSection.classList.contains('active') && isElVisible(attSection)) {
+            if (isElVisible(document.getElementById('att-view-live-section')) && typeof stepLiveDate === 'function') {
+                e.preventDefault();
+                lastStepTs = now;
+                stepLiveDate(dir);
+                return;
+            }
+            if (isElVisible(document.getElementById('att-view-report-section')) && typeof stepRepAttMonth === 'function') {
+                e.preventDefault();
+                lastStepTs = now;
+                stepRepAttMonth(dir);
+                return;
+            }
+            if (isElVisible(document.getElementById('att-view-whatsapp-section')) && typeof WhatsAppAtt !== 'undefined' && typeof WhatsAppAtt.stepDate === 'function') {
+                e.preventDefault();
+                lastStepTs = now;
+                WhatsAppAtt.stepDate(dir);
+                return;
+            }
+            if (isElVisible(document.getElementById('att-view-zkteco-section')) && typeof ZKTecoAtt !== 'undefined' && typeof ZKTecoAtt.stepDate === 'function') {
+                e.preventDefault();
+                lastStepTs = now;
+                ZKTecoAtt.stepDate(dir);
+                return;
+            }
+        }
+
+        // 4b. Daily WorkSheet Page
+        const wsSection = document.getElementById('tab-worksheet');
+        if (wsSection && wsSection.classList.contains('active') && isElVisible(wsSection)) {
+            if (dir < 0 && typeof goToPrevDay === 'function') {
+                e.preventDefault();
+                lastStepTs = now;
+                goToPrevDay();
+            } else if (dir > 0 && typeof goToNextDay === 'function') {
+                e.preventDefault();
+                lastStepTs = now;
+                goToNextDay();
+            }
+        }
+    });
+})();

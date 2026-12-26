@@ -38,25 +38,10 @@ if ($isHod) {
     $managedDeptIds = getHodManagedDepartmentIds($pdo, $currentUserId, $userDeptId);
 }
 
-// Ensure temporary shift overrides table exists safely on older databases
-try {
-    $pdo->exec("
-        CREATE TABLE IF NOT EXISTS duty_roster_overrides (
-            id INT AUTO_INCREMENT PRIMARY KEY,
-            department_id INT NOT NULL,
-            employee_id INT NOT NULL,
-            start_date DATE NOT NULL,
-            end_date DATE NOT NULL,
-            shift_timing VARCHAR(100) NOT NULL,
-            reason VARCHAR(255) NULL,
-            created_by INT NULL,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-            INDEX idx_override_emp_dates (employee_id, start_date, end_date),
-            INDEX idx_override_dept_dates (department_id, start_date, end_date)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    ");
-} catch (Exception $e) {}
+// Release PHP session lock on read endpoints
+if (in_array($action, ['get_roster'], true) && session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
 
 switch ($action) {
     case 'get_roster':

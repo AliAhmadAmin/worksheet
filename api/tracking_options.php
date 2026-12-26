@@ -36,6 +36,10 @@ if ($isHod) {
     $managedDeptIds = getHodManagedDepartmentIds($pdo, $currentUserId, $userDeptId);
 }
 
+if (in_array($action, ['get', 'list'], true) && session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+
 function ensureDepartmentDefaults($pdo, $departmentId, $force = false) {
     if ($departmentId <= 0) return;
 

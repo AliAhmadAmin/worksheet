@@ -102,6 +102,11 @@ const WhatsAppAtt = {
             }
         } catch (err) {
             console.error('Error loading WhatsApp logs:', err);
+        } finally {
+            if (typeof finishDateTransition === 'function') {
+                finishDateTransition(document.querySelector('#att-view-whatsapp-section .att-stream-desktop-table'));
+                finishDateTransition(document.getElementById('wa-logs-mobile-cards'));
+            }
         }
     },
 
@@ -118,6 +123,11 @@ const WhatsAppAtt = {
         const dd = String(cur.getDate()).padStart(2, '0');
         dateInput.value = `${yyyy}-${mm}-${dd}`;
 
+        if (typeof triggerDateTransition === 'function') {
+            const deskTbl = document.querySelector('#att-view-whatsapp-section .att-stream-desktop-table');
+            const target = (deskTbl && deskTbl.offsetParent !== null) ? deskTbl : document.getElementById('wa-logs-mobile-cards');
+            triggerDateTransition(target, document.querySelector('#att-view-whatsapp-section .att-date-stepper'), direction);
+        }
         this.onDateChange();
     },
 
@@ -129,6 +139,11 @@ const WhatsAppAtt = {
         const mm = String(today.getMonth() + 1).padStart(2, '0');
         const dd = String(today.getDate()).padStart(2, '0');
         dateInput.value = `${yyyy}-${mm}-${dd}`;
+        if (typeof triggerDateTransition === 'function') {
+            const deskTbl = document.querySelector('#att-view-whatsapp-section .att-stream-desktop-table');
+            const target = (deskTbl && deskTbl.offsetParent !== null) ? deskTbl : document.getElementById('wa-logs-mobile-cards');
+            triggerDateTransition(target, document.querySelector('#att-view-whatsapp-section .att-date-stepper'), 0);
+        }
         this.onDateChange();
     },
 
@@ -697,6 +712,11 @@ function stepLiveDate(direction) {
     const mm = String(cur.getMonth() + 1).padStart(2, '0');
     const dd = String(cur.getDate()).padStart(2, '0');
     dateInput.value = `${yyyy}-${mm}-${dd}`;
+    if (typeof triggerDateTransition === 'function') {
+        const deskTbl = document.querySelector('#att-view-live-section .att-live-desktop-table');
+        const target = (deskTbl && deskTbl.offsetParent !== null) ? deskTbl : document.getElementById('live-attendance-mobile-cards');
+        triggerDateTransition(target, document.querySelector('#att-view-live-section .att-date-stepper'), direction);
+    }
     if (typeof loadLiveAttendance === 'function') loadLiveAttendance();
 }
 
@@ -708,6 +728,11 @@ function jumpLiveDateToday() {
     const mm = String(today.getMonth() + 1).padStart(2, '0');
     const dd = String(today.getDate()).padStart(2, '0');
     dateInput.value = `${yyyy}-${mm}-${dd}`;
+    if (typeof triggerDateTransition === 'function') {
+        const deskTbl = document.querySelector('#att-view-live-section .att-live-desktop-table');
+        const target = (deskTbl && deskTbl.offsetParent !== null) ? deskTbl : document.getElementById('live-attendance-mobile-cards');
+        triggerDateTransition(target, document.querySelector('#att-view-live-section .att-date-stepper'), 0);
+    }
     if (typeof loadLiveAttendance === 'function') loadLiveAttendance();
 }
 
@@ -717,10 +742,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof startLiveRosterPoller === 'function') {
         startLiveRosterPoller();
     }
-    // Opportunistically sync MDB punches whenever attendance portal is opened
-    try {
-        fetch('api/zkteco_manage.php?action=trigger_auto_sync&force=1').then(() => {
-            if (typeof loadLiveAttendance === 'function') loadLiveAttendance(false);
-        }).catch(() => {});
-    } catch (e) {}
+    // Opportunistically sync MDB punches after initial Live Shift Roster paints (zero startup contention)
+    setTimeout(() => {
+        try {
+            fetch('api/zkteco_manage.php?action=trigger_auto_sync')
+                .then(r => r.json())
+                .then(res => {
+                    if (res && ((res.inserted || 0) > 0 || (res.updated || 0) > 0 || (res.applied || 0) > 0 || (res.synced_count || 0) > 0)) {
+                        if (typeof loadLiveAttendance === 'function') loadLiveAttendance(false);
+                    }
+                })
+                .catch(() => {});
+        } catch (e) {}
+    }, 2500);
 });

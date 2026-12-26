@@ -6,6 +6,19 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 header('Content-Type: application/json');
+
+$currentUserId = (int)($_SESSION['user_id'] ?? 0);
+if (!$currentUserId) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Unauthorized']);
+    exit;
+}
+
+// Release PHP session lock immediately before DB connection so parallel requests never block
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/notifications_helper.php';
 
@@ -19,18 +32,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $decoded = json_decode($raw, true);
     $data = is_array($decoded) ? $decoded : $_POST;
     $action = $data['action'] ?? $action;
-}
-
-$currentUserId = (int)($_SESSION['user_id'] ?? 0);
-if (!$currentUserId) {
-    http_response_code(401);
-    echo json_encode(['success' => false, 'message' => 'Unauthorized']);
-    exit;
-}
-
-// Release PHP session lock immediately so parallel page API requests never block
-if (session_status() === PHP_SESSION_ACTIVE) {
-    session_write_close();
 }
 
 switch ($action) {

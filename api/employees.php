@@ -199,14 +199,37 @@ switch ($action) {
             }
         }
 
+        // Pre-aggregate department & team counts in 3 lightweight GROUP BY queries instead of 5 correlated subqueries
+        $subDeptCounts = [];
+        foreach ($pdo->query("SELECT parent_id, COUNT(*) AS cnt FROM departments WHERE is_active = 1 AND parent_id IS NOT NULL GROUP BY parent_id")->fetchAll() as $r) {
+            $subDeptCounts[(int)$r['parent_id']] = (int)$r['cnt'];
+        }
+        $deptTeamCounts = [];
+        foreach ($pdo->query("SELECT department_id, COUNT(*) AS cnt FROM teams WHERE department_id IS NOT NULL GROUP BY department_id")->fetchAll() as $r) {
+            $deptTeamCounts[(int)$r['department_id']] = (int)$r['cnt'];
+        }
+        $deptMemberCounts = [];
+        $deptUnassignedCounts = [];
+        $teamMemberCounts = [];
+        foreach ($pdo->query("SELECT department_id, team_id, COUNT(*) AS cnt FROM employees WHERE is_active = 1 GROUP BY department_id, team_id")->fetchAll() as $r) {
+            $dId = (int)($r['department_id'] ?? 0);
+            $tId = (int)($r['team_id'] ?? 0);
+            $c = (int)$r['cnt'];
+            if ($dId > 0) {
+                $deptMemberCounts[$dId] = ($deptMemberCounts[$dId] ?? 0) + $c;
+                if ($tId <= 0) {
+                    $deptUnassignedCounts[$dId] = ($deptUnassignedCounts[$dId] ?? 0) + $c;
+                }
+            }
+            if ($tId > 0) {
+                $teamMemberCounts[$tId] = ($teamMemberCounts[$tId] ?? 0) + $c;
+            }
+        }
+
         $stmtDept = $pdo->prepare("
             SELECT d.*, 
                    p.name as parent_name,
-                   h.name as hod_name, h.email as hod_email, h.avatar as hod_avatar,
-                   (SELECT COUNT(*) FROM departments sub WHERE sub.parent_id = d.id AND sub.is_active = 1) as sub_dept_count,
-                   (SELECT COUNT(*) FROM teams t WHERE t.department_id = d.id) as team_count,
-                   (SELECT COUNT(*) FROM employees e WHERE e.department_id = d.id AND e.is_active = 1) as member_count,
-                   (SELECT COUNT(*) FROM employees e WHERE e.department_id = d.id AND (e.team_id IS NULL OR e.team_id = 0) AND e.is_active = 1) as unassigned_count
+                   h.name as hod_name, h.email as hod_email, h.avatar as hod_avatar
             FROM departments d
             LEFT JOIN departments p ON d.parent_id = p.id
             LEFT JOIN employees h ON d.hod_id = h.id
@@ -215,6 +238,14 @@ switch ($action) {
         ");
         $stmtDept->execute($deptParams);
         $departments = $stmtDept->fetchAll();
+        foreach ($departments as &$dept) {
+            $dId = (int)$dept['id'];
+            $dept['sub_dept_count'] = $subDeptCounts[$dId] ?? 0;
+            $dept['team_count'] = $deptTeamCounts[$dId] ?? 0;
+            $dept['member_count'] = $deptMemberCounts[$dId] ?? 0;
+            $dept['unassigned_count'] = $deptUnassignedCounts[$dId] ?? 0;
+        }
+        unset($dept);
 
         $teamsWhere = "";
         $teamsParams = [];
@@ -230,8 +261,7 @@ switch ($action) {
 
         $stmtTeams = $pdo->prepare("
             SELECT t.*,
-                   d.name as department_name,
-                   (SELECT COUNT(*) FROM employees e WHERE e.team_id = t.id AND e.is_active = 1) as member_count
+                   d.name as department_name
             FROM teams t
             LEFT JOIN departments d ON t.department_id = d.id
             {$teamsWhere}
@@ -239,6 +269,10 @@ switch ($action) {
         ");
         $stmtTeams->execute($teamsParams);
         $teams = $stmtTeams->fetchAll();
+        foreach ($teams as &$tm) {
+            $tm['member_count'] = $teamMemberCounts[(int)$tm['id']] ?? 0;
+        }
+        unset($tm);
 
         $contentTypes = $pdo->query("SELECT * FROM content_types ORDER BY id ASC")->fetchAll();
 

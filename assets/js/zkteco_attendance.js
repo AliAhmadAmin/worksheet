@@ -134,6 +134,11 @@ const ZKTecoAtt = {
             }
         } catch (e) {
             console.error('Error loading ZKTeco logs:', e);
+        } finally {
+            if (typeof finishDateTransition === 'function') {
+                finishDateTransition(document.querySelector('#att-view-zkteco-section .att-stream-desktop-table'));
+                finishDateTransition(document.getElementById('zk-logs-mobile-cards'));
+            }
         }
     },
 
@@ -147,6 +152,11 @@ const ZKTecoAtt = {
         const mm = String(cur.getMonth() + 1).padStart(2, '0');
         const dd = String(cur.getDate()).padStart(2, '0');
         input.value = `${yyyy}-${mm}-${dd}`;
+        if (typeof triggerDateTransition === 'function') {
+            const deskTbl = document.querySelector('#att-view-zkteco-section .att-stream-desktop-table');
+            const target = (deskTbl && deskTbl.offsetParent !== null) ? deskTbl : document.getElementById('zk-logs-mobile-cards');
+            triggerDateTransition(target, document.querySelector('#att-view-zkteco-section .att-date-stepper'), dir);
+        }
         this.onDateChange();
     },
 
@@ -158,6 +168,11 @@ const ZKTecoAtt = {
         const mm = String(today.getMonth() + 1).padStart(2, '0');
         const dd = String(today.getDate()).padStart(2, '0');
         input.value = `${yyyy}-${mm}-${dd}`;
+        if (typeof triggerDateTransition === 'function') {
+            const deskTbl = document.querySelector('#att-view-zkteco-section .att-stream-desktop-table');
+            const target = (deskTbl && deskTbl.offsetParent !== null) ? deskTbl : document.getElementById('zk-logs-mobile-cards');
+            triggerDateTransition(target, document.querySelector('#att-view-zkteco-section .att-date-stepper'), 0);
+        }
         this.onDateChange();
     },
 

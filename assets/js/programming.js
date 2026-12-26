@@ -37,8 +37,10 @@ async function initProgrammingModule(force = false) {
     if (!force && (progIsInitializing || progIsInitialized)) return;
     progIsInitializing = true;
     try {
-        await fetchProgMetadata();
-        await loadProgrammingDispatches();
+        await Promise.all([
+            fetchProgMetadata(),
+            loadProgrammingDispatches()
+        ]);
         progIsInitialized = true;
     } finally {
         progIsInitializing = false;

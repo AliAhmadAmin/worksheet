@@ -10,6 +10,11 @@ function dpEnsureNotificationsSchema(PDO $pdo) {
     if ($done) return;
     $done = true;
 
+    $stampFile = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'dp_ws_notif_schema_' . md5((defined('DB_HOST') ? DB_HOST : '') . '|' . (defined('DB_NAME') ? DB_NAME : '') . '|' . __FILE__ . '|' . (int)@filemtime(__FILE__)) . '.done';
+    if (is_file($stampFile)) {
+        return;
+    }
+
     try {
         $pdo->exec("
             CREATE TABLE IF NOT EXISTS app_notifications (
@@ -41,6 +46,7 @@ function dpEnsureNotificationsSchema(PDO $pdo) {
                 INDEX idx_push_user (user_id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         ");
+        @file_put_contents($stampFile, date('c'));
     } catch (Exception $e) {
         // Non-fatal
     }
