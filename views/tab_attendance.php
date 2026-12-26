@@ -749,9 +749,38 @@ try {
 
                     <!-- Report Table Container -->
                     <div id="rep-att-table-container">
-                        <!-- Rendered dynamically (Single Employee Day-by-Day or All Staff Matrix) -->
-                        <div style="text-align: center; padding: 40px; color: var(--text-muted);">
-                            Select an employee or filter by department/month to view the detailed attendance timesheet.
+                        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-sm);">
+                            <div style="padding: 13px 18px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+                                <div class="ws-skel-bar" style="width: 210px; height: 16px;"></div>
+                                <div class="ws-skel-bar" style="width: 240px; height: 12px;"></div>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="interactive-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Employee</th>
+                                            <th>Department</th>
+                                            <th>Full</th>
+                                            <th>Short (6h)</th>
+                                            <th>Half (4h)</th>
+                                            <th>Leaves</th>
+                                            <th>Absent</th>
+                                            <th>Lates</th>
+                                            <th>Duty Hours</th>
+                                            <th>Expected</th>
+                                            <th>Balance</th>
+                                            <th style="text-align: right;">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr class="ws-skel-row"><td colspan="12"><div class="ws-skel-bar"></div></td></tr>
+                                        <tr class="ws-skel-row"><td colspan="12"><div class="ws-skel-bar" style="width: 92%;"></div></td></tr>
+                                        <tr class="ws-skel-row"><td colspan="12"><div class="ws-skel-bar" style="width: 86%;"></div></td></tr>
+                                        <tr class="ws-skel-row"><td colspan="12"><div class="ws-skel-bar" style="width: 94%;"></div></td></tr>
+                                        <tr class="ws-skel-row"><td colspan="12"><div class="ws-skel-bar" style="width: 80%;"></div></td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -885,7 +914,7 @@ try {
                         <!-- Right Group: Counter & Reset -->
                         <div class="att-stream-filter-right" style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
                             <span id="wa-filter-count-badge" style="font-size: 11.5px; color: var(--text-muted); font-weight: 600; white-space: nowrap;">
-                                Loading...
+                                Showing activity logs
                             </span>
                             <button type="button" class="att-today-btn" onclick="WhatsAppAtt.resetFilters()" title="Reset all filters">
                                 ↺ Reset
@@ -908,7 +937,10 @@ try {
                                 </tr>
                             </thead>
                             <tbody id="wa-logs-tbody">
-                                <!-- Populated dynamically via whatsapp_attendance.js -->
+                                <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width: 90%;"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width: 78%;"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width: 86%;"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width: 72%;"></div></td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -1044,7 +1076,10 @@ try {
                                 </tr>
                             </thead>
                             <tbody id="zk-logs-tbody">
-                                <!-- Populated dynamically by ZKTecoAtt.renderLogsTable() -->
+                                <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width: 92%;"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width: 80%;"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width: 86%;"></div></td></tr>
+                                <tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width: 74%;"></div></td></tr>
                             </tbody>
                         </table>
                     </div>

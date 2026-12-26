@@ -7,12 +7,21 @@ const WhatsAppAtt = {
     logs: [],
     stats: {},
     searchTimer: null,
+    _initialized: false,
+    _hasLoaded: false,
 
     async init() {
         this.updateDateBadge();
-        await this.loadSettings();
-        await this.loadLogs();
-        await this.populateEmployeesDropdown();
+        if (!this._initialized) {
+            this._initialized = true;
+            await Promise.all([
+                this.loadSettings(),
+                this.loadLogs(),
+                this.populateEmployeesDropdown()
+            ]);
+        } else {
+            await this.loadLogs();
+        }
     },
 
     async loadSettings() {
@@ -77,7 +86,26 @@ const WhatsAppAtt = {
 
         try {
             const countBadge = document.getElementById('wa-filter-count-badge');
-            if (countBadge) countBadge.textContent = 'Refreshing stream...';
+            if (countBadge) countBadge.textContent = 'Refreshing...';
+
+            const deskWrap = document.querySelector('#att-view-whatsapp-section .att-stream-desktop-table');
+            const mobWrap = document.getElementById('wa-logs-mobile-cards');
+            if (!this._hasLoaded) {
+                const tbody = document.getElementById('wa-logs-tbody');
+                if (tbody) {
+                    tbody.innerHTML = [90, 78, 86, 72, 84, 68].map(w =>
+                        `<tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width:${w}%;"></div></td></tr>`
+                    ).join('');
+                }
+                if (mobWrap) {
+                    mobWrap.innerHTML = [62, 54, 68].map(w =>
+                        `<div class="att-mcard"><div class="ws-skel-bar" style="width:${w}%;margin-bottom:8px;"></div><div class="ws-skel-bar" style="height:34px;"></div></div>`
+                    ).join('');
+                }
+            } else {
+                if (deskWrap) deskWrap.classList.add('dp-date-loading');
+                if (mobWrap) mobWrap.classList.add('dp-date-loading');
+            }
 
             const params = new URLSearchParams({
                 action: 'get_logs',
@@ -91,6 +119,7 @@ const WhatsAppAtt = {
             const res = await fetch(`api/whatsapp_attendance.php?${params.toString()}`);
             const data = await res.json();
             if (data.success) {
+                this._hasLoaded = true;
                 this.logs = data.logs || [];
                 this.stats = data.stats || {};
                 this.renderStats();
@@ -736,9 +765,8 @@ function jumpLiveDateToday() {
     if (typeof loadLiveAttendance === 'function') loadLiveAttendance();
 }
 
-// Auto-initialize when DOM is ready
+// Auto-initialize when DOM is ready (WhatsAppAtt itself lazy-loads when its tab is opened)
 document.addEventListener('DOMContentLoaded', () => {
-    WhatsAppAtt.init();
     if (typeof startLiveRosterPoller === 'function') {
         startLiveRosterPoller();
     }

@@ -9,23 +9,32 @@ const ZKTecoAtt = {
     devices: [],
     settings: {},
     searchTimer: null,
+    _initialized: false,
+    _hasLoaded: false,
 
     _poller: null,
 
     init() {
-        this.loadSettings();
-        this.loadDevices();
-        this.loadLogs(false);
-        this.populateSimEmployees();
-        this.startAutoSyncPoller();
-        this.triggerBackgroundSync();
+        if (!this._initialized) {
+            this._initialized = true;
+            Promise.all([
+                this.loadSettings(),
+                this.loadDevices(),
+                this.loadLogs(false)
+            ]);
+            this.populateSimEmployees();
+            this.startAutoSyncPoller();
+            setTimeout(() => this.triggerBackgroundSync(), 1800);
+        } else {
+            this.loadLogs(false);
+        }
     },
 
     async triggerBackgroundSync() {
         try {
             const res = await fetch('api/zkteco_manage.php?action=trigger_auto_sync');
             const data = await res.json();
-            if (data && data.success && !data.skipped) {
+            if (data && data.success && !data.skipped && ((data.inserted || 0) > 0 || (data.updated || 0) > 0 || (data.applied || 0) > 0)) {
                 this.loadLogs(false);
                 this.loadSettings();
             }
@@ -34,19 +43,20 @@ const ZKTecoAtt = {
 
     startAutoSyncPoller() {
         if (this._poller) clearInterval(this._poller);
-        // Real-time background stream poller every 15 seconds
+        // Real-time background stream poller every 15 seconds (only active when ZKTeco tab is visible)
         this._poller = setInterval(async () => {
             const zkSec = document.getElementById('att-view-zkteco-section');
             const isZkVisible = zkSec && zkSec.style.display !== 'none';
-            if (!document.hidden) {
+            if (!document.hidden && isZkVisible) {
                 try {
-                    await fetch('api/zkteco_manage.php?action=trigger_auto_sync');
+                    const r = await fetch('api/zkteco_manage.php?action=trigger_auto_sync');
+                    const d = await r.json();
+                    if (d && ((d.inserted || 0) > 0 || (d.updated || 0) > 0 || (d.applied || 0) > 0)) {
+                        this.loadLogs(false);
+                    }
                 } catch (e) {}
-                if (isZkVisible) {
-                    this.loadLogs(false);
-                }
             }
-        }, 15000); // 15 seconds real-time stream
+        }, 15000);
     },
 
     async loadSettings() {
@@ -107,6 +117,25 @@ const ZKTecoAtt = {
             const searchInput = document.getElementById('zk-logs-search-filter');
             const countBadge = document.getElementById('zk-logs-count-badge');
 
+            const deskWrap = document.querySelector('#att-view-zkteco-section .att-stream-desktop-table');
+            const mobWrap = document.getElementById('zk-logs-mobile-cards');
+            if (!this._hasLoaded) {
+                const tbody = document.getElementById('zk-logs-tbody');
+                if (tbody) {
+                    tbody.innerHTML = [92, 80, 86, 74, 88, 70].map(w =>
+                        `<tr class="ws-skel-row"><td colspan="6"><div class="ws-skel-bar" style="width:${w}%;"></div></td></tr>`
+                    ).join('');
+                }
+                if (mobWrap) {
+                    mobWrap.innerHTML = [60, 52, 66].map(w =>
+                        `<div class="att-mcard"><div class="ws-skel-bar" style="width:${w}%;margin-bottom:8px;"></div><div class="ws-skel-bar" style="height:34px;"></div></div>`
+                    ).join('');
+                }
+            } else {
+                if (deskWrap) deskWrap.classList.add('dp-date-loading');
+                if (mobWrap) mobWrap.classList.add('dp-date-loading');
+            }
+
             const params = new URLSearchParams({
                 action: 'get_logs',
                 date: dateInput ? dateInput.value : '',
@@ -123,6 +152,7 @@ const ZKTecoAtt = {
             const res = await fetch(`api/zkteco_manage.php?${params.toString()}`);
             const data = await res.json();
             if (data.success) {
+                this._hasLoaded = true;
                 this.logs = data.logs || [];
                 this.stats = data.stats || {};
                 this.renderStats();

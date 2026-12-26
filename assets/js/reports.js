@@ -1254,7 +1254,10 @@ function switchAttendanceView(mode, skipLoad = false) {
     if (skipLoad) return;
 
     if (mode === 'live' && typeof loadLiveAttendance === 'function') {
-        loadLiveAttendance();
+        // Keep cached roster visible instantly; only silently refresh if stale (> 15s) or not yet loaded
+        if (!currentLiveAttendanceData || (Date.now() - (_liveAttendanceLastTs || 0)) > 15000) {
+            loadLiveAttendance(false);
+        }
     } else if (mode === 'report') {
         populateAttendanceReportEmployees();
         loadAttendanceReport();
@@ -2417,8 +2420,119 @@ function selectRepAttEmpFromDropdown(empId) {
     loadAttendanceReport(empId);
 }
 
+const _attReportCache = new Map();
+let _attReportAbortCtrl = null;
+let _attReportLastMode = null;
+
+function buildAttReportSkeletonHtml(isSingleEmployee = false) {
+    if (isSingleEmployee) {
+        const rows = Array.from({ length: 8 }, (_, i) => `
+            <tr class="ws-skel-row">
+                <td><div class="ws-skel-bar" style="width: ${72 + (i % 3) * 8}%;"></div></td>
+                <td><div class="ws-skel-bar" style="width: 64%;"></div></td>
+                <td><div class="ws-skel-bar" style="width: 58%;"></div></td>
+                <td><div class="ws-skel-bar" style="width: 58%;"></div></td>
+                <td><div class="ws-skel-bar" style="width: 54%;"></div></td>
+                <td><div class="ws-skel-bar" style="width: 68%;"></div></td>
+                <td><div class="ws-skel-bar" style="width: 80%;"></div></td>
+            </tr>
+        `).join('');
+        return `
+            <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-sm);">
+                <div style="padding: 14px 18px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+                    <div style="display: flex; align-items: center; gap: 12px; flex: 1;">
+                        <div class="ws-skel-bar" style="width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;"></div>
+                        <div style="flex: 1; max-width: 240px;">
+                            <div class="ws-skel-bar" style="width: 72%; height: 14px; margin-bottom: 6px;"></div>
+                            <div class="ws-skel-bar" style="width: 48%; height: 11px;"></div>
+                        </div>
+                    </div>
+                    <div class="ws-skel-bar" style="width: 110px; height: 30px; border-radius: 8px;"></div>
+                </div>
+                <div class="table-responsive">
+                    <table class="interactive-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Status</th>
+                                <th>Check In</th>
+                                <th>Check Out</th>
+                                <th>Duty Hours</th>
+                                <th>Shift</th>
+                                <th>Remarks</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rows}</tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+    }
+
+    const widths = [88, 76, 92, 82, 70, 90, 78, 84];
+    const rows = widths.map((w) => `
+        <tr class="ws-skel-row">
+            <td>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <div class="ws-skel-bar" style="width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;"></div>
+                    <div style="flex: 1; min-width: 110px;">
+                        <div class="ws-skel-bar" style="width: ${w}%; height: 13px; margin-bottom: 5px;"></div>
+                        <div class="ws-skel-bar" style="width: ${Math.max(45, w - 28)}%; height: 10px;"></div>
+                    </div>
+                </div>
+            </td>
+            <td><div class="ws-skel-bar" style="width: 96px; height: 20px; border-radius: 999px;"></div></td>
+            <td><div class="ws-skel-bar" style="width: 26px; height: 14px; margin: 0 auto;"></div></td>
+            <td><div class="ws-skel-bar" style="width: 22px; height: 14px; margin: 0 auto;"></div></td>
+            <td><div class="ws-skel-bar" style="width: 22px; height: 14px; margin: 0 auto;"></div></td>
+            <td><div class="ws-skel-bar" style="width: 22px; height: 14px; margin: 0 auto;"></div></td>
+            <td><div class="ws-skel-bar" style="width: 22px; height: 14px; margin: 0 auto;"></div></td>
+            <td><div class="ws-skel-bar" style="width: 38px; height: 14px; margin: 0 auto;"></div></td>
+            <td><div class="ws-skel-bar" style="width: 64px; height: 14px; margin: 0 auto;"></div></td>
+            <td><div class="ws-skel-bar" style="width: 48px; height: 14px; margin: 0 auto;"></div></td>
+            <td><div class="ws-skel-bar" style="width: 48px; height: 14px; margin: 0 auto;"></div></td>
+            <td><div class="ws-skel-bar" style="width: 58px; height: 26px; border-radius: 999px; margin-left: auto;"></div></td>
+        </tr>
+    `).join('');
+
+    return `
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-sm);">
+            <div style="padding: 13px 18px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                <div class="ws-skel-bar" style="width: 210px; height: 16px;"></div>
+                <div class="ws-skel-bar" style="width: 250px; height: 12px;"></div>
+            </div>
+            <div class="table-responsive att-rep-desktop-table">
+                <table class="interactive-table">
+                    <thead>
+                        <tr>
+                            <th>Employee</th>
+                            <th>Department</th>
+                            <th>Full</th>
+                            <th>Short (6h)</th>
+                            <th>Half (4h)</th>
+                            <th>Leaves</th>
+                            <th>Absent</th>
+                            <th>Lates</th>
+                            <th>Duty Hours</th>
+                            <th>Expected</th>
+                            <th>Balance</th>
+                            <th style="text-align: right;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>
+            <div class="att-live-mobile-cards" style="padding: 10px;">
+                <div class="att-mcard"><div class="ws-skel-bar" style="width: 60%; margin-bottom: 8px;"></div><div class="ws-skel-bar" style="height: 36px;"></div></div>
+                <div class="att-mcard"><div class="ws-skel-bar" style="width: 55%; margin-bottom: 8px;"></div><div class="ws-skel-bar" style="height: 36px;"></div></div>
+                <div class="att-mcard"><div class="ws-skel-bar" style="width: 68%; margin-bottom: 8px;"></div><div class="ws-skel-bar" style="height: 36px;"></div></div>
+            </div>
+        </div>
+    `;
+}
+
 // Generate Detailed Attendance Timesheet & Reports
-async function loadAttendanceReport(targetEmpId = null) {
+async function loadAttendanceReport(targetEmpId = null, forceRefresh = false) {
     const container = document.getElementById('rep-att-table-container');
     const kpisGrid = document.getElementById('rep-att-kpis-grid');
     if (!container) return;
@@ -2431,31 +2545,85 @@ async function loadAttendanceReport(targetEmpId = null) {
     const startDate = document.getElementById('rep-att-start-date')?.value || '';
     const endDate = document.getElementById('rep-att-end-date')?.value || '';
     const standardHours = document.getElementById('rep-att-standard-hours')?.value || 'auto';
+    const isSingle = (empSelect !== 'all');
+    const viewMode = isSingle ? 'single' : 'all';
 
     const clearDatesBtn = document.getElementById('rep-att-clear-dates-btn');
     if (clearDatesBtn) {
         clearDatesBtn.style.display = (startDate || endDate) ? 'inline-flex' : 'none';
     }
 
-    if (kpisGrid) {
-        kpisGrid.innerHTML = '';
-        kpisGrid.style.display = 'none';
-    }
-
-    container.innerHTML = '<div style="text-align: center; padding: 40px; color: var(--text-muted);"><div class="spinner" style="margin: 0 auto 10px;"></div>Loading attendance timesheet...</div>';
-
     let url = `api/attendance.php?action=attendance_report&month=${encodeURIComponent(monthSelect)}&standard_hours=${encodeURIComponent(standardHours)}`;
     if (startDate) url += `&start_date=${encodeURIComponent(startDate)}`;
     if (endDate) url += `&end_date=${encodeURIComponent(endDate)}`;
-    if (empSelect !== 'all') {
+    if (isSingle) {
         url += `&employee_id=${encodeURIComponent(empSelect)}`;
     } else if (deptSelect !== 'all') {
         url += `&department_id=${encodeURIComponent(deptSelect)}`;
     }
 
+    const renderData = (data) => {
+        currentAttReportData = data;
+        _attReportLastMode = viewMode;
+
+        const indicator = document.getElementById('rep-att-filter-indicator');
+        if (indicator && data.start_date && data.end_date) {
+            const daysCount = data.period_dates ? data.period_dates.length : '';
+            indicator.innerHTML = `<span>🗓️ <strong>${escapeHtml(data.start_date)}</strong> to <strong>${escapeHtml(data.end_date)}</strong></span> <span style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 1px 6px; border-radius: 10px; font-size: 10px; font-weight: 800; color: var(--primary);">${daysCount} Days</span>`;
+        }
+
+        if (isSingle) {
+            if (data.report_data && data.report_data.length > 0) {
+                renderSingleEmployeeTimesheet(data.report_data[0], data);
+            } else {
+                if (kpisGrid) { kpisGrid.innerHTML = ''; kpisGrid.style.display = 'none'; }
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 40px; color: var(--text-muted); background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); margin-top: 10px;">
+                        <p style="font-size: 14px; margin-bottom: 12px; font-weight: 600;">No attendance records found for this employee in the selected month.</p>
+                        <button type="button" class="btn btn-outline" onclick="resetToAllStaffReport()">← Back to All Staff</button>
+                    </div>
+                `;
+            }
+        } else {
+            if (kpisGrid) { kpisGrid.innerHTML = ''; kpisGrid.style.display = 'none'; }
+            renderMultiEmployeeAttendanceMatrix(data);
+        }
+    };
+
+    // Instant render from 45s cache if available (0ms tab switch / Back to All Staff)
+    const cached = !forceRefresh ? _attReportCache.get(url) : null;
+    if (cached && (Date.now() - cached.ts) < 45000) {
+        renderData(cached.data);
+        if (typeof finishDateTransition === 'function') finishDateTransition(container);
+        // Fresh enough (< 15s) — no network fetch needed
+        if ((Date.now() - cached.ts) < 15000) return;
+    } else {
+        // Keep existing table visible with top shimmer bar when stepping months in same view mode;
+        // otherwise render structured skeleton matching the target layout
+        const hasRenderedTable = container.querySelector('table.interactive-table') && !container.querySelector('.ws-skel-row');
+        if (hasRenderedTable && _attReportLastMode === viewMode) {
+            container.classList.add('dp-date-loading');
+        } else {
+            if (kpisGrid) {
+                kpisGrid.innerHTML = '';
+                kpisGrid.style.display = 'none';
+            }
+            container.innerHTML = buildAttReportSkeletonHtml(isSingle);
+        }
+    }
+
+    // Cancel any previous in-flight report request on rapid month/employee changes
+    if (_attReportAbortCtrl) {
+        try { _attReportAbortCtrl.abort(); } catch (e) {}
+    }
+    const ctrl = new AbortController();
+    _attReportAbortCtrl = ctrl;
+
     try {
-        const res = await fetch(url);
+        const res = await fetch(url, { signal: ctrl.signal });
         const text = await res.text();
+        if (ctrl.signal.aborted) return;
+
         let data;
         try {
             data = JSON.parse(text);
@@ -2470,37 +2638,25 @@ async function loadAttendanceReport(targetEmpId = null) {
             return;
         }
 
-        currentAttReportData = data;
-
-        // Update live active date indicator badge
-        const indicator = document.getElementById('rep-att-filter-indicator');
-        if (indicator && data.start_date && data.end_date) {
-            const daysCount = data.period_dates ? data.period_dates.length : '';
-            indicator.innerHTML = `<span>🗓️ <strong>${escapeHtml(data.start_date)}</strong> to <strong>${escapeHtml(data.end_date)}</strong></span> <span style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 1px 6px; border-radius: 10px; font-size: 10px; font-weight: 800; color: var(--primary);">${daysCount} Days</span>`;
+        _attReportCache.set(url, { ts: Date.now(), data });
+        if (_attReportCache.size > 16) {
+            const oldestKey = _attReportCache.keys().next().value;
+            _attReportCache.delete(oldestKey);
         }
 
-        // Render Detailed View: Single Employee or Multi-Employee Summary Matrix
-        if (empSelect !== 'all') {
-            if (data.report_data && data.report_data.length > 0) {
-                renderSingleEmployeeTimesheet(data.report_data[0], data);
-            } else {
-                container.innerHTML = `
-                    <div style="text-align: center; padding: 40px; color: var(--text-muted); background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); margin-top: 10px;">
-                        <p style="font-size: 14px; margin-bottom: 12px; font-weight: 600;">No attendance records found for this employee in the selected month.</p>
-                        <button type="button" class="btn btn-outline" onclick="resetToAllStaffReport()">← Back to All Staff</button>
-                    </div>
-                `;
-            }
-        } else {
-            renderMultiEmployeeAttendanceMatrix(data);
-        }
-
+        renderData(data);
     } catch (err) {
+        if (err && err.name === 'AbortError') return;
         console.error("Error generating attendance report:", err);
         container.innerHTML = `<div style="text-align: center; padding: 30px; color: #ef4444;">Error generating attendance report: ${escapeHtml(err.message || 'Network error')}</div>`;
     } finally {
+        if (_attReportAbortCtrl === ctrl) {
+            _attReportAbortCtrl = null;
+        }
         if (typeof finishDateTransition === 'function') {
             finishDateTransition(container);
+        } else {
+            container.classList.remove('dp-date-loading');
         }
     }
 }
