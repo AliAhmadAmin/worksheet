@@ -54,31 +54,55 @@ try {
     $isItAdmin = ($userRole === 'it_admin');
     $isHod = in_array($userRole, ['hod', 'deputy_hod'], true);
     $isHodOrAdmin = ($isSuperAdmin || $isHod);
+    $isDigitalDept = (stripos($deptName, 'digital') !== false);
     $canManageHr = !$isItAdmin && ($isSuperAdmin || $userRole === 'hr' || stripos($deptName, 'hr') !== false || (!empty($u['can_manage_hr']) && !$isHod));
+    $canViewAllHandovers = $isSuperAdmin || $isHod || $isDigitalDept || $canManageHr || in_array($userRole, ['manager', 'shift_supervisor', 'team_lead'], true);
 
     $badges = [];
 
-    // 1. Newsroom Pending Queue (replaces 1MB+ newsroom.php?action=list!)
+    // 1. Newsroom Pending Queue (scoped to own dispatches for individual senders)
     if ($wants('newsroom')) {
         try {
-            $badges['newsroom'] = (int)$pdo->query("
-                SELECT COUNT(*) FROM newsroom_dispatches
-                WHERE COALESCE(dp_status, 'Pending') NOT IN ('Published', 'Published on PT', 'Expire', 'Rejected', 'N/A')
-                  AND COALESCE(pt_status, 'Pending') NOT IN ('Published', 'Expire', 'Rejected', 'N/A')
-            ")->fetchColumn();
+            if ($canViewAllHandovers) {
+                $badges['newsroom'] = (int)$pdo->query("
+                    SELECT COUNT(*) FROM newsroom_dispatches
+                    WHERE COALESCE(dp_status, 'Pending') NOT IN ('Published', 'Published on PT', 'Expire', 'Rejected', 'N/A')
+                      AND COALESCE(pt_status, 'Pending') NOT IN ('Published', 'Expire', 'Rejected', 'N/A')
+                ")->fetchColumn();
+            } else {
+                $stNr = $pdo->prepare("
+                    SELECT COUNT(*) FROM newsroom_dispatches
+                    WHERE sender_id = ?
+                      AND COALESCE(dp_status, 'Pending') NOT IN ('Published', 'Published on PT', 'Expire', 'Rejected', 'N/A')
+                      AND COALESCE(pt_status, 'Pending') NOT IN ('Published', 'Expire', 'Rejected', 'N/A')
+                ");
+                $stNr->execute([$currentUserId]);
+                $badges['newsroom'] = (int)$stNr->fetchColumn();
+            }
         } catch (Throwable $e) {
             $badges['newsroom'] = 0;
         }
     }
 
-    // 2. Programming Pending Queue (replaces 36KB+ programming.php?action=list!)
+    // 2. Programming Pending Queue (scoped to own dispatches for individual senders)
     if ($wants('programming')) {
         try {
-            $badges['programming'] = (int)$pdo->query("
-                SELECT COUNT(*) FROM programming_dispatches
-                WHERE COALESCE(dp_status, 'Pending') NOT IN ('Published', 'Published on PT', 'Expire', 'Rejected', 'N/A')
-                  AND COALESCE(pt_status, 'Pending') NOT IN ('Published', 'Expire', 'Rejected', 'N/A')
-            ")->fetchColumn();
+            if ($canViewAllHandovers) {
+                $badges['programming'] = (int)$pdo->query("
+                    SELECT COUNT(*) FROM programming_dispatches
+                    WHERE COALESCE(dp_status, 'Pending') NOT IN ('Published', 'Published on PT', 'Expire', 'Rejected', 'N/A')
+                      AND COALESCE(pt_status, 'Pending') NOT IN ('Published', 'Expire', 'Rejected', 'N/A')
+                ")->fetchColumn();
+            } else {
+                $stPr = $pdo->prepare("
+                    SELECT COUNT(*) FROM programming_dispatches
+                    WHERE sender_id = ?
+                      AND COALESCE(dp_status, 'Pending') NOT IN ('Published', 'Published on PT', 'Expire', 'Rejected', 'N/A')
+                      AND COALESCE(pt_status, 'Pending') NOT IN ('Published', 'Expire', 'Rejected', 'N/A')
+                ");
+                $stPr->execute([$currentUserId]);
+                $badges['programming'] = (int)$stPr->fetchColumn();
+            }
         } catch (Throwable $e) {
             $badges['programming'] = 0;
         }

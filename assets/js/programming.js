@@ -138,6 +138,10 @@ async function loadProgrammingDispatches() {
             const canDispatch = (data.current_user && data.current_user.can_dispatch !== false);
             btnDispatch.style.display = canDispatch ? 'inline-flex' : 'none';
         }
+        const btnExportCsv = document.getElementById('btn-export-prog-csv');
+        if (btnExportCsv) {
+            btnExportCsv.style.display = (data.current_user && data.current_user.can_export_csv === true) ? 'inline-flex' : 'none';
+        }
 
         updateProgKpis(data.stats);
         renderProgrammingMatrix(ProgState.dispatches);

@@ -138,6 +138,10 @@ async function loadNewsroomDispatches(isSilent = false) {
             const canDispatch = (data.current_user && data.current_user.can_dispatch !== false);
             btnDispatch.style.display = canDispatch ? 'inline-flex' : 'none';
         }
+        const btnExportCsv = document.getElementById('btn-export-news-csv');
+        if (btnExportCsv) {
+            btnExportCsv.style.display = (data.current_user && data.current_user.can_export_csv === true) ? 'inline-flex' : 'none';
+        }
 
         updateNewsKpis(data.stats);
         renderNewsroomMatrix(NewsState.dispatches);

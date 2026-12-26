@@ -47,7 +47,9 @@ $isDigitalHod = ($isDigital && (
 $canAddLinksOnce = ($isAdmin || $isDigital || $isProg || $hasProgDispatchPerm);
 $canUpdateExistingLinks = ($isAdmin || $isDigitalHod);
 
-$isElevated = ($isAdmin || $currentUserRole === 'hod' || stripos($userDesignation, 'director') !== false || stripos($userDesignation, 'hod') !== false || stripos($userDesignation, 'head') !== false);
+$isElevated = ($isAdmin || $currentUserRole === 'hod' || $currentUserRole === 'deputy_hod' || stripos($userDesignation, 'director') !== false || stripos($userDesignation, 'hod') !== false || stripos($userDesignation, 'head') !== false);
+$isSupervisorRole = in_array($currentUserRole, ['super_admin', 'admin', 'manager', 'hr', 'hod', 'deputy_hod', 'shift_supervisor', 'team_lead'], true);
+$canViewAllDispatches = ($isAdmin || $isDigital || $isSupervisorRole || $isElevated);
 $isPureDigital = ($isDigital && !$isProg && !$hasProgDispatchPerm && !in_array($currentUserRole, ['super_admin', 'admin']));
 $canDispatchProg = $hasProgDispatchPerm || (!$isPureDigital && ($isProg || in_array($currentUserRole, ['super_admin', 'admin'])));
 
@@ -86,6 +88,12 @@ switch ($action) {
 
         $whereClauses = ["1=1"];
         $params = [];
+
+        // Individual senders (Anchors, Producers, regular staff) strictly see only their own dispatches
+        if (!$canViewAllDispatches) {
+            $whereClauses[] = "pd.sender_id = ?";
+            $params[] = (int)$currentUserId;
+        }
 
         if (!empty($dateFrom) && !empty($dateTo)) {
             $whereClauses[] = "pd.dispatch_date BETWEEN ? AND ?";
@@ -183,9 +191,14 @@ switch ($action) {
         $stmt->execute($params);
         $dispatches = $stmt->fetchAll();
 
-        // Summary Stats query scoped to the exact Date Range and Channel
+        // Summary Stats query scoped to the exact Date Range, Channel, and User Scope
         $statsWhereClauses = ["1=1"];
         $statsParams = [];
+
+        if (!$canViewAllDispatches) {
+            $statsWhereClauses[] = "pd.sender_id = ?";
+            $statsParams[] = (int)$currentUserId;
+        }
 
         if (!empty($dateFrom) && !empty($dateTo)) {
             $statsWhereClauses[] = "pd.dispatch_date BETWEEN ? AND ?";
@@ -279,6 +292,8 @@ switch ($action) {
                 'can_dispatch' => $canDispatchProg,
                 'can_add_links' => $canAddLinksOnce,
                 'can_update_links' => $canUpdateExistingLinks,
+                'can_view_all' => $canViewAllDispatches,
+                'can_export_csv' => $canViewAllDispatches,
                 'is_hod' => $isElevated
             ]
         ]);

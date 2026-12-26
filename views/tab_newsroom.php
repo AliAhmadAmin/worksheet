@@ -1,5 +1,15 @@
 <!-- TAB: NEWS ROOM & DIGITAL HANDOVER PIPELINE -->
-<?php $isHodNewsTab = in_array(strtolower($authUser['role'] ?? ''), ['hod', 'deputy_hod']); ?>
+<?php
+$newsRoleTab = strtolower($authUser['role'] ?? 'employee');
+$newsDeptTab = strtolower($authUser['department_name'] ?? '');
+$newsDesigTab = strtolower($authUser['designation'] ?? '');
+$isHodNewsTab = in_array($newsRoleTab, ['hod', 'deputy_hod'], true);
+$canExportNewsTab = in_array($newsRoleTab, ['super_admin', 'admin', 'manager', 'hr', 'hod', 'deputy_hod', 'shift_supervisor', 'team_lead'], true)
+    || stripos($newsDeptTab, 'digital') !== false
+    || stripos($newsDesigTab, 'director') !== false
+    || stripos($newsDesigTab, 'hod') !== false
+    || stripos($newsDesigTab, 'head') !== false;
+?>
 <section id="tab-newsroom" class="tab-section <?= (($currentPage ?? '') === 'newsroom' || (!$isHodNewsTab && $currentPortal === 'newsroom')) ? 'active' : '' ?>">
     <!-- Hero Header -->
     <div class="worksheet-card" style="margin-bottom: 18px; border-top: 4px solid #dc2626;">
@@ -17,7 +27,7 @@
                 <button type="button" id="btn-open-news-dispatch" class="btn btn-primary" style="background: linear-gradient(135deg, #dc2626, #b91c1c); border: none; font-weight: 700; padding: 8px 14px; border-radius: 6px; font-size: 13px;" onclick="openNewsDispatchModal()">
                     ➕ Dispatch New Story
                 </button>
-                <button type="button" class="btn btn-outline" style="padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: 600;" onclick="exportNewsroomCsv()">
+                <button type="button" id="btn-export-news-csv" class="btn btn-outline" style="<?= $canExportNewsTab ? '' : 'display: none;' ?> padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: 600;" onclick="exportNewsroomCsv()">
                     📊 Export CSV
                 </button>
             </div>
@@ -25,10 +35,17 @@
 
         <!-- KPI Metrics Summary Cards -->
         <style>
+            .news-kpi-grid {
+                display: grid;
+                grid-template-columns: repeat(8, minmax(0, 1fr));
+                gap: 10px;
+                margin-top: 16px;
+            }
             .news-kpi-card {
                 cursor: pointer;
                 transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
                 user-select: none;
+                min-width: 0;
             }
             .news-kpi-card:hover {
                 transform: translateY(-2px);
@@ -38,8 +55,14 @@
                 box-shadow: 0 0 0 2px var(--primary, #dc2626), 0 4px 14px rgba(0,0,0,0.12);
                 transform: translateY(-2px);
             }
+            @media (max-width: 1280px) {
+                .news-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+            }
+            @media (max-width: 640px) {
+                .news-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            }
         </style>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-top: 16px;">
+        <div class="news-kpi-grid">
             <div id="card-news-stat-total" class="news-kpi-card" onclick="filterNewsByCard('all')" style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 14px; border-left: 4px solid #dc2626;" title="Click to view all stories">
                 <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">📺 Total Stories</div>
                 <div id="news-stat-total" style="font-size: 24px; font-weight: 800; color: #dc2626; margin-top: 4px; line-height: 1;">0</div>

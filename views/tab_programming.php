@@ -1,5 +1,15 @@
 <!-- TAB: PROGRAMMING & DIGITAL HANDOVER PIPELINE -->
-<?php $isHodProgTab = in_array(strtolower($authUser['role'] ?? ''), ['hod', 'deputy_hod']); ?>
+<?php
+$progRoleTab = strtolower($authUser['role'] ?? 'employee');
+$progDeptTab = strtolower($authUser['department_name'] ?? '');
+$progDesigTab = strtolower($authUser['designation'] ?? '');
+$isHodProgTab = in_array($progRoleTab, ['hod', 'deputy_hod'], true);
+$canExportProgTab = in_array($progRoleTab, ['super_admin', 'admin', 'manager', 'hr', 'hod', 'deputy_hod', 'shift_supervisor', 'team_lead'], true)
+    || stripos($progDeptTab, 'digital') !== false
+    || stripos($progDesigTab, 'director') !== false
+    || stripos($progDesigTab, 'hod') !== false
+    || stripos($progDesigTab, 'head') !== false;
+?>
 <section id="tab-programming" class="tab-section <?= (($currentPage ?? '') === 'programming' || (!$isHodProgTab && $currentPortal === 'programming')) ? 'active' : '' ?>">
     <!-- Hero Header -->
     <div class="worksheet-card" style="margin-bottom: 18px; border-top: 4px solid #d97706;">
@@ -17,7 +27,7 @@
                 <button type="button" id="btn-open-prog-dispatch" class="btn btn-primary" style="background: linear-gradient(135deg, #d97706, #b45309); border: none; font-weight: 700; padding: 8px 14px; border-radius: 6px; font-size: 13px;" onclick="openDispatchModal()">
                     ➕ Dispatch New Content
                 </button>
-                <button type="button" class="btn btn-outline" style="padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: 600;" onclick="exportProgrammingCsv()">
+                <button type="button" id="btn-export-prog-csv" class="btn btn-outline" style="<?= $canExportProgTab ? '' : 'display: none;' ?> padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: 600;" onclick="exportProgrammingCsv()">
                     📊 Export CSV
                 </button>
             </div>
@@ -25,10 +35,17 @@
 
         <!-- KPI Metrics Summary Cards -->
         <style>
+            .prog-kpi-grid {
+                display: grid;
+                grid-template-columns: repeat(8, minmax(0, 1fr));
+                gap: 10px;
+                margin-top: 16px;
+            }
             .prog-kpi-card {
                 cursor: pointer;
                 transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
                 user-select: none;
+                min-width: 0;
             }
             .prog-kpi-card:hover {
                 transform: translateY(-2px);
@@ -38,8 +55,14 @@
                 box-shadow: 0 0 0 2px var(--primary, #d97706), 0 4px 14px rgba(0,0,0,0.12);
                 transform: translateY(-2px);
             }
+            @media (max-width: 1280px) {
+                .prog-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+            }
+            @media (max-width: 640px) {
+                .prog-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            }
         </style>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-top: 16px;">
+        <div class="prog-kpi-grid">
             <div id="card-prog-stat-total" class="prog-kpi-card" onclick="filterProgByCard('all')" style="background: var(--bg-card-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 14px; border-left: 4px solid #d97706;" title="Click to view all dispatches">
                 <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">📡 Total Dispatches</div>
                 <div id="prog-stat-total" style="font-size: 24px; font-weight: 800; color: #d97706; margin-top: 4px; line-height: 1;">0</div>
@@ -157,7 +180,7 @@
                         <th style="width: 175px; min-width: 155px; background: #1e3a5f; color: #ffffff;">Title</th>
                         <th style="width: 125px; min-width: 115px; background: #1e3a5f; color: #ffffff;">Path / WhatsApp</th>
                         <th style="width: 70px; min-width: 65px; text-align: center; background: #1e3a5f; color: #ffffff;">Channel</th>
-                        <th style="width: 120px; min-width: 110px; background: #1e3a5f; color: #ffffff;">News Sender</th>
+                        <th style="width: 120px; min-width: 110px; background: #1e3a5f; color: #ffffff;">Sender</th>
                         <th style="width: 85px; min-width: 80px; text-align: center; white-space: nowrap; background: #1e3a5f; color: #ffffff; border-right: 3px solid rgba(0,0,0,0.2);">Links</th>
 
                         <!-- Digital Columns -->
