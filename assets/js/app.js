@@ -1207,13 +1207,18 @@ function renderUserBar() {
         employee: 'STAFF MEMBER'
     };
 
-    const roleTitle = roleLabels[user.role] || (user.role ? user.role.toUpperCase() : 'STAFF MEMBER');
+    const roleTitle = roleLabels[user.role] || (user.role ? user.role.toUpperCase() : 'STAFF');
     const isSuperAdminRole = (user.role === 'super_admin' || user.role === 'admin');
+    const desigClean = (user.designation || '').trim();
     document.getElementById('nav-user-name').textContent = user.name;
-    document.getElementById('nav-user-role').textContent = isSuperAdminRole
-        ? 'Super Admin'
-        : `${roleTitle} (${user.designation || 'Staff'})`;
-    document.getElementById('nav-user-role').className = `user-role-tag ${user.role}`;
+    const navRoleEl = document.getElementById('nav-user-role');
+    if (navRoleEl) {
+        navRoleEl.textContent = isSuperAdminRole
+            ? 'Super Admin'
+            : (desigClean || roleTitle);
+        navRoleEl.title = desigClean || roleTitle;
+        navRoleEl.className = `user-role-tag ${user.role}`;
+    }
 
     const navAvatar = document.getElementById('nav-user-avatar');
     if (navAvatar) {

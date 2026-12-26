@@ -23,8 +23,27 @@ if (empty($currentPortal)) {
 $navUserName = htmlspecialchars($authUser['name'] ?? 'Employee');
 $navInitial = !empty($authUser['name']) ? strtoupper(mb_substr($authUser['name'], 0, 1)) : '👤';
 $navRoleRaw = strtolower($authUser['role'] ?? 'employee');
-$navRoleTag = in_array($navRoleRaw, ['super_admin', 'admin']) ? 'Super Admin' : strtoupper($authUser['role'] ?? 'EMPLOYEE');
-$navDesig = htmlspecialchars($authUser['designation'] ?? ($authUser['role'] ?? 'Staff'));
+$navDesigClean = trim($authUser['designation'] ?? '');
+$navRoleMap = [
+    'super_admin' => 'Super Admin',
+    'admin' => 'Super Admin',
+    'hr' => 'HR Manager',
+    'it_admin' => 'IT Admin',
+    'hod' => 'HOD / Manager',
+    'deputy_hod' => 'Deputy HOD',
+    'shift_supervisor' => 'Shift Supervisor',
+    'team_lead' => 'Team Lead',
+    'coordinator' => 'Coordinator',
+    'quality_auditor' => 'Quality Auditor'
+];
+if (in_array($navRoleRaw, ['super_admin', 'admin'], true)) {
+    $navRoleTag = 'Super Admin';
+} elseif ($navDesigClean !== '') {
+    $navRoleTag = htmlspecialchars($navDesigClean);
+} else {
+    $navRoleTag = $navRoleMap[$navRoleRaw] ?? 'Staff';
+}
+$navDesig = htmlspecialchars($navDesigClean ?: ($navRoleMap[$navRoleRaw] ?? 'Staff'));
 $navAvatar = $authUser['avatar'] ?? null;
 $navRoleClass = strtolower($authUser['role'] ?? 'employee');
 $userRole = strtolower($authUser['role'] ?? '');

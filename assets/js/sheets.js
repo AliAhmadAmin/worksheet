@@ -630,39 +630,44 @@ function renderWorksheetHero(sheet, empData, data = null) {
 
             // 3. Status Badges in Inspector Header
             if (subHodBadge) {
-                subHodBadge.style.display = 'inline-flex';
-                if (isSubHodChecked) {
-                    subHodBadge.className = 'badge badge-hod-checked';
-                    subHodBadge.textContent = '✓ Sub-HOD Verified';
-                    subHodBadge.title = `Verified by ${subCheckerName} on ${subCheckedAt}`;
+                if (isHodChecked && !isSubHodChecked) {
+                    subHodBadge.style.display = 'none';
                 } else {
-                    subHodBadge.className = 'badge badge-hod-pending';
-                    subHodBadge.textContent = '⏳ Pending Sub-HOD';
-                    subHodBadge.title = 'Awaiting verification by unit Sub-HOD';
+                    subHodBadge.style.display = 'inline-flex';
+                    if (isSubHodChecked) {
+                        subHodBadge.className = 'badge badge-hod-checked';
+                        subHodBadge.textContent = '✓ Sub-HOD Verified';
+                        subHodBadge.title = `Verified by ${subCheckerName} on ${subCheckedAt}`;
+                    } else {
+                        subHodBadge.className = 'badge badge-hod-pending';
+                        subHodBadge.textContent = 'Pending Sub-HOD';
+                        subHodBadge.title = 'Awaiting verification by unit Sub-HOD';
+                    }
                 }
             }
 
             if (verifiedHeaderBadge) {
                 verifiedHeaderBadge.style.display = 'inline-flex';
                 if (isHodChecked) {
-                    verifiedHeaderBadge.className = 'badge';
-                    verifiedHeaderBadge.style.background = '#047857';
-                    verifiedHeaderBadge.style.color = '#ffffff';
-                    verifiedHeaderBadge.textContent = '★ Fully Approved (HR Ready)';
-                    verifiedHeaderBadge.title = `Approved by ${checkerName} on ${checkedAt}`;
+                    verifiedHeaderBadge.className = 'badge badge-hod-checked';
+                    verifiedHeaderBadge.style.background = 'rgba(16, 185, 129, 0.12)';
+                    verifiedHeaderBadge.style.color = '#047857';
+                    verifiedHeaderBadge.style.border = '1px solid rgba(16, 185, 129, 0.35)';
+                    verifiedHeaderBadge.textContent = '✓ Approved';
+                    verifiedHeaderBadge.title = `Fully Approved (HR Ready) by ${checkerName}${checkedAt ? ` on ${checkedAt}` : ''}`;
                 } else if (isSubHodChecked) {
                     verifiedHeaderBadge.className = 'badge';
-                    verifiedHeaderBadge.style.background = '#fef3c7';
-                    verifiedHeaderBadge.style.color = '#92400e';
-                    verifiedHeaderBadge.style.border = '1px solid #fde68a';
-                    verifiedHeaderBadge.textContent = '⏳ Awaiting Parent HOD';
+                    verifiedHeaderBadge.style.background = 'rgba(245, 158, 11, 0.12)';
+                    verifiedHeaderBadge.style.color = '#b45309';
+                    verifiedHeaderBadge.style.border = '1px solid rgba(245, 158, 11, 0.35)';
+                    verifiedHeaderBadge.textContent = 'Awaiting Parent HOD';
                     verifiedHeaderBadge.title = 'Sub-HOD verified. Awaiting final Parent HOD approval.';
                 } else {
                     verifiedHeaderBadge.className = 'badge badge-hod-pending';
                     verifiedHeaderBadge.style.background = '';
                     verifiedHeaderBadge.style.color = '';
                     verifiedHeaderBadge.style.border = '';
-                    verifiedHeaderBadge.textContent = '⚠️ Unverified';
+                    verifiedHeaderBadge.textContent = 'Unverified';
                 }
             }
 
@@ -861,33 +866,45 @@ function renderWorksheetHero(sheet, empData, data = null) {
 
         if (requiresDualApproval) {
             if (empSubHodBadge) {
-                empSubHodBadge.style.display = 'inline-block';
-                if (isSubHodChecked) {
-                    empSubHodBadge.className = 'badge badge-hod-checked';
-                    empSubHodBadge.textContent = '✓ Sub-HOD Verified';
-                    empSubHodBadge.title = `Verified by ${data?.sub_hod_checked_by_name || 'Sub-HOD'} on ${data?.sub_hod_checked_at || ''}`;
+                if (isHodChecked) {
+                    // Already fully approved — don't show redundant Sub-HOD pill next to Approved
+                    empSubHodBadge.style.display = 'none';
                 } else {
-                    empSubHodBadge.className = 'badge badge-hod-pending';
-                    empSubHodBadge.textContent = '⏳ Pending Sub-HOD';
-                    empSubHodBadge.title = 'Awaiting review and verification by unit Sub-HOD';
+                    empSubHodBadge.style.display = 'inline-flex';
+                    if (isSubHodChecked) {
+                        empSubHodBadge.className = 'shift-chip';
+                        empSubHodBadge.style.background = 'rgba(16, 185, 129, 0.1)';
+                        empSubHodBadge.style.color = '#059669';
+                        empSubHodBadge.style.border = '1px solid rgba(16, 185, 129, 0.3)';
+                        empSubHodBadge.textContent = '✓ Sub-HOD Verified';
+                        empSubHodBadge.title = `Verified by ${data?.sub_hod_checked_by_name || 'Sub-HOD'} on ${data?.sub_hod_checked_at || ''}`;
+                    } else {
+                        empSubHodBadge.className = 'shift-chip';
+                        empSubHodBadge.style.background = 'rgba(245, 158, 11, 0.1)';
+                        empSubHodBadge.style.color = '#b45309';
+                        empSubHodBadge.style.border = '1px solid rgba(245, 158, 11, 0.3)';
+                        empSubHodBadge.textContent = 'Pending Sub-HOD';
+                        empSubHodBadge.title = 'Awaiting review and verification by unit Sub-HOD';
+                    }
                 }
             }
 
             if (empHodBadge) {
                 if (isHodChecked) {
-                    empHodBadge.style.display = 'inline-block';
-                    empHodBadge.className = 'badge';
-                    empHodBadge.style.background = '#047857';
-                    empHodBadge.style.color = '#ffffff';
-                    empHodBadge.textContent = '★ Fully Approved (HR Ready)';
-                    empHodBadge.title = `Final approval by ${data?.hod_checked_by_name || 'Parent HOD'} on ${data?.hod_checked_at || ''}`;
+                    empHodBadge.style.display = 'inline-flex';
+                    empHodBadge.className = 'shift-chip';
+                    empHodBadge.style.background = 'rgba(16, 185, 129, 0.12)';
+                    empHodBadge.style.color = '#047857';
+                    empHodBadge.style.border = '1px solid rgba(16, 185, 129, 0.35)';
+                    empHodBadge.textContent = '✓ Approved';
+                    empHodBadge.title = `Fully Approved (HR Ready) by ${data?.hod_checked_by_name || 'Parent HOD'}${data?.hod_checked_at ? ` on ${data.hod_checked_at}` : ''}`;
                 } else if (isSubHodChecked) {
-                    empHodBadge.style.display = 'inline-block';
-                    empHodBadge.className = 'badge';
-                    empHodBadge.style.background = '#fef3c7';
-                    empHodBadge.style.color = '#92400e';
-                    empHodBadge.style.border = '1px solid #fde68a';
-                    empHodBadge.textContent = '⏳ Awaiting Parent HOD';
+                    empHodBadge.style.display = 'inline-flex';
+                    empHodBadge.className = 'shift-chip';
+                    empHodBadge.style.background = 'rgba(245, 158, 11, 0.12)';
+                    empHodBadge.style.color = '#b45309';
+                    empHodBadge.style.border = '1px solid rgba(245, 158, 11, 0.35)';
+                    empHodBadge.textContent = 'Awaiting Parent HOD';
                     empHodBadge.title = 'Sub-HOD verified. Awaiting final Parent HOD approval.';
                 } else {
                     empHodBadge.style.display = 'none';
@@ -898,21 +915,21 @@ function renderWorksheetHero(sheet, empData, data = null) {
 
             if (empHodBadge) {
                 if (requireCheck && isHodChecked) {
-                    empHodBadge.style.display = 'inline-block';
-                    empHodBadge.className = 'badge badge-hod-checked';
-                    empHodBadge.style.background = '';
-                    empHodBadge.style.color = '';
-                    empHodBadge.style.border = '';
-                    empHodBadge.textContent = `✓ HOD Verified`;
+                    empHodBadge.style.display = 'inline-flex';
+                    empHodBadge.className = 'shift-chip';
+                    empHodBadge.style.background = 'rgba(16, 185, 129, 0.12)';
+                    empHodBadge.style.color = '#047857';
+                    empHodBadge.style.border = '1px solid rgba(16, 185, 129, 0.35)';
+                    empHodBadge.textContent = '✓ HOD Verified';
                     empHodBadge.title = `Verified by ${data?.hod_checked_by_name || 'HOD'} on ${data?.hod_checked_at || ''}`;
                 } else if (requireCheck && !isHodChecked) {
-                    empHodBadge.style.display = 'inline-block';
-                    empHodBadge.className = 'badge badge-hod-pending';
-                    empHodBadge.style.background = '';
-                    empHodBadge.style.color = '';
-                    empHodBadge.style.border = '';
-                    empHodBadge.textContent = '⚠️ Not Verified';
-                    empHodBadge.title = 'Urgent: Awaiting review and verification by Head of Department';
+                    empHodBadge.style.display = 'inline-flex';
+                    empHodBadge.className = 'shift-chip';
+                    empHodBadge.style.background = 'rgba(245, 158, 11, 0.12)';
+                    empHodBadge.style.color = '#b45309';
+                    empHodBadge.style.border = '1px solid rgba(245, 158, 11, 0.35)';
+                    empHodBadge.textContent = 'Pending HOD';
+                    empHodBadge.title = 'Awaiting review and verification by Head of Department';
                 } else {
                     empHodBadge.style.display = 'none';
                     empHodBadge.className = 'badge';
