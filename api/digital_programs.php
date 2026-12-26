@@ -190,8 +190,9 @@ $userDeptId = (int)($currentUser['department_id'] ?? 0);
 $isGlobalAdmin = in_array($userRole, ['super_admin', 'admin', 'manager']);
 $isHod = ($isGlobalAdmin || in_array($userRole, ['hod', 'deputy_hod']));
 $isDigitalMember = (stripos($userDeptName, 'digital') !== false || $isGlobalAdmin);
+$hasFreshProgPerm = !empty($currentUser['can_access_fresh_programs']) || !empty($currentUser['can_dispatch_programming']);
 $isProductionStaff = (
-    $isGlobalAdmin || $isHod ||
+    $isGlobalAdmin || $isHod || $hasFreshProgPerm ||
     preg_match('/program|production|news|creative|studio|broadcast|archive/i', $userDeptName) ||
     preg_match('/producer|anchor|host|director|editor|research/i', $userDesig)
 );

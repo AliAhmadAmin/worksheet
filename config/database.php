@@ -144,14 +144,50 @@ function migratePermissionsSchema($pdo) {
             'can_view_reports' => "TINYINT DEFAULT 0",
             'can_view_attendance' => "TINYINT DEFAULT 0",
             'can_manage_employees' => "TINYINT DEFAULT 0",
-            'can_manage_hr' => "TINYINT DEFAULT 0"
+            'can_manage_hr' => "TINYINT DEFAULT 0",
+            'can_dispatch_programming' => "TINYINT(1) NOT NULL DEFAULT 0",
+            'can_dispatch_newsroom' => "TINYINT(1) NOT NULL DEFAULT 0",
+            'can_manage_documentaries' => "TINYINT(1) NOT NULL DEFAULT 0",
+            'can_access_fresh_programs' => "TINYINT(1) NOT NULL DEFAULT 0"
         ];
 
+        $newlyAddedMediaPerms = false;
         foreach ($columns as $col => $def) {
             $colCheck = $pdo->query("SHOW COLUMNS FROM employees LIKE '$col'")->fetch();
             if (!$colCheck) {
                 $pdo->exec("ALTER TABLE employees ADD COLUMN $col $def");
+                if ($col === 'can_dispatch_programming') {
+                    $newlyAddedMediaPerms = true;
+                }
             }
+        }
+
+        // One-time smart backfill when Media & Handover desk permissions are first introduced:
+        // - Producers in Programming / Production (excluding News Room) get Dispatch Programming + File Documentaries
+        // - Direct Programming staff get Dispatch Programming + File Documentaries
+        // - Direct News Room staff get Dispatch Newsroom
+        if ($newlyAddedMediaPerms) {
+            try {
+                $pdo->exec("
+                    UPDATE employees e
+                    LEFT JOIN departments d ON e.department_id = d.id
+                    SET e.can_dispatch_programming = 1,
+                        e.can_manage_documentaries = 1,
+                        e.can_access_fresh_programs = 1
+                    WHERE LOWER(COALESCE(d.name, '')) LIKE '%prog%'
+                       OR (
+                           LOWER(COALESCE(e.designation, '')) LIKE '%producer%'
+                           AND LOWER(COALESCE(d.name, '')) NOT LIKE '%news%'
+                           AND LOWER(COALESCE(e.designation, '')) NOT LIKE '%news%'
+                       )
+                ");
+                $pdo->exec("
+                    UPDATE employees e
+                    LEFT JOIN departments d ON e.department_id = d.id
+                    SET e.can_dispatch_newsroom = 1
+                    WHERE LOWER(COALESCE(d.name, '')) LIKE '%news%'
+                ");
+            } catch (Exception $e) {}
         }
 
         try {

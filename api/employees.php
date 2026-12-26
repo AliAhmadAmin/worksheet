@@ -318,6 +318,10 @@ switch ($action) {
         $canViewReports = !empty($data['can_view_reports']) ? 1 : 0;
         $canViewAttendance = !empty($data['can_view_attendance']) ? 1 : 0;
         $canManageEmployees = !empty($data['can_manage_employees']) ? 1 : 0;
+        $canDispatchProgramming = !empty($data['can_dispatch_programming']) ? 1 : 0;
+        $canDispatchNewsroom = !empty($data['can_dispatch_newsroom']) ? 1 : 0;
+        $canManageDocumentaries = !empty($data['can_manage_documentaries']) ? 1 : 0;
+        $canAccessFreshPrograms = !empty($data['can_access_fresh_programs']) ? 1 : 0;
 
         if (!$targetId) {
             http_response_code(400);
@@ -343,19 +347,24 @@ switch ($action) {
             $canViewReports = 1;
             $canViewAttendance = 1;
             $canManageEmployees = 1;
+            $canDispatchProgramming = 1;
+            $canDispatchNewsroom = 1;
+            $canManageDocumentaries = 1;
+            $canAccessFreshPrograms = 1;
         }
 
         $stmt = $pdo->prepare("
             UPDATE employees 
             SET role = ?, can_assign_tasks = ?, can_edit_tasks = ?, can_unlock_sheets = ?, 
                 can_inspect_sheets = ?, can_log_mistakes = ?, can_print_unverified_sheets = ?, can_view_reports = ?, can_view_attendance = ?, 
-                can_manage_employees = ?
+                can_manage_employees = ?, can_dispatch_programming = ?, can_dispatch_newsroom = ?, can_manage_documentaries = ?, can_access_fresh_programs = ?
             WHERE id = ?
         ");
         $stmt->execute([
             $role, $canAssignTasks, $canEditTasks, $canUnlockSheets,
             $canInspectSheets, $canLogMistakes, $canPrintUnverifiedSheets, $canViewReports, $canViewAttendance,
-            $canManageEmployees, $targetId
+            $canManageEmployees, $canDispatchProgramming, $canDispatchNewsroom, $canManageDocumentaries, $canAccessFreshPrograms,
+            $targetId
         ]);
 
         // If updating self, refresh session role

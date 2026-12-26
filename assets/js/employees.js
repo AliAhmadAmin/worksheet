@@ -2926,6 +2926,15 @@ function openPermissionsModal(empId) {
     document.getElementById('perm-can-view-attendance').checked = !!parseInt(emp.can_view_attendance || (isFullAccess ? 1 : 0));
     document.getElementById('perm-can-manage-employees').checked = !!parseInt(emp.can_manage_employees || (isFullAccess ? 1 : 0));
 
+    const chkDispatchProg = document.getElementById('perm-can-dispatch-programming');
+    if (chkDispatchProg) chkDispatchProg.checked = !!parseInt(emp.can_dispatch_programming || (isFullAccess ? 1 : 0));
+    const chkDispatchNews = document.getElementById('perm-can-dispatch-newsroom');
+    if (chkDispatchNews) chkDispatchNews.checked = !!parseInt(emp.can_dispatch_newsroom || (isFullAccess ? 1 : 0));
+    const chkManageDocs = document.getElementById('perm-can-manage-documentaries');
+    if (chkManageDocs) chkManageDocs.checked = !!parseInt(emp.can_manage_documentaries || (isFullAccess ? 1 : 0));
+    const chkFreshProgs = document.getElementById('perm-can-access-fresh-programs');
+    if (chkFreshProgs) chkFreshProgs.checked = !!parseInt(emp.can_access_fresh_programs || (isFullAccess ? 1 : 0));
+
     openModal('permissions-modal');
 }
 
@@ -2950,6 +2959,10 @@ function applyRolePreset(roleValue) {
         if (isReports) isReports.checked = true;
         if (isAttendance) isAttendance.checked = true;
         if (isManageEmp) isManageEmp.checked = true;
+        ['perm-can-dispatch-programming', 'perm-can-dispatch-newsroom', 'perm-can-manage-documentaries', 'perm-can-access-fresh-programs'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.checked = true;
+        });
     } else if (roleValue === 'it_admin') {
         if (isAssign) isAssign.checked = false;
         if (isEdit) isEdit.checked = false;
@@ -3047,6 +3060,10 @@ async function handleSavePermissionsSubmit(e) {
     const canReports = document.getElementById('perm-can-view-reports')?.checked ? 1 : 0;
     const canAttendance = document.getElementById('perm-can-view-attendance')?.checked ? 1 : 0;
     const canManageEmp = document.getElementById('perm-can-manage-employees')?.checked ? 1 : 0;
+    const canDispatchProg = document.getElementById('perm-can-dispatch-programming')?.checked ? 1 : 0;
+    const canDispatchNews = document.getElementById('perm-can-dispatch-newsroom')?.checked ? 1 : 0;
+    const canManageDocs = document.getElementById('perm-can-manage-documentaries')?.checked ? 1 : 0;
+    const canFreshProgs = document.getElementById('perm-can-access-fresh-programs')?.checked ? 1 : 0;
 
     if (!empId) {
         showToast("Employee ID missing.", "error");
@@ -3069,7 +3086,11 @@ async function handleSavePermissionsSubmit(e) {
                 can_print_unverified_sheets: canPrintUnverified,
                 can_view_reports: canReports,
                 can_view_attendance: canAttendance,
-                can_manage_employees: canManageEmp
+                can_manage_employees: canManageEmp,
+                can_dispatch_programming: canDispatchProg,
+                can_dispatch_newsroom: canDispatchNews,
+                can_manage_documentaries: canManageDocs,
+                can_access_fresh_programs: canFreshProgs
             })
         });
         const data = await res.json();

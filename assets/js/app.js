@@ -807,15 +807,17 @@ function applyRoleBasedVisibility(user) {
     const isNews = uDept.includes('news');
     const isProg = uDept.includes('prog');
     const isDigital = uDept.includes('digital');
+    const hasDispatchProg = !!parseInt(user.can_dispatch_programming || 0, 10);
+    const hasDispatchNews = !!parseInt(user.can_dispatch_newsroom || 0, 10);
 
     const isDedicatedNewsroom = window.location.pathname.includes('newsroom');
     const isDedicatedProg = window.location.pathname.includes('programming');
 
     document.querySelectorAll('.nav-btn[data-tab="tab-newsroom"]').forEach(el => {
-        el.style.display = (isDedicatedNewsroom || isGlobal || (isNews && !isProg) || isDigital) ? '' : 'none';
+        el.style.display = (isDedicatedNewsroom || isGlobal || isHr || isNews || isDigital || hasDispatchNews) ? '' : 'none';
     });
     document.querySelectorAll('.nav-btn[data-tab="tab-programming"]').forEach(el => {
-        el.style.display = (isDedicatedProg || isGlobal || (isProg && !isNews) || isDigital) ? '' : 'none';
+        el.style.display = (isDedicatedProg || isGlobal || isHr || isProg || isDigital || hasDispatchProg) ? '' : 'none';
     });
 
     const adminPortalSwitcher = document.querySelector('.portal-switcher-wrapper.admin-only');
@@ -1277,7 +1279,13 @@ function renderUserBar() {
     if (heroName) heroName.textContent = user.name;
 
     const heroMeta = document.getElementById('hero-emp-meta');
-    if (heroMeta) heroMeta.textContent = `${user.designation || 'Staff'} • ${user.department_name || 'Digital'} • ${user.team_name || 'Team'}`;
+    if (heroMeta) {
+        const desig = (user.designation || 'Staff').trim();
+        const dept = (user.department_name || '').trim();
+        const parts = [desig];
+        if (dept && dept.toLowerCase() !== desig.toLowerCase()) parts.push(dept);
+        heroMeta.textContent = parts.join(' • ');
+    }
 
     const heroAvatar = document.getElementById('hero-profile-avatar');
     if (heroAvatar) {
@@ -1412,13 +1420,15 @@ async function navigateToTab(tabId, updateHash = true) {
         const isGlobal = (uRole === 'super_admin' || uRole === 'admin');
         const isNews = uDept.includes('news');
         const isProg = uDept.includes('prog');
+        const hasDispatchProg = !!parseInt(AppState.currentUser.can_dispatch_programming || 0, 10);
+        const hasDispatchNews = !!parseInt(AppState.currentUser.can_dispatch_newsroom || 0, 10);
 
-        if (tabId === 'tab-programming' && !isGlobal && isNews) {
+        if (tabId === 'tab-programming' && !isGlobal && isNews && !hasDispatchProg) {
             showToast("Programming Handover is not accessible to News Room.", "warning");
             navigateToTab('tab-newsroom', true);
             return;
         }
-        if (tabId === 'tab-newsroom' && !isGlobal && isProg) {
+        if (tabId === 'tab-newsroom' && !isGlobal && isProg && !hasDispatchNews) {
             showToast("News Handover is not accessible to Programming.", "warning");
             navigateToTab('tab-programming', true);
             return;

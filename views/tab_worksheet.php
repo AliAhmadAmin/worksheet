@@ -22,17 +22,18 @@
                         <div class="shift-details-top">
                             <h2 id="hero-emp-name"><?= htmlspecialchars($authUser['name'] ?? 'Employee Name') ?></h2>
                             <span class="hero-dot-separator">•</span>
-                            <span id="hero-emp-meta" class="hero-meta-subtitle"><?= htmlspecialchars(($authUser['designation'] ?? 'Staff') . ' • ' . ($authUser['department_name'] ?? 'Digital') . ' • ' . ($authUser['team_name'] ?? 'Team')) ?></span>
+                            <?php
+                                $heroDesig = trim($authUser['designation'] ?? 'Staff');
+                                $heroDept = trim($authUser['department_name'] ?? 'Digital');
+                                $heroParts = array_filter([$heroDesig, (strtolower($heroDept) !== strtolower($heroDesig)) ? $heroDept : '']);
+                            ?>
+                            <span id="hero-emp-meta" class="hero-meta-subtitle"><?= htmlspecialchars(implode(' • ', $heroParts)) ?></span>
                         </div>
                         <div class="shift-meta-chips-row">
-                            <span class="shift-chip shift-chip-punch">
-                                🕒 In: <strong id="hero-checkin-time" style="color: #0284c7;">--:--</strong> • Out: <strong id="hero-checkout-time" style="color: #ea580c;">--:--</strong>
-                            </span>
-                            <span id="hero-roster-pill" class="shift-chip" style="display: none; background: rgba(168, 85, 247, 0.12); color: #c084fc; border-color: rgba(168, 85, 247, 0.25);">
-                                📅 Shift: <span id="hero-roster-shift-text">--</span>
+                            <span id="hero-punch-chip" class="shift-chip shift-chip-punch">
+                                In: <strong id="hero-checkin-time" style="color: #0284c7;">--:--</strong> • Out: <strong id="hero-checkout-time" style="color: #ea580c;">--:--</strong>
                             </span>
                             <span id="hero-late-pill" class="shift-chip" style="display: none;"></span>
-                            <span id="employee-sheet-lock-badge" class="badge-lock unlocked">🔓 Active</span>
                             <span id="employee-sub-hod-check-badge" class="badge" style="display: none;"></span>
                             <span id="employee-hod-check-badge" class="badge" style="display: none;"></span>
                         </div>
@@ -64,8 +65,9 @@
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
                             <span>Check Out</span>
                         </button>
-                        <button type="button" id="btn-employee-print-sheet" class="btn btn-primary" onclick="triggerPrintSheet()">
-                            🖨️ Print Sheet
+                        <button type="button" id="btn-employee-print-sheet" class="btn btn-outline" onclick="triggerPrintSheet()" style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700;">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                            <span>Print</span>
                         </button>
                     </div>
                 </div>
@@ -237,10 +239,9 @@
 
                 <!-- EMPLOYEE REGULAR HEADER -->
                 <div class="employee-only">
-                    <div class="card-header-flex">
+                    <div class="card-header-flex" style="align-items: center;">
                         <div class="card-title-group">
-                            <h3 id="worksheet-title-heading">Hourly Work Log Sheet</h3>
-                            <p id="worksheet-title-desc">Record your work batches, content types, departments, and links.</p>
+                            <h3 id="worksheet-title-heading" style="margin: 0;">Hourly Work Log Sheet</h3>
                         </div>
 
                         <div class="controls-group">
@@ -248,21 +249,15 @@
                                 <button type="button" class="btn btn-outline" style="padding: 6px 10px; font-size: 12px;" onclick="goToPrevDay()" title="Previous Day (←)">◀</button>
                                 <input type="date" class="input-control worksheet-date-input" value="<?= $wsInitDate ?>" style="padding: 6px 10px;" onchange="changeWorksheetDate(this.value)">
                                 <button type="button" class="btn btn-outline" style="padding: 6px 10px; font-size: 12px;" onclick="goToNextDay()" title="Next Day (→)">▶</button>
-                                <button type="button" class="btn btn-outline" style="padding: 6px 10px; font-size: 11.5px;" onclick="goToToday()" title="Jump to Today">Today</button>
                             </div>
-                            <button type="button" id="btn-add-row" class="btn btn-outline" onclick="addNewRowBelow()">
-                                ➕ Add Row
-                            </button>
-                            <button type="button" id="btn-add-break" class="btn btn-outline ws-btn-break" onclick="toggleBreakPresetMenu(this, event)" title="Log a prayer, lunch, tea, or downtime break (excluded from work output counts)">
-                                + Break
-                            </button>
                             <?php if (in_array($authUser['role'] ?? '', ['admin', 'super_admin', 'hod'])): ?>
                             <button type="button" class="btn btn-outline" style="padding: 6px 12px; font-size: 12px;" onclick="openTrackingOptionsModal()" title="Customize Content Types & Tracking Departments">
                                 ⚙️ Options
                             </button>
                             <?php endif; ?>
-                            <button type="button" class="btn btn-primary" onclick="saveCurrentWorksheet(true)">
-                                💾 Save Sheet
+                            <button type="button" class="btn btn-primary" onclick="saveCurrentWorksheet(true)" style="display: inline-flex; align-items: center; gap: 6px;">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                                <span>Save Sheet</span>
                             </button>
                         </div>
                     </div>

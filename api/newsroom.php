@@ -37,23 +37,24 @@ $userDesignation = strtolower($currentUserObj['designation'] ?? '');
 $isAdmin = in_array($currentUserRole, ['super_admin', 'admin', 'manager']);
 $isDigital = (stripos($userDeptName, 'digital') !== false);
 $isNews = (stripos($userDeptName, 'news') !== false);
+$hasNewsDispatchPerm = !empty($currentUserObj['can_dispatch_newsroom']);
 $canManageDigital = ($isAdmin || $isDigital);
 $isDigitalHod = ($isDigital && (
     in_array($currentUserRole, ['hod', 'deputy_hod'], true) ||
     stripos($userDesignation, 'hod') !== false ||
     stripos($userDesignation, 'head') !== false
 ));
-$canAddLinksOnce = ($isAdmin || $isDigital || $isNews);
+$canAddLinksOnce = ($isAdmin || $isDigital || $isNews || $hasNewsDispatchPerm);
 $canUpdateExistingLinks = ($isAdmin || $isDigitalHod);
 
 $isElevated = ($isAdmin || $currentUserRole === 'hod' || stripos($userDesignation, 'director') !== false || stripos($userDesignation, 'hod') !== false || stripos($userDesignation, 'head') !== false);
-$isPureDigital = ($isDigital && !$isNews && !in_array($currentUserRole, ['super_admin', 'admin']));
-$canDispatchNews = !$isPureDigital && ($isNews || in_array($currentUserRole, ['super_admin', 'admin']));
+$isPureDigital = ($isDigital && !$isNews && !$hasNewsDispatchPerm && !in_array($currentUserRole, ['super_admin', 'admin']));
+$canDispatchNews = $hasNewsDispatchPerm || (!$isPureDigital && ($isNews || in_array($currentUserRole, ['super_admin', 'admin'])));
 
-// Restrict access: strictly News Room, Digital Media, and Admins (Programming cannot access)
-if (!$isAdmin && !$isDigital && !$isNews) {
+// Restrict access: strictly News Room, Digital Media, explicit Dispatch Newsroom permission, or Admins
+if (!$isAdmin && !$isDigital && !$isNews && !$hasNewsDispatchPerm) {
     http_response_code(403);
-    echo json_encode(['success' => false, 'message' => 'Access Denied: News Handover is restricted to News Room and Digital teams.']);
+    echo json_encode(['success' => false, 'message' => 'Access Denied: News Handover is restricted to authorized News Room and Digital staff.']);
     exit;
 }
 
@@ -814,7 +815,7 @@ switch ($action) {
             FROM employees e
             LEFT JOIN departments d ON e.department_id = d.id
             WHERE e.is_active = 1 
-              AND (d.name LIKE '%News%' OR e.role IN ('admin', 'super_admin'))
+              AND (d.name LIKE '%News%' OR COALESCE(e.can_dispatch_newsroom, 0) = 1 OR e.role IN ('admin', 'super_admin'))
             ORDER BY e.name ASC
         ");
         $senders = $stmtSenders->fetchAll();

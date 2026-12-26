@@ -24,8 +24,9 @@ $isHod = in_array($userRole, ['hod', 'deputy_hod'], true);
 $isProgramming = (stripos($deptName, 'prog') !== false);
 $isDigital = (stripos($deptName, 'digit') !== false);
 $isHr = (stripos($deptName, 'hr') !== false || !empty($currentUser['can_manage_hr']));
+$hasDocsPerm = !empty($currentUser['can_manage_documentaries']);
 
-$canAccess = $isSuperAdmin || $isHod || $isProgramming || $isDigital || $isHr;
+$canAccess = $isSuperAdmin || $isHod || $isProgramming || $isDigital || $isHr || $hasDocsPerm;
 if (!$canAccess && !empty($currentUserId)) {
     // Default allowed for logged in staff of DP TV
     $canAccess = true;
@@ -169,12 +170,12 @@ switch ($action) {
         break;
 
     case 'save':
-        // Digital employees can only add links, cannot file documentaries
-        if ($isDigital && !$isSuperAdmin && !$isProgramming) {
+        // Digital employees can only add links unless explicitly granted File Documentaries permission
+        if ($isDigital && !$isSuperAdmin && !$isProgramming && !$hasDocsPerm) {
             http_response_code(403);
             echo json_encode([
                 'success' => false, 
-                'message' => 'Digital department members can only update social broadcast links. Documentary filing is restricted to Programming Desk.'
+                'message' => 'Digital department members can only update social broadcast links. Documentary filing requires Programming or File Documentaries access.'
             ]);
             exit;
         }

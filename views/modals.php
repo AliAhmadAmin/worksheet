@@ -1928,6 +1928,49 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                 </div>
                             </label>
                         </div>
+
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin: 16px 0 8px; padding-top: 12px; border-top: 1px solid var(--border-color);">
+                            <span class="shift-field-label" style="margin: 0;">Media &amp; Handover Desks</span>
+                            <span style="font-size: 11px; color: var(--text-muted);">Per-user broadcast desk access</span>
+                        </div>
+
+                        <div class="perm-cards-grid">
+                            <!-- Media 1: Dispatch Programming -->
+                            <label class="perm-checkbox-card">
+                                <input type="checkbox" id="perm-can-dispatch-programming">
+                                <div>
+                                    <strong>Dispatch Programming</strong>
+                                    <span>Access Programming Handover and dispatch content to Digital.</span>
+                                </div>
+                            </label>
+
+                            <!-- Media 2: Dispatch Newsroom -->
+                            <label class="perm-checkbox-card">
+                                <input type="checkbox" id="perm-can-dispatch-newsroom">
+                                <div>
+                                    <strong>Dispatch Newsroom</strong>
+                                    <span>Access Newsroom Handover and dispatch breaking/bulletin stories.</span>
+                                </div>
+                            </label>
+
+                            <!-- Media 3: File Documentaries -->
+                            <label class="perm-checkbox-card">
+                                <input type="checkbox" id="perm-can-manage-documentaries">
+                                <div>
+                                    <strong>File Documentaries</strong>
+                                    <span>Access Documentaries Desk and submit or update documentary entries.</span>
+                                </div>
+                            </label>
+
+                            <!-- Media 4: Fresh Programs Desk -->
+                            <label class="perm-checkbox-card">
+                                <input type="checkbox" id="perm-can-access-fresh-programs">
+                                <div>
+                                    <strong>Fresh Programs Desk</strong>
+                                    <span>Access Fresh Programs production pipeline regardless of department.</span>
+                                </div>
+                            </label>
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer perm-modal-footer">

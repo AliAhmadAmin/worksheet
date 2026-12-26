@@ -11,7 +11,8 @@ $isGlobalAdminNr = in_array($userRoleNr, ['super_admin', 'admin']);
 $isHrMemberNr = ($userRoleNr === 'hr' || stripos($deptNameNr, 'hr') !== false || !empty($authUser['can_manage_hr']));
 $isNewsMemberNr = (stripos($deptNameNr, 'news') !== false);
 $isDigitalMemberNr = (stripos($deptNameNr, 'digital') !== false);
-$canAccessNewsroom = $isGlobalAdminNr || $isHrMemberNr || $isNewsMemberNr || $isDigitalMemberNr;
+$hasNewsDispatchPerm = !empty($authUser['can_dispatch_newsroom']);
+$canAccessNewsroom = $isGlobalAdminNr || $isHrMemberNr || $isNewsMemberNr || $isDigitalMemberNr || $hasNewsDispatchPerm;
 
 if (!$canAccessNewsroom) {
     header('Location: index.php');

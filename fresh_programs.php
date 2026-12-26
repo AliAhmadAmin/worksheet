@@ -27,7 +27,8 @@ if (preg_match('/anchor|producer|host|director|researcher|script|editor/i', $des
     $isDeptAllowedPg = true;
 }
 
-$canAccess = $isGlobalAdminPg || $isHrMemberPg || $isHodPg || $isDeptAllowedPg;
+$hasFreshProgPerm = !empty($authUser['can_access_fresh_programs']) || !empty($authUser['can_dispatch_programming']);
+$canAccess = $isGlobalAdminPg || $isHrMemberPg || $isHodPg || $isDeptAllowedPg || $hasFreshProgPerm;
 
 // Also allow any staff member explicitly assigned as Anchor, Producer, or Digital Editor on a program
 if (!$canAccess && $userIdPg > 0) {

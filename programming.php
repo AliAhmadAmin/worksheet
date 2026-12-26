@@ -11,7 +11,8 @@ $isGlobalAdminPg = in_array($userRolePg, ['super_admin', 'admin']);
 $isHrMemberPg = ($userRolePg === 'hr' || stripos($deptNamePg, 'hr') !== false || !empty($authUser['can_manage_hr']));
 $isProgMemberPg = (stripos($deptNamePg, 'prog') !== false);
 $isDigitalMemberPg = (stripos($deptNamePg, 'digital') !== false);
-$canAccessProgramming = $isGlobalAdminPg || $isHrMemberPg || $isProgMemberPg || $isDigitalMemberPg;
+$hasProgDispatchPerm = !empty($authUser['can_dispatch_programming']);
+$canAccessProgramming = $isGlobalAdminPg || $isHrMemberPg || $isProgMemberPg || $isDigitalMemberPg || $hasProgDispatchPerm;
 
 if (!$canAccessProgramming) {
     header('Location: index.php');

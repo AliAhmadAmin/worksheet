@@ -95,16 +95,23 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
         $isItAdminRole = ($userRole === 'it_admin');
         $isHrRole = !$isItAdminRole && ($userRole === 'hr' || (stripos($userDept, 'hr') !== false && $userRole !== 'hod') || ($userRole === 'hod' && stripos($userDept, 'hr') !== false));
         $canSwitchPortals = $isGlobalAdmin;
-        $isNewsDept = (stripos($userDept, 'news') !== false || stripos($userParentDept, 'news') !== false);
-        $isProgDept = (stripos($userDept, 'prog') !== false || stripos($userParentDept, 'prog') !== false);
-        $isDigitalDept = (stripos($userDept, 'digital') !== false || (!$isNewsDept && !$isProgDept && !$isHrRole));
+        $isNewsDept = (stripos($userDept, 'news') !== false);
+        $isProgDept = (stripos($userDept, 'prog') !== false);
+        $isDigitalDept = (stripos($userDept, 'digital') !== false || stripos($userParentDept, 'digital') !== false);
+        $userDesigNav = strtolower($authUser['designation'] ?? '');
 
-        // Access permissions:
-        // - News Handover: visible to News Room, Digital Media, HR, or Global Admin (Programming cannot see)
-        $canViewNewsHandover = $isGlobalAdmin || $isHrRole || ($isNewsDept && !$isProgDept) || $isDigitalDept;
+        $hasProgDispatchPerm = !empty($authUser['can_dispatch_programming']);
+        $hasNewsDispatchPerm = !empty($authUser['can_dispatch_newsroom']);
+        $hasDocsPerm = !empty($authUser['can_manage_documentaries']);
+        $hasFreshProgPerm = !empty($authUser['can_access_fresh_programs']) || $hasProgDispatchPerm;
 
-        // - Program Handover: visible to Programming, Digital Media, HR, or Global Admin (News Room cannot see)
-        $canViewProgHandover = $isGlobalAdmin || $isHrRole || ($isProgDept && !$isNewsDept) || $isDigitalDept;
+        // Access permissions (department defaults + explicit per-user Media & Handover desk flags):
+        $canViewNewsHandover = $isGlobalAdmin || $isHrRole || $isNewsDept || $isDigitalDept || $hasNewsDispatchPerm;
+        $canViewProgHandover = $isGlobalAdmin || $isHrRole || $isProgDept || $isDigitalDept || $hasProgDispatchPerm;
+        $canViewDocsDesk = $isGlobalAdmin || $isHrRole || $isProgDept || $isDigitalDept || $hasDocsPerm || in_array($userRole, ['hod', 'deputy_hod'], true);
+        $canViewFreshPrograms = $isGlobalAdmin || $isHrRole || $isProgDept || $isDigitalDept || $isNewsDept || $hasFreshProgPerm || in_array($userRole, ['hod', 'deputy_hod'], true)
+            || preg_match('/production|creative|archive|studio|camera|broadcast|transmission|edit|content/i', $userDept . ' ' . $userParentDept)
+            || preg_match('/anchor|producer|host|director|researcher|script|editor/i', $userDesigNav);
         $canViewManagement = $isGlobalAdmin || $isHrRole || in_array($userRole, ['hod', 'deputy_hod']) || !empty($authUser['can_view_reports']) || !empty($authUser['can_view_attendance']) || !empty($authUser['can_manage_employees']);
         $isHodNav = in_array($userRole, ['hod', 'deputy_hod']);
         $userRequiresWorksheet = !isset($authUser['requires_worksheet']) || ((int)$authUser['requires_worksheet'] === 1);
@@ -275,16 +282,20 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
                 <span id="pending-programming-badge" class="nav-badge badge-warning" style="display: none; background: #d97706; color: #fff;">0</span>
             </a>
             <?php endif; ?>
+            <?php if ($canViewFreshPrograms): ?>
             <a href="fresh_programs.php" class="nav-btn <?= ($activeNavPage === 'fresh_programs') ? 'active' : '' ?>" data-tab="tab-fresh-programs" data-route="fresh_programs">
                 <span class="nav-icon">🎬</span>
                 <span class="nav-label">Fresh Programs</span>
                 <span class="nav-badge pending-fresh-programs-badge" style="display: none; background: #059669; color: #fff;">0</span>
             </a>
+            <?php endif; ?>
+            <?php if ($canViewDocsDesk): ?>
             <a href="documentaries.php" class="nav-btn <?= ($activeNavPage === 'documentaries') ? 'active' : '' ?>" data-tab="tab-documentaries" data-route="documentaries">
                 <span class="nav-icon">📽️</span>
                 <span class="nav-label">Documentaries</span>
                 <span class="nav-badge pending-documentaries-badge" style="display: none; background: #6366f1; color: #fff;">0</span>
             </a>
+            <?php endif; ?>
         </div>
 
         <!-- People & Services Category -->
@@ -383,10 +394,24 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
                 <span id="pending-task-badge" class="nav-badge" style="display: none;">0</span>
             </a>
             <?php if ($canViewProgHandover): ?>
-            <a href="programming.php" class="nav-btn" data-tab="tab-programming" data-route="programming">
+            <a href="programming.php" class="nav-btn <?= ($activeNavPage === 'programming') ? 'active' : '' ?>" data-tab="tab-programming" data-route="programming">
                 <span class="nav-icon">📡</span>
                 <span class="nav-label">Programming</span>
                 <span id="pending-programming-badge" class="nav-badge badge-warning" style="display: none; background: #d97706; color: #fff;">0</span>
+            </a>
+            <?php endif; ?>
+            <?php if ($canViewFreshPrograms): ?>
+            <a href="fresh_programs.php" class="nav-btn <?= ($activeNavPage === 'fresh_programs') ? 'active' : '' ?>" data-tab="tab-fresh-programs" data-route="fresh_programs">
+                <span class="nav-icon">🎬</span>
+                <span class="nav-label">Fresh Programs</span>
+                <span class="nav-badge pending-fresh-programs-badge" style="display: none; background: #059669; color: #fff;">0</span>
+            </a>
+            <?php endif; ?>
+            <?php if ($canViewDocsDesk): ?>
+            <a href="documentaries.php" class="nav-btn <?= ($activeNavPage === 'documentaries') ? 'active' : '' ?>" data-tab="tab-documentaries" data-route="documentaries">
+                <span class="nav-icon">📽️</span>
+                <span class="nav-label">Documentaries</span>
+                <span class="nav-badge pending-documentaries-badge" style="display: none; background: #6366f1; color: #fff;">0</span>
             </a>
             <?php endif; ?>
         </div>
@@ -463,11 +488,13 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
                 <span class="nav-icon" id="main-nav-tab-icon">📝</span>
                 <span class="nav-label" id="main-nav-tab-label">WorkSheets</span>
             </a>
+            <?php if ($canViewProgHandover): ?>
             <a href="programming.php" class="nav-btn <?= ($activeNavPage === 'programming') ? 'active' : '' ?>" data-tab="tab-programming" data-route="programming">
                 <span class="nav-icon">📡</span>
                 <span class="nav-label">Dispatch Programming</span>
                 <span id="pending-programming-badge" class="nav-badge badge-warning" style="display: none; background: #d97706; color: #fff;">0</span>
             </a>
+            <?php endif; ?>
             <?php else: ?>
             <?php if ($canSeeWorksheetNav): ?>
             <a href="index.php" class="nav-btn <?= ($activeNavPage === 'worksheet') ? 'active' : '' ?>" data-tab="tab-worksheet" data-route="worksheet">
@@ -475,11 +502,13 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
                 <span class="nav-label" id="main-nav-tab-label">WorkSheets</span>
             </a>
             <?php endif; ?>
+            <?php if ($canViewProgHandover): ?>
             <a href="programming.php" class="nav-btn <?= ($activeNavPage === 'programming') ? 'active' : '' ?>" data-tab="tab-programming" data-route="programming">
                 <span class="nav-icon">📡</span>
                 <span class="nav-label">Dispatch Programming</span>
                 <span id="pending-programming-badge" class="nav-badge badge-warning" style="display: none; background: #d97706; color: #fff;">0</span>
             </a>
+            <?php endif; ?>
             <?php endif; ?>
             <a href="tasks.php" class="nav-btn <?= ($activeNavPage === 'tasks') ? 'active' : '' ?>" data-tab="tab-tasks" data-route="tasks">
                 <span class="nav-icon" id="tasks-nav-tab-icon">🎯</span>
@@ -487,22 +516,26 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
                 <span id="pending-task-badge" class="nav-badge" style="display: none;">0</span>
             </a>
             <?php if ($canViewNewsHandover): ?>
-            <a href="newsroom.php" class="nav-btn" data-tab="tab-newsroom" data-route="newsroom">
+            <a href="newsroom.php" class="nav-btn <?= ($activeNavPage === 'newsroom') ? 'active' : '' ?>" data-tab="tab-newsroom" data-route="newsroom">
                 <span class="nav-icon">📺</span>
                 <span class="nav-label">Newsroom</span>
                 <span id="pending-news-badge" class="nav-badge badge-warning" style="display: none; background: #dc2626; color: #fff;">0</span>
             </a>
             <?php endif; ?>
+            <?php if ($canViewFreshPrograms): ?>
             <a href="fresh_programs.php" class="nav-btn <?= ($activeNavPage === 'fresh_programs') ? 'active' : '' ?>" data-tab="tab-fresh-programs" data-route="fresh_programs">
                 <span class="nav-icon">🎬</span>
                 <span class="nav-label">Fresh Programs</span>
                 <span class="nav-badge pending-fresh-programs-badge" style="display: none; background: #059669; color: #fff;">0</span>
             </a>
+            <?php endif; ?>
+            <?php if ($canViewDocsDesk): ?>
             <a href="documentaries.php" class="nav-btn <?= ($activeNavPage === 'documentaries') ? 'active' : '' ?>" data-tab="tab-documentaries" data-route="documentaries">
                 <span class="nav-icon">📽️</span>
                 <span class="nav-label">Documentaries</span>
                 <span class="nav-badge pending-documentaries-badge" style="display: none; background: #6366f1; color: #fff;">0</span>
             </a>
+            <?php endif; ?>
         </div>
 
         <!-- People & Services Category -->

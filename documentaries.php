@@ -11,7 +11,8 @@ $isGlobalAdminDoc = in_array($userRoleDoc, ['super_admin', 'admin', 'manager'], 
 $isHrMemberDoc = ($userRoleDoc === 'hr' || stripos($deptNameDoc, 'hr') !== false || !empty($authUser['can_manage_hr']));
 $isDigitalMemberDoc = (stripos($deptNameDoc, 'digital') !== false);
 $isProgMemberDoc = (stripos($deptNameDoc, 'prog') !== false);
-$canAccess = $isGlobalAdminDoc || $isHrMemberDoc || $isDigitalMemberDoc || $isProgMemberDoc || in_array($userRoleDoc, ['hod', 'deputy_hod'], true);
+$hasDocsPerm = !empty($authUser['can_manage_documentaries']);
+$canAccess = $isGlobalAdminDoc || $isHrMemberDoc || $isDigitalMemberDoc || $isProgMemberDoc || $hasDocsPerm || in_array($userRoleDoc, ['hod', 'deputy_hod'], true);
 
 if (!$canAccess) {
     header('Location: index.php');
@@ -19,11 +20,11 @@ if (!$canAccess) {
 }
 
 $currentPage = 'documentaries';
-$currentPortal = ($isProgMemberDoc && !$isDigitalMemberDoc) ? 'programming' : 'digital';
+$currentPortal = (($isProgMemberDoc || $hasDocsPerm) && !$isDigitalMemberDoc) ? 'programming' : 'digital';
 
-$canFileDocumentary = $isGlobalAdminDoc || $isProgMemberDoc || ($userRoleDoc === 'hod' && !$isDigitalMemberDoc);
+$canFileDocumentary = $isGlobalAdminDoc || $isProgMemberDoc || $hasDocsPerm || ($userRoleDoc === 'hod' && !$isDigitalMemberDoc);
 $canSelectProducer = $isGlobalAdminDoc;
-$isDigitalOnly = $isDigitalMemberDoc && !$isGlobalAdminDoc && !$isProgMemberDoc;
+$isDigitalOnly = $isDigitalMemberDoc && !$isGlobalAdminDoc && !$isProgMemberDoc && !$hasDocsPerm;
 
 $pageScripts = ['assets/js/documentaries.js'];
 

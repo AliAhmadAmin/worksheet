@@ -922,31 +922,26 @@ function renderWorksheetHero(sheet, empData, data = null) {
         }
 
         if (empPrintBtn) {
+            const printSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>';
+            const lockSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
             if (!canBypassHodCheckEmp && blockPrint && !isHodChecked) {
-                empPrintBtn.innerHTML = '🔒 Print Sheet';
+                empPrintBtn.innerHTML = `${lockSvg}<span>Print</span>`;
                 empPrintBtn.className = 'btn btn-outline';
-                empPrintBtn.style.opacity = '0.85';
+                empPrintBtn.style.opacity = '0.75';
                 empPrintBtn.title = 'Print Restricted: Your worksheet must be verified and marked checked by your HOD before printing.';
             } else {
-                empPrintBtn.innerHTML = '🖨️ Print Sheet';
-                empPrintBtn.className = 'btn btn-primary';
+                empPrintBtn.innerHTML = `${printSvg}<span>Print</span>`;
+                empPrintBtn.className = 'btn btn-outline';
                 empPrintBtn.style.opacity = '1';
                 empPrintBtn.title = 'Print official hourly worksheet';
             }
         }
 
-        // Scheduled Shift from Duty Roster (Informational only: timer starts ONLY upon actual check-in)
+        // Scheduled Shift tooltip on In/Out punch chip (clean top bar, no extra pill clutter)
         const schedShift = data?.scheduled_shift || null;
-        const heroRosterPill = document.getElementById('hero-roster-pill');
-        const heroRosterShiftText = document.getElementById('hero-roster-shift-text');
-        if (heroRosterPill && heroRosterShiftText) {
-            if (schedShift) {
-                heroRosterPill.style.display = 'inline-flex';
-                heroRosterShiftText.textContent = schedShift;
-                heroRosterPill.title = `Your scheduled shift is ${schedShift}. Duty timer starts when you actually punch in.`;
-            } else {
-                heroRosterPill.style.display = 'none';
-            }
+        const heroPunchChip = document.getElementById('hero-punch-chip');
+        if (heroPunchChip) {
+            heroPunchChip.title = schedShift ? `Scheduled Shift: ${schedShift}` : 'Today\'s Check-In and Check-Out times';
         }
 
         // Date status calculation
@@ -1132,11 +1127,12 @@ function updateLockBadge(isLocked, canEdit) {
         } else {
             btnSave.disabled = false;
             btnSave.style.display = '';
+            const saveSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>';
             if (isLocked && AppState.currentUser?.role !== 'admin' && AppState.currentUser?.role !== 'super_admin') {
-                btnSave.innerHTML = '💾 Save Links / Sheet';
+                btnSave.innerHTML = `${saveSvg}<span>Save Links</span>`;
                 btnSave.title = 'Save your added links/updates to this locked sheet';
             } else {
-                btnSave.innerHTML = '💾 Save Sheet';
+                btnSave.innerHTML = `${saveSvg}<span>Save Sheet</span>`;
                 btnSave.title = 'Save all entries';
             }
         }
@@ -1149,18 +1145,16 @@ function updateLockBadge(isLocked, canEdit) {
 
     const syncAddButtons = (btn, defaultTitle) => {
         if (!btn) return;
-        if (isReadOnlyInspection) {
+        if (isReadOnlyInspection || !canEdit) {
             btn.disabled = true;
             btn.style.display = 'none';
-            btn.title = "Inspection mode is read-only. Adding new rows is disabled.";
+            btn.title = isReadOnlyInspection
+                ? "Inspection mode is read-only. Adding new rows is disabled."
+                : "Worksheet is locked after checkout.";
         } else {
             btn.style.display = '';
-            btn.disabled = !canEdit;
-            if (!canEdit && isLocked) {
-                btn.title = "Worksheet is locked after checkout. Adding new rows is disabled.";
-            } else {
-                btn.title = defaultTitle;
-            }
+            btn.disabled = false;
+            btn.title = defaultTitle;
         }
     };
 
@@ -1241,19 +1235,42 @@ function getSuggestedNextTimeSlot() {
     const prevSlot = timeInput.value.trim();
     const match = prevSlot.match(/^(\d{1,2}(?::\d{1,2})?)\s*(AM|PM)?\s*(?:to|-)\s*(\d{1,2}(?::\d{1,2})?)\s*(AM|PM)?$/i);
     if (match) {
-        let eTime = match[3];
-        const sAmpm = (match[2] || 'PM').toUpperCase();
-        const eAmpm = (match[4] || sAmpm || 'PM').toUpperCase();
-
+        const sTime = match[1];
+        const eTime = match[3];
+        const sHour = parseInt(sTime.split(':')[0], 10);
         const parts = eTime.split(':');
         let h = parseInt(parts[0], 10);
-        let m = parts[1] || '00';
+        const m = parts[1] || '00';
+
+        // Accurately infer meridiem when previous slot omitted AM/PM (e.g. "10:18 to 11:18")
+        let inferredStartAmpm = null;
+        const ciRaw = AppState.currentSheet?.check_in_time || '';
+        const ci24 = ciRaw.match(/^(\d{1,2}):(\d{2})/);
+        if (!match[2] && !match[4]) {
+            if (ci24 && !/am|pm/i.test(ciRaw)) {
+                const ciH = parseInt(ci24[1], 10);
+                inferredStartAmpm = ciH >= 12 ? 'PM' : 'AM';
+            } else {
+                inferredStartAmpm = (sHour >= 7 && sHour <= 11) ? 'AM' : 'PM';
+            }
+        }
+
+        const sAmpm = (match[2] || inferredStartAmpm || 'PM').toUpperCase();
+        let eAmpm;
+        if (match[4]) {
+            eAmpm = match[4].toUpperCase();
+        } else if (match[2]) {
+            eAmpm = (sHour < 12 && h === 12) ? (sAmpm === 'AM' ? 'PM' : 'AM') : sAmpm;
+        } else {
+            // No AM/PM on either side: flip across 12 (e.g. 11:57 AM -> 12:57 PM)
+            eAmpm = (sHour < 12 && h === 12) ? (sAmpm === 'AM' ? 'PM' : 'AM') : sAmpm;
+        }
+
         if (!isNaN(h)) {
             let nextH = h + 1;
             let nextAmpm = eAmpm;
             if (nextH === 12) {
-                if (eAmpm === 'AM') nextAmpm = 'PM';
-                else if (eAmpm === 'PM') nextAmpm = 'AM';
+                nextAmpm = (eAmpm === 'AM') ? 'PM' : 'AM';
             } else if (nextH > 12) {
                 nextH = 1;
             }

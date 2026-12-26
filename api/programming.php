@@ -37,23 +37,24 @@ $userDesignation = strtolower($currentUserObj['designation'] ?? '');
 $isAdmin = in_array($currentUserRole, ['super_admin', 'admin', 'manager']);
 $isDigital = (stripos($userDeptName, 'digital') !== false);
 $isProg = (stripos($userDeptName, 'prog') !== false);
+$hasProgDispatchPerm = !empty($currentUserObj['can_dispatch_programming']);
 $canManageDigital = ($isAdmin || $isDigital);
 $isDigitalHod = ($isDigital && (
     in_array($currentUserRole, ['hod', 'deputy_hod'], true) ||
     stripos($userDesignation, 'hod') !== false ||
     stripos($userDesignation, 'head') !== false
 ));
-$canAddLinksOnce = ($isAdmin || $isDigital || $isProg);
+$canAddLinksOnce = ($isAdmin || $isDigital || $isProg || $hasProgDispatchPerm);
 $canUpdateExistingLinks = ($isAdmin || $isDigitalHod);
 
 $isElevated = ($isAdmin || $currentUserRole === 'hod' || stripos($userDesignation, 'director') !== false || stripos($userDesignation, 'hod') !== false || stripos($userDesignation, 'head') !== false);
-$isPureDigital = ($isDigital && !$isProg && !in_array($currentUserRole, ['super_admin', 'admin']));
-$canDispatchProg = !$isPureDigital && ($isProg || in_array($currentUserRole, ['super_admin', 'admin']));
+$isPureDigital = ($isDigital && !$isProg && !$hasProgDispatchPerm && !in_array($currentUserRole, ['super_admin', 'admin']));
+$canDispatchProg = $hasProgDispatchPerm || (!$isPureDigital && ($isProg || in_array($currentUserRole, ['super_admin', 'admin'])));
 
-// Restrict access: strictly Programming, Digital Media, and Admins
-if (!$isAdmin && !$isDigital && !$isProg) {
+// Restrict access: strictly Programming, Digital Media, explicit Dispatch Programming permission, or Admins
+if (!$isAdmin && !$isDigital && !$isProg && !$hasProgDispatchPerm) {
     http_response_code(403);
-    echo json_encode(['success' => false, 'message' => 'Access Denied: Programming Handover is restricted to Programming and Digital teams.']);
+    echo json_encode(['success' => false, 'message' => 'Access Denied: Programming Handover is restricted to authorized Programming and Digital staff.']);
     exit;
 }
 
@@ -808,7 +809,7 @@ switch ($action) {
             FROM employees e
             LEFT JOIN departments d ON e.department_id = d.id
             WHERE e.is_active = 1 
-              AND (d.name LIKE '%Programming%' OR d.name LIKE '%Archive%' OR e.role IN ('admin', 'super_admin'))
+              AND (d.name LIKE '%Programming%' OR d.name LIKE '%Archive%' OR COALESCE(e.can_dispatch_programming, 0) = 1 OR e.role IN ('admin', 'super_admin'))
             ORDER BY e.name ASC
         ");
         $senders = $stmtSenders->fetchAll();
