@@ -60,49 +60,47 @@ try {
 
     $badges = [];
 
-    // 1. Newsroom Pending Queue (scoped to own dispatches for individual senders)
+    $pendingDispatchCountSql = function (string $table) use ($pdo, $canViewAllHandovers, $currentUserId) {
+        $whereScope = $canViewAllHandovers ? '' : ' AND sender_id = ?';
+        $sql = "
+            SELECT COALESCE(SUM(CASE
+                WHEN (
+                    ((channel != 'Pakistan Today' AND (moved_to_pt = 0 OR moved_to_pt IS NULL))
+                     AND (dp_status IS NULL OR dp_status = '' OR dp_status = 'Pending')
+                     AND COALESCE(dp_status, '') NOT IN ('In Progress', 'Scheduled', 'Published', 'Published on PT', 'Move to PT', 'Correction', 'Violation', 'Expire', 'Rejected'))
+                    OR
+                    ((channel = 'Pakistan Today' OR channel = 'All Channels' OR channel = 'Both' OR moved_to_pt = 1)
+                     AND (pt_status IS NULL OR pt_status = '' OR pt_status = 'Pending')
+                     AND COALESCE(pt_status, '') NOT IN ('In Progress', 'Scheduled', 'Published', 'Move to PT', 'Correction', 'Violation', 'Expire', 'Rejected'))
+                )
+                AND COALESCE(dp_status, '') != 'Published'
+                AND COALESCE(pt_status, '') != 'Published'
+                AND COALESCE(dp_status, '') != 'Published on PT'
+                THEN 1 ELSE 0 END), 0)
+            FROM {$table}
+            WHERE 1=1{$whereScope}
+        ";
+        if ($canViewAllHandovers) {
+            return (int)$pdo->query($sql)->fetchColumn();
+        }
+        $st = $pdo->prepare($sql);
+        $st->execute([$currentUserId]);
+        return (int)$st->fetchColumn();
+    };
+
+    // 1. Newsroom Pending Queue (matches exact pending_count formula in api/newsroom.php)
     if ($wants('newsroom')) {
         try {
-            if ($canViewAllHandovers) {
-                $badges['newsroom'] = (int)$pdo->query("
-                    SELECT COUNT(*) FROM newsroom_dispatches
-                    WHERE COALESCE(dp_status, 'Pending') NOT IN ('Published', 'Published on PT', 'Expire', 'Rejected', 'N/A')
-                      AND COALESCE(pt_status, 'Pending') NOT IN ('Published', 'Expire', 'Rejected', 'N/A')
-                ")->fetchColumn();
-            } else {
-                $stNr = $pdo->prepare("
-                    SELECT COUNT(*) FROM newsroom_dispatches
-                    WHERE sender_id = ?
-                      AND COALESCE(dp_status, 'Pending') NOT IN ('Published', 'Published on PT', 'Expire', 'Rejected', 'N/A')
-                      AND COALESCE(pt_status, 'Pending') NOT IN ('Published', 'Expire', 'Rejected', 'N/A')
-                ");
-                $stNr->execute([$currentUserId]);
-                $badges['newsroom'] = (int)$stNr->fetchColumn();
-            }
+            $badges['newsroom'] = $pendingDispatchCountSql('newsroom_dispatches');
         } catch (Throwable $e) {
             $badges['newsroom'] = 0;
         }
     }
 
-    // 2. Programming Pending Queue (scoped to own dispatches for individual senders)
+    // 2. Programming Pending Queue (matches exact pending_count formula in api/programming.php)
     if ($wants('programming')) {
         try {
-            if ($canViewAllHandovers) {
-                $badges['programming'] = (int)$pdo->query("
-                    SELECT COUNT(*) FROM programming_dispatches
-                    WHERE COALESCE(dp_status, 'Pending') NOT IN ('Published', 'Published on PT', 'Expire', 'Rejected', 'N/A')
-                      AND COALESCE(pt_status, 'Pending') NOT IN ('Published', 'Expire', 'Rejected', 'N/A')
-                ")->fetchColumn();
-            } else {
-                $stPr = $pdo->prepare("
-                    SELECT COUNT(*) FROM programming_dispatches
-                    WHERE sender_id = ?
-                      AND COALESCE(dp_status, 'Pending') NOT IN ('Published', 'Published on PT', 'Expire', 'Rejected', 'N/A')
-                      AND COALESCE(pt_status, 'Pending') NOT IN ('Published', 'Expire', 'Rejected', 'N/A')
-                ");
-                $stPr->execute([$currentUserId]);
-                $badges['programming'] = (int)$stPr->fetchColumn();
-            }
+            $badges['programming'] = $pendingDispatchCountSql('programming_dispatches');
         } catch (Throwable $e) {
             $badges['programming'] = 0;
         }
