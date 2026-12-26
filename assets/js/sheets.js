@@ -13,6 +13,96 @@ const defaultWorksheetColumns = [
     { id: 'c5', column_key: 'title', column_label: 'Work Description / Title', column_type: 'text', is_core: 1, is_visible: 1, sort_order: 5 }
 ];
 
+function formatApprovalDateTime(raw) {
+    if (!raw) return '';
+    const s = String(raw).trim();
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+    if (!m) return s;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const mon = months[Math.max(0, Math.min(11, parseInt(m[2], 10) - 1))];
+    const day = parseInt(m[3], 10);
+    const yr = m[1];
+    if (m[4] === undefined) return `${mon} ${day}, ${yr}`;
+    let hr = parseInt(m[4], 10);
+    const ampm = hr >= 12 ? 'PM' : 'AM';
+    hr = hr % 12 || 12;
+    return `${mon} ${day}, ${yr} · ${String(hr).padStart(2, '0')}:${m[5]} ${ampm}`;
+}
+
+function attachWsChipPopover(el, config) {
+    if (!el) return;
+    el.removeAttribute('title');
+    if (!config) {
+        el._wsPopConfig = null;
+        el.classList.remove('ws-chip-has-pop');
+        return;
+    }
+    el._wsPopConfig = config;
+    el.classList.add('ws-chip-has-pop');
+
+    if (el._wsPopBound) return;
+    el._wsPopBound = true;
+
+    const getPopoverEl = () => {
+        let pop = document.getElementById('ws-approval-popover');
+        if (!pop) {
+            pop = document.createElement('div');
+            pop.id = 'ws-approval-popover';
+            pop.className = 'ws-approval-popover';
+            document.body.appendChild(pop);
+        }
+        return pop;
+    };
+
+    const showPop = () => {
+        const cfg = el._wsPopConfig;
+        if (!cfg) return;
+        const pop = getPopoverEl();
+        const rowsHtml = (cfg.rows || []).filter(r => r && r.value).map(r => `
+            <div class="ws-ap-row">
+                <span class="ws-ap-lbl">${escapeHtml(r.label)}</span>
+                <span class="ws-ap-val">${escapeHtml(r.value)}</span>
+            </div>
+        `).join('');
+
+        pop.innerHTML = `
+            <div class="ws-ap-head">
+                <span class="ws-ap-dot" style="background: ${cfg.dot || '#10b981'};"></span>
+                <span>${escapeHtml(cfg.title || 'Status')}</span>
+            </div>
+            ${rowsHtml ? `<div class="ws-ap-meta">${rowsHtml}</div>` : ''}
+            ${cfg.note ? `<div class="ws-ap-note" style="${rowsHtml ? 'margin-top:6px;' : ''}">${escapeHtml(cfg.note)}</div>` : ''}
+        `;
+
+        pop.classList.remove('is-open');
+        pop.style.left = '-9999px';
+        pop.style.top = '-9999px';
+        pop.style.display = 'block';
+
+        const rect = el.getBoundingClientRect();
+        const popRect = pop.getBoundingClientRect();
+        let left = rect.left + (rect.width / 2) - (popRect.width / 2);
+        left = Math.max(12, Math.min(window.innerWidth - popRect.width - 12, left));
+        let top = rect.bottom + 8;
+        if (top + popRect.height > window.innerHeight - 12) {
+            top = rect.top - popRect.height - 8;
+        }
+        pop.style.left = `${Math.round(left)}px`;
+        pop.style.top = `${Math.round(top)}px`;
+        requestAnimationFrame(() => pop.classList.add('is-open'));
+    };
+
+    const hidePop = () => {
+        const pop = document.getElementById('ws-approval-popover');
+        if (pop) pop.classList.remove('is-open');
+    };
+
+    el.addEventListener('mouseenter', showPop);
+    el.addEventListener('mouseleave', hidePop);
+    el.addEventListener('focus', showPop);
+    el.addEventListener('blur', hidePop);
+}
+
 function getVisibleWorksheetColumns() {
     if (AppState.worksheetColumns && Array.isArray(AppState.worksheetColumns) && AppState.worksheetColumns.length > 0) {
         return AppState.worksheetColumns.filter(c => parseInt(c.is_visible) === 1).sort((a, b) => parseInt(a.sort_order) - parseInt(b.sort_order));
@@ -632,16 +722,28 @@ function renderWorksheetHero(sheet, empData, data = null) {
             if (subHodBadge) {
                 if (isHodChecked && !isSubHodChecked) {
                     subHodBadge.style.display = 'none';
+                    attachWsChipPopover(subHodBadge, null);
                 } else {
                     subHodBadge.style.display = 'inline-flex';
                     if (isSubHodChecked) {
                         subHodBadge.className = 'badge badge-hod-checked';
                         subHodBadge.textContent = '✓ Sub-HOD Verified';
-                        subHodBadge.title = `Verified by ${subCheckerName} on ${subCheckedAt}`;
+                        attachWsChipPopover(subHodBadge, {
+                            title: 'Sub-HOD Verified',
+                            dot: '#10b981',
+                            rows: [
+                                { label: 'Verified by', value: subCheckerName || 'Sub-HOD' },
+                                { label: 'Time', value: formatApprovalDateTime(subCheckedAt) }
+                            ]
+                        });
                     } else {
                         subHodBadge.className = 'badge badge-hod-pending';
                         subHodBadge.textContent = 'Pending Sub-HOD';
-                        subHodBadge.title = 'Awaiting verification by unit Sub-HOD';
+                        attachWsChipPopover(subHodBadge, {
+                            title: 'Pending Sub-HOD Review',
+                            dot: '#f59e0b',
+                            note: 'Awaiting verification by unit Sub-HOD.'
+                        });
                     }
                 }
             }
@@ -654,20 +756,36 @@ function renderWorksheetHero(sheet, empData, data = null) {
                     verifiedHeaderBadge.style.color = '#047857';
                     verifiedHeaderBadge.style.border = '1px solid rgba(16, 185, 129, 0.35)';
                     verifiedHeaderBadge.textContent = '✓ Approved';
-                    verifiedHeaderBadge.title = `Fully Approved (HR Ready) by ${checkerName}${checkedAt ? ` on ${checkedAt}` : ''}`;
+                    attachWsChipPopover(verifiedHeaderBadge, {
+                        title: 'Approved · HR Ready',
+                        dot: '#059669',
+                        rows: [
+                            { label: 'Approved by', value: checkerName || 'Parent HOD' },
+                            { label: 'Time', value: formatApprovalDateTime(checkedAt) }
+                        ]
+                    });
                 } else if (isSubHodChecked) {
                     verifiedHeaderBadge.className = 'badge';
                     verifiedHeaderBadge.style.background = 'rgba(245, 158, 11, 0.12)';
                     verifiedHeaderBadge.style.color = '#b45309';
                     verifiedHeaderBadge.style.border = '1px solid rgba(245, 158, 11, 0.35)';
                     verifiedHeaderBadge.textContent = 'Awaiting Parent HOD';
-                    verifiedHeaderBadge.title = 'Sub-HOD verified. Awaiting final Parent HOD approval.';
+                    attachWsChipPopover(verifiedHeaderBadge, {
+                        title: 'Awaiting Final Approval',
+                        dot: '#f59e0b',
+                        note: 'Sub-HOD verified. Awaiting final sign-off from Parent HOD.'
+                    });
                 } else {
                     verifiedHeaderBadge.className = 'badge badge-hod-pending';
                     verifiedHeaderBadge.style.background = '';
                     verifiedHeaderBadge.style.color = '';
                     verifiedHeaderBadge.style.border = '';
                     verifiedHeaderBadge.textContent = 'Unverified';
+                    attachWsChipPopover(verifiedHeaderBadge, {
+                        title: 'Not Yet Verified',
+                        dot: '#f59e0b',
+                        note: 'Worksheet has not been reviewed by HOD yet.'
+                    });
                 }
             }
 
@@ -867,8 +985,8 @@ function renderWorksheetHero(sheet, empData, data = null) {
         if (requiresDualApproval) {
             if (empSubHodBadge) {
                 if (isHodChecked) {
-                    // Already fully approved — don't show redundant Sub-HOD pill next to Approved
                     empSubHodBadge.style.display = 'none';
+                    attachWsChipPopover(empSubHodBadge, null);
                 } else {
                     empSubHodBadge.style.display = 'inline-flex';
                     if (isSubHodChecked) {
@@ -877,14 +995,25 @@ function renderWorksheetHero(sheet, empData, data = null) {
                         empSubHodBadge.style.color = '#059669';
                         empSubHodBadge.style.border = '1px solid rgba(16, 185, 129, 0.3)';
                         empSubHodBadge.textContent = '✓ Sub-HOD Verified';
-                        empSubHodBadge.title = `Verified by ${data?.sub_hod_checked_by_name || 'Sub-HOD'} on ${data?.sub_hod_checked_at || ''}`;
+                        attachWsChipPopover(empSubHodBadge, {
+                            title: 'Sub-HOD Verified',
+                            dot: '#10b981',
+                            rows: [
+                                { label: 'Verified by', value: data?.sub_hod_checked_by_name || 'Sub-HOD' },
+                                { label: 'Time', value: formatApprovalDateTime(data?.sub_hod_checked_at) }
+                            ]
+                        });
                     } else {
                         empSubHodBadge.className = 'shift-chip';
                         empSubHodBadge.style.background = 'rgba(245, 158, 11, 0.1)';
                         empSubHodBadge.style.color = '#b45309';
                         empSubHodBadge.style.border = '1px solid rgba(245, 158, 11, 0.3)';
                         empSubHodBadge.textContent = 'Pending Sub-HOD';
-                        empSubHodBadge.title = 'Awaiting review and verification by unit Sub-HOD';
+                        attachWsChipPopover(empSubHodBadge, {
+                            title: 'Pending Sub-HOD Review',
+                            dot: '#f59e0b',
+                            note: 'Awaiting review and verification by your unit Sub-HOD.'
+                        });
                     }
                 }
             }
@@ -897,7 +1026,14 @@ function renderWorksheetHero(sheet, empData, data = null) {
                     empHodBadge.style.color = '#047857';
                     empHodBadge.style.border = '1px solid rgba(16, 185, 129, 0.35)';
                     empHodBadge.textContent = '✓ Approved';
-                    empHodBadge.title = `Fully Approved (HR Ready) by ${data?.hod_checked_by_name || 'Parent HOD'}${data?.hod_checked_at ? ` on ${data.hod_checked_at}` : ''}`;
+                    attachWsChipPopover(empHodBadge, {
+                        title: 'Sheet Approved · HR Ready',
+                        dot: '#059669',
+                        rows: [
+                            { label: 'Approved by', value: data?.hod_checked_by_name || 'Parent HOD' },
+                            { label: 'Time', value: formatApprovalDateTime(data?.hod_checked_at) }
+                        ]
+                    });
                 } else if (isSubHodChecked) {
                     empHodBadge.style.display = 'inline-flex';
                     empHodBadge.className = 'shift-chip';
@@ -905,13 +1041,21 @@ function renderWorksheetHero(sheet, empData, data = null) {
                     empHodBadge.style.color = '#b45309';
                     empHodBadge.style.border = '1px solid rgba(245, 158, 11, 0.35)';
                     empHodBadge.textContent = 'Awaiting Parent HOD';
-                    empHodBadge.title = 'Sub-HOD verified. Awaiting final Parent HOD approval.';
+                    attachWsChipPopover(empHodBadge, {
+                        title: 'Awaiting Parent HOD',
+                        dot: '#f59e0b',
+                        note: 'Verified by Sub-HOD. Awaiting final Parent HOD sign-off.'
+                    });
                 } else {
                     empHodBadge.style.display = 'none';
+                    attachWsChipPopover(empHodBadge, null);
                 }
             }
         } else {
-            if (empSubHodBadge) empSubHodBadge.style.display = 'none';
+            if (empSubHodBadge) {
+                empSubHodBadge.style.display = 'none';
+                attachWsChipPopover(empSubHodBadge, null);
+            }
 
             if (empHodBadge) {
                 if (requireCheck && isHodChecked) {
@@ -921,7 +1065,14 @@ function renderWorksheetHero(sheet, empData, data = null) {
                     empHodBadge.style.color = '#047857';
                     empHodBadge.style.border = '1px solid rgba(16, 185, 129, 0.35)';
                     empHodBadge.textContent = '✓ HOD Verified';
-                    empHodBadge.title = `Verified by ${data?.hod_checked_by_name || 'HOD'} on ${data?.hod_checked_at || ''}`;
+                    attachWsChipPopover(empHodBadge, {
+                        title: 'HOD Verified',
+                        dot: '#059669',
+                        rows: [
+                            { label: 'Verified by', value: data?.hod_checked_by_name || 'HOD' },
+                            { label: 'Time', value: formatApprovalDateTime(data?.hod_checked_at) }
+                        ]
+                    });
                 } else if (requireCheck && !isHodChecked) {
                     empHodBadge.style.display = 'inline-flex';
                     empHodBadge.className = 'shift-chip';
@@ -929,11 +1080,16 @@ function renderWorksheetHero(sheet, empData, data = null) {
                     empHodBadge.style.color = '#b45309';
                     empHodBadge.style.border = '1px solid rgba(245, 158, 11, 0.35)';
                     empHodBadge.textContent = 'Pending HOD';
-                    empHodBadge.title = 'Awaiting review and verification by Head of Department';
+                    attachWsChipPopover(empHodBadge, {
+                        title: 'Pending HOD Review',
+                        dot: '#f59e0b',
+                        note: 'Awaiting review and verification by Head of Department.'
+                    });
                 } else {
                     empHodBadge.style.display = 'none';
                     empHodBadge.className = 'badge';
                     empHodBadge.textContent = '';
+                    attachWsChipPopover(empHodBadge, null);
                 }
             }
         }
