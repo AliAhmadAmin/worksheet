@@ -372,7 +372,7 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
             </a>
             <a href="newsroom.php" class="nav-btn <?= ($activeNavPage === 'newsroom') ? 'active' : '' ?>" data-tab="tab-newsroom" data-route="newsroom">
                 <span class="nav-icon">📺</span>
-                <span class="nav-label">Dispatch News</span>
+                <span class="nav-label">Newsroom</span>
                 <span id="pending-news-badge" class="nav-badge badge-warning" style="display: none; background: #dc2626; color: #fff;">0</span>
             </a>
             <?php else: ?>
@@ -384,7 +384,7 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
             <?php endif; ?>
             <a href="newsroom.php" class="nav-btn <?= ($activeNavPage === 'newsroom') ? 'active' : '' ?>" data-tab="tab-newsroom" data-route="newsroom">
                 <span class="nav-icon">📺</span>
-                <span class="nav-label">Dispatch News</span>
+                <span class="nav-label">Newsroom</span>
                 <span id="pending-news-badge" class="nav-badge badge-warning" style="display: none; background: #dc2626; color: #fff;">0</span>
             </a>
             <?php endif; ?>
@@ -491,7 +491,7 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
             <?php if ($canViewProgHandover): ?>
             <a href="programming.php" class="nav-btn <?= ($activeNavPage === 'programming') ? 'active' : '' ?>" data-tab="tab-programming" data-route="programming">
                 <span class="nav-icon">📡</span>
-                <span class="nav-label">Dispatch Programming</span>
+                <span class="nav-label">Programming</span>
                 <span id="pending-programming-badge" class="nav-badge badge-warning" style="display: none; background: #d97706; color: #fff;">0</span>
             </a>
             <?php endif; ?>
@@ -505,7 +505,7 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
             <?php if ($canViewProgHandover): ?>
             <a href="programming.php" class="nav-btn <?= ($activeNavPage === 'programming') ? 'active' : '' ?>" data-tab="tab-programming" data-route="programming">
                 <span class="nav-icon">📡</span>
-                <span class="nav-label">Dispatch Programming</span>
+                <span class="nav-label">Programming</span>
                 <span id="pending-programming-badge" class="nav-badge badge-warning" style="display: none; background: #d97706; color: #fff;">0</span>
             </a>
             <?php endif; ?>

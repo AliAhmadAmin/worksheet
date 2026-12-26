@@ -18,7 +18,7 @@ $canExportProgTab = in_array($progRoleTab, ['super_admin', 'admin', 'manager', '
                 <div style="display: flex; align-items: center; gap: 10px;">
                     <span style="font-size: 24px;">📡</span>
                     <h2 style="font-size: 18px; font-weight: 800; color: var(--text-main); margin: 0;">
-                        Programming ➔ Digital Content Handover
+                        <?= $canExportProgTab ? 'Programming' : htmlspecialchars($authUser['name'] ?? 'My') ?> ➔ Digital Content Handover
                     </h2>
                 </div>
             </div>
@@ -168,7 +168,7 @@ $canExportProgTab = in_array($progRoleTab, ['super_admin', 'admin', 'manager', '
                     <!-- Multi-Tier Dual Header -->
                     <tr>
                         <th colspan="6" style="background: #b45309; color: #ffffff; text-align: center; font-size: 13px; font-weight: 800; padding: 10px; letter-spacing: 0.5px; border-right: 3px solid rgba(0,0,0,0.15);">
-                            🟨 PROGRAMMING DEPARTMENT (DISPATCH)
+                            <?= $canExportProgTab ? 'PROGRAMMING DEPARTMENT (DISPATCH)' : 'MY DISPATCHES (HANDOVER)' ?>
                         </th>
                         <th colspan="6" style="background: #15803d; color: #ffffff; text-align: center; font-size: 13px; font-weight: 800; padding: 10px; letter-spacing: 0.5px;">
                             🟩 DIGITAL DEPARTMENT (PUBLISHING & STATUS)
