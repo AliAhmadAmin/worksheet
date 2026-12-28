@@ -608,6 +608,59 @@ function migratePermissionsSchema($pdo) {
         ensureDepartmentAndTeamsSchema($pdo);
         ensureDetailedPayrollSchema($pdo);
 
+        // Employee Lifecycle: Offboarding fields, Career History Timeline & Official Letters
+        $lifecycleCols = [
+            "employment_status VARCHAR(30) DEFAULT 'active'",
+            "exit_date DATE NULL",
+            "exit_reason TEXT NULL",
+            "rehire_eligible TINYINT(1) DEFAULT 1",
+            "clearance_equipment TINYINT(1) DEFAULT 0",
+            "clearance_settlement TINYINT(1) DEFAULT 0",
+            "clearance_notes TEXT NULL",
+            "offboarded_by INT NULL",
+            "offboarded_at DATETIME NULL"
+        ];
+        foreach ($lifecycleCols as $colDef) {
+            try { $pdo->exec("ALTER TABLE hr_employee_profiles ADD COLUMN {$colDef}"); } catch (Exception $e) {}
+        }
+
+        $pdo->exec("
+        CREATE TABLE IF NOT EXISTS hr_employee_history (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            employee_id INT NOT NULL,
+            event_type VARCHAR(40) NOT NULL DEFAULT 'other',
+            event_date DATE NOT NULL,
+            title VARCHAR(191) NOT NULL,
+            old_value VARCHAR(255) NULL,
+            new_value VARCHAR(255) NULL,
+            remarks TEXT NULL,
+            is_hr_only TINYINT(1) NOT NULL DEFAULT 0,
+            created_by INT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_hist_emp_date (employee_id, event_date, id),
+            FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        $pdo->exec("
+        CREATE TABLE IF NOT EXISTS hr_employee_letters (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            employee_id INT NOT NULL,
+            letter_type VARCHAR(30) NOT NULL DEFAULT 'experience',
+            ref_no VARCHAR(80) NOT NULL,
+            issue_date DATE NOT NULL,
+            joining_date DATE NULL,
+            exit_date DATE NULL,
+            designation_summary VARCHAR(255) NULL,
+            department_name VARCHAR(150) NULL,
+            conduct_remark TEXT NULL,
+            signatory_name VARCHAR(120) NULL,
+            signatory_title VARCHAR(120) NULL,
+            issued_by INT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_letters_emp (employee_id, created_at),
+            FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
         $pdo->exec("
         CREATE TABLE IF NOT EXISTS programming_dispatches (
             id INT AUTO_INCREMENT PRIMARY KEY,

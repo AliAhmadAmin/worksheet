@@ -45,6 +45,7 @@
                                 <option value="internship">Internees / Trainees</option>
                                 <option value="contract">Contractual Staff</option>
                                 <option value="probation">Probationary Staff</option>
+                                <option value="ex_employees">Ex-Employees / Alumni</option>
                                 <option value="inactive">Deactivated</option>
                                 <option value="deleted">Deleted / Archived Staff</option>
                                 <option value="all">All Staff</option>
@@ -71,7 +72,7 @@
                                     <th style="width: 15%;">Role &amp; Access</th>
                                     <th style="width: 18%;">Designation</th>
                                     <th style="width: 165px; max-width: 165px;">Department</th>
-                                    <th style="width: 135px; text-align: right;">Actions</th>
+                                    <th style="width: 175px; text-align: right;">Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="employee-directory-tbody">

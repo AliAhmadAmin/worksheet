@@ -195,6 +195,8 @@ function applyDirectoryFilters() {
 
     let list = AppState.employees || [];
 
+    const isExEmployee = (e) => !e.deleted_at && e.is_active == 0 && e.employment_status && e.employment_status !== 'active';
+
     if (statusVal === 'active') {
         list = list.filter(e => !e.deleted_at && e.is_active != 0);
     } else if (statusVal === 'regular') {
@@ -205,8 +207,10 @@ function applyDirectoryFilters() {
         list = list.filter(e => !e.deleted_at && e.is_active != 0 && e.employment_type === 'contract');
     } else if (statusVal === 'probation') {
         list = list.filter(e => !e.deleted_at && e.is_active != 0 && e.employment_type === 'probation');
+    } else if (statusVal === 'ex_employees') {
+        list = list.filter(isExEmployee);
     } else if (statusVal === 'inactive') {
-        list = list.filter(e => !e.deleted_at && e.is_active == 0);
+        list = list.filter(e => !e.deleted_at && e.is_active == 0 && !isExEmployee(e));
     } else if (statusVal === 'deleted') {
         list = list.filter(e => !!e.deleted_at);
     } else if (statusVal === 'all') {
@@ -269,7 +273,8 @@ function applyDirectoryFilters() {
         const internCount = inViewEmployees.filter(e => !e.deleted_at && e.is_active != 0 && e.employment_type === 'internship').length;
         const contractCount = inViewEmployees.filter(e => !e.deleted_at && e.is_active != 0 && e.employment_type === 'contract').length;
         const probationCount = inViewEmployees.filter(e => !e.deleted_at && e.is_active != 0 && e.employment_type === 'probation').length;
-        const inactiveCount = inViewEmployees.filter(e => !e.deleted_at && e.is_active == 0).length;
+        const exEmpCount = inViewEmployees.filter(isExEmployee).length;
+        const inactiveCount = inViewEmployees.filter(e => !e.deleted_at && e.is_active == 0 && !isExEmployee(e)).length;
         const deletedCount = inViewEmployees.filter(e => !!e.deleted_at).length;
         const allCount = inViewEmployees.length;
 
@@ -283,6 +288,7 @@ function applyDirectoryFilters() {
         updateOpt('internship', `Internees (${internCount})`);
         updateOpt('contract', `Contractual (${contractCount})`);
         updateOpt('probation', `Probationary (${probationCount})`);
+        updateOpt('ex_employees', `Ex-Employees (${exEmpCount})`);
         updateOpt('inactive', `Deactivated (${inactiveCount})`);
         updateOpt('deleted', `Deleted (${deletedCount})`);
         updateOpt('all', `All Staff (${allCount})`);
@@ -365,9 +371,22 @@ function renderDirectoryTable(employees) {
             : `<div class="user-avatar" style="width: 34px; height: 34px; font-size: 12.5px; flex-shrink: 0;">${initialChar}</div>`;
 
         let statusBadge = '';
+        const empStatusKey = (emp.employment_status || 'active').toLowerCase();
+        const isExEmp = !isDeleted && !isActive && empStatusKey !== 'active';
         if (isDeleted) {
             const delDate = emp.deleted_at ? emp.deleted_at.substring(0, 10) : '';
             statusBadge = `<span class="badge" style="background: rgba(239, 68, 68, 0.14); color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.28); font-size: 10px; font-weight: 700; white-space: nowrap;" title="Archived on ${delDate}">Deleted</span>`;
+        } else if (isExEmp) {
+            const exitLabelMap = {
+                resigned: 'Resigned',
+                terminated: 'Terminated',
+                contract_ended: 'Contract Ended',
+                internship_completed: 'Internship Done',
+                absconded: 'Absconded'
+            };
+            const exitLbl = exitLabelMap[empStatusKey] || 'Ex-Employee';
+            const exitDateTxt = emp.exit_date ? ` • ${emp.exit_date}` : '';
+            statusBadge = `<span class="lc-status-pill lc-status-${escapeHtml(empStatusKey)}" title="Left on ${escapeHtml(emp.exit_date || 'N/A')}">${escapeHtml(exitLbl)}${escapeHtml(exitDateTxt)}</span>`;
         } else if (!isActive) {
             statusBadge = `<span class="badge" style="background: #fee2e2; color: #dc2626; font-size: 10px; font-weight: 700; white-space: nowrap;">Deactivated</span>`;
         }
@@ -416,6 +435,11 @@ function renderDirectoryTable(employees) {
         ` : `
             ${isProtectedFromIt ? `
                 <span style="font-size: 10.5px; color: var(--text-muted); background: var(--bg-input); border: 1px solid var(--border-color); padding: 2px 7px; border-radius: 5px; font-weight: 600; white-space: nowrap;" title="Main Admin account is protected">Protected</span>
+            ` : ''}
+            ${((isSuperAdmin || isHr || isManagedByHod) && !isDeleted) ? `
+                <button type="button" class="emp-act-btn emp-act-history" onclick="event.stopPropagation(); openEmployeeLifecycleModal(${emp.id})" title="Career History, Official Letters & Offboarding">
+                    History
+                </button>
             ` : ''}
             ${((isSuperAdmin || isManagedByHod) && hasLogin && isActive) ? `
                 <button type="button" class="emp-act-btn emp-act-roles" onclick="event.stopPropagation(); openPermissionsModal(${emp.id})" title="Role & Access Delegation">
@@ -2414,6 +2438,12 @@ function openEditEmployeeModal(empId) {
         }
     }
 
+    const lcBtn = document.getElementById('btn-modal-emp-lifecycle');
+    if (lcBtn) {
+        const canOpenLifecycle = (isSuperAdmin || isHr || isHodUser) && !emp.deleted_at;
+        lcBtn.style.display = canOpenLifecycle ? 'inline-flex' : 'none';
+    }
+
     openModal('edit-employee-modal');
 }
 
@@ -3236,3 +3266,966 @@ document.addEventListener('change', (e) => {
         populateEditSharedDeptsDropdown(e.target.value, currentlyChecked);
     }
 });
+
+// ============================================================================
+// EMPLOYEE LIFECYCLE: CAREER TIMELINE, OFFICIAL LETTERS & OFFBOARDING / REHIRE
+// ============================================================================
+let _lcState = {
+    employeeId: null,
+    data: null,
+    activeTab: 'timeline',
+    conductTouched: false
+};
+
+function openLifecycleFromEditModal() {
+    const empId = parseInt(document.getElementById('edit-emp-id')?.value || '0', 10);
+    if (!empId) return;
+    closeModal('edit-employee-modal');
+    openEmployeeLifecycleModal(empId, 'timeline');
+}
+window.openLifecycleFromEditModal = openLifecycleFromEditModal;
+
+async function openEmployeeLifecycleModal(empId, initialTab = 'timeline') {
+    _lcState.employeeId = parseInt(empId, 10);
+    _lcState.activeTab = initialTab || 'timeline';
+    _lcState.conductTouched = false;
+
+    const loadingEl = document.getElementById('lc-loading-state');
+    ['timeline', 'letters', 'offboarding'].forEach(t => {
+        const p = document.getElementById(`lc-pane-${t}`);
+        if (p) p.style.display = 'none';
+    });
+    if (loadingEl) loadingEl.style.display = 'block';
+
+    // Quick preview header from AppState while fetching fresh lifecycle details
+    const cachedEmp = (AppState.employees || []).find(e => e.id == empId);
+    if (cachedEmp) {
+        renderLifecycleHeader(cachedEmp);
+    }
+
+    openModal('employee-lifecycle-modal');
+    await reloadEmployeeLifecycleData(initialTab);
+}
+window.openEmployeeLifecycleModal = openEmployeeLifecycleModal;
+
+async function reloadEmployeeLifecycleData(targetTab) {
+    const empId = _lcState.employeeId;
+    if (!empId) return;
+
+    try {
+        const res = await fetch(`api/employees.php?action=get_lifecycle&employee_id=${encodeURIComponent(empId)}`);
+        const data = await res.json();
+        if (!data.success) {
+            showToast(data.message || 'Could not load employee history.', 'error');
+            closeModal('employee-lifecycle-modal');
+            return;
+        }
+
+        _lcState.data = data;
+        const canManage = !!(data.permissions && data.permissions.can_manage_lifecycle);
+        const emp = data.employee || {};
+
+        renderLifecycleHeader(emp);
+
+        // Show/hide HR & Super Admin tabs
+        const btnLetters = document.getElementById('lc-tab-btn-letters');
+        const btnOffboard = document.getElementById('lc-tab-btn-offboarding');
+        const btnAddEv = document.getElementById('lc-btn-toggle-add-event');
+        if (btnLetters) btnLetters.style.display = canManage ? 'inline-flex' : 'none';
+        if (btnOffboard) btnOffboard.style.display = canManage ? 'inline-flex' : 'none';
+        if (btnAddEv) btnAddEv.style.display = canManage ? 'inline-flex' : 'none';
+
+        const offLbl = document.getElementById('lc-tab-offboarding-lbl');
+        const isOffboarded = (emp.employment_status && emp.employment_status !== 'active') || emp.is_active == 0;
+        if (offLbl) offLbl.textContent = isOffboarded ? 'Exit & Rehire' : 'Offboarding & Exit';
+
+        const cntTl = document.getElementById('lc-cnt-timeline');
+        const cntLt = document.getElementById('lc-cnt-letters');
+        if (cntTl) cntTl.textContent = (data.history || []).length;
+        if (cntLt) cntLt.textContent = (data.letters || []).length;
+
+        renderLifecycleTimeline(data.history || [], data.disciplinary || {}, canManage);
+        if (canManage) {
+            renderLifecycleLetters(emp, data.history || [], data.letters || [], data.default_signatory || {});
+            renderLifecycleOffboarding(emp, data.clearance || {});
+        }
+
+        const loadingEl = document.getElementById('lc-loading-state');
+        if (loadingEl) loadingEl.style.display = 'none';
+
+        let nextTab = targetTab || _lcState.activeTab || 'timeline';
+        if (!canManage && nextTab !== 'timeline') nextTab = 'timeline';
+        switchLifecycleTab(nextTab);
+    } catch (err) {
+        console.error('Lifecycle load error:', err);
+        showToast('Network error loading employee lifecycle data.', 'error');
+    }
+}
+
+function switchLifecycleTab(tab) {
+    _lcState.activeTab = tab;
+    ['timeline', 'letters', 'offboarding'].forEach(t => {
+        const btn = document.getElementById(`lc-tab-btn-${t}`);
+        const pane = document.getElementById(`lc-pane-${t}`);
+        if (btn) btn.classList.toggle('active', t === tab);
+        if (pane) pane.style.display = (t === tab) ? 'block' : 'none';
+    });
+}
+window.switchLifecycleTab = switchLifecycleTab;
+
+function formatLifecycleDate(dateStr) {
+    if (!dateStr) return '—';
+    const d = new Date(dateStr + 'T00:00:00');
+    if (isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function formatTenureDuration(startStr, endStr) {
+    if (!startStr) return '';
+    const start = new Date(startStr + 'T00:00:00');
+    const end = endStr ? new Date(endStr + 'T00:00:00') : new Date();
+    if (isNaN(start.getTime()) || isNaN(end.getTime()) || end < start) return '';
+
+    let months = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth());
+    if (end.getDate() < start.getDate()) months = Math.max(0, months - 1);
+    const yrs = Math.floor(months / 12);
+    const remMos = months % 12;
+    if (yrs > 0 && remMos > 0) return `${yrs} yr${yrs > 1 ? 's' : ''} ${remMos} mo${remMos > 1 ? 's' : ''}`;
+    if (yrs > 0) return `${yrs} yr${yrs > 1 ? 's' : ''}`;
+    if (remMos > 0) return `${remMos} mo${remMos > 1 ? 's' : ''}`;
+    const days = Math.max(1, Math.round((end - start) / 86400000));
+    return `${days} day${days > 1 ? 's' : ''}`;
+}
+
+function renderLifecycleHeader(emp) {
+    const av = document.getElementById('lc-emp-avatar');
+    const nameEl = document.getElementById('lc-emp-name');
+    const codeEl = document.getElementById('lc-emp-code');
+    const pillEl = document.getElementById('lc-emp-status-pill');
+    const subEl = document.getElementById('lc-emp-sub');
+
+    const initial = (emp.name || '?').charAt(0).toUpperCase();
+    if (av) {
+        av.innerHTML = emp.avatar
+            ? `<img src="${escapeHtml(emp.avatar)}" alt="${escapeHtml(emp.name)}" onerror="this.remove();">`
+            : escapeHtml(initial);
+    }
+    if (nameEl) nameEl.textContent = emp.name || 'Employee';
+    if (codeEl) codeEl.textContent = emp.emp_code || `DP-${String(emp.id || 0).padStart(3, '0')}`;
+
+    const stKey = (emp.employment_status || 'active').toLowerCase();
+    const stLabels = {
+        active: emp.is_active == 0 ? 'Deactivated' : 'Active',
+        resigned: 'Resigned',
+        terminated: 'Terminated',
+        contract_ended: 'Contract Ended',
+        internship_completed: 'Internship Completed',
+        absconded: 'Absconded'
+    };
+    if (pillEl) {
+        pillEl.className = `lc-status-pill lc-status-${stKey === 'active' && emp.is_active == 0 ? 'terminated' : stKey}`;
+        pillEl.textContent = stLabels[stKey] || 'Active';
+    }
+
+    const parts = [];
+    if (emp.designation) parts.push(emp.designation);
+    if (emp.department_name) parts.push(emp.department_name);
+    if (emp.joining_date) {
+        const tenure = formatTenureDuration(emp.joining_date, emp.exit_date || null);
+        parts.push(`Joined ${formatLifecycleDate(emp.joining_date)}${tenure ? ' (' + tenure + ')' : ''}`);
+    }
+    if (emp.exit_date) {
+        parts.push(`Left ${formatLifecycleDate(emp.exit_date)}`);
+    }
+    if (subEl) subEl.textContent = parts.join(' • ') || 'Staff Record';
+}
+
+function renderLifecycleTimeline(history, disciplinary, canManage) {
+    const discStrip = document.getElementById('lc-disciplinary-strip');
+    if (discStrip) {
+        const scCnt = disciplinary.show_cause_count || 0;
+        const fnCnt = disciplinary.fines_count || 0;
+        const fnTot = disciplinary.fines_total || 0;
+        if (scCnt > 0 || fnCnt > 0) {
+            const parts = [];
+            if (scCnt > 0) parts.push(`${scCnt} Show Cause Notice${scCnt === 1 ? '' : 's'}`);
+            if (fnCnt > 0) parts.push(`${fnCnt} Fine${fnCnt === 1 ? '' : 's'}${fnTot > 0 ? ` (PKR ${Number(fnTot).toLocaleString()})` : ''}`);
+            discStrip.style.display = 'flex';
+            discStrip.innerHTML = `
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <span><strong>Disciplinary:</strong> ${parts.join(' • ')}</span>
+            `;
+        } else {
+            discStrip.style.display = 'none';
+        }
+    }
+
+    const listEl = document.getElementById('lc-timeline-list');
+    if (!listEl) return;
+
+    if (!history || history.length === 0) {
+        listEl.innerHTML = `<div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 12.5px;">No career milestones recorded yet.</div>`;
+        return;
+    }
+
+    const parseMoney = (val) => {
+        if (!val) return null;
+        const cleaned = String(val).replace(/[^0-9.\-]/g, '');
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? null : num;
+    };
+
+    const boilerplateRemarks = new Set([
+        'updated via staff directory',
+        'recorded joining date',
+        'profile created in portal'
+    ]);
+
+    listEl.innerHTML = history.map(item => {
+        let typeKey = item.event_type || 'other';
+        let titleText = item.title || 'Milestone';
+        let isSalaryDecrease = false;
+        let deltaHtml = '';
+
+        // Smartly detect salary increase vs decrease (even for historical records)
+        if (typeKey === 'increment' || typeKey === 'salary_revision') {
+            const oldNum = parseMoney(item.old_value);
+            const newNum = parseMoney(item.new_value);
+            if (oldNum !== null && newNum !== null) {
+                const diff = newNum - oldNum;
+                if (diff < 0) {
+                    isSalaryDecrease = true;
+                    typeKey = 'salary_revision';
+                    if (titleText.toLowerCase().includes('increment') || titleText.toLowerCase() === 'salary revision') {
+                        titleText = 'Salary Decreased';
+                    }
+                    deltaHtml = `<span class="lc-diff-delta is-down">−PKR ${Math.abs(diff).toLocaleString()}</span>`;
+                } else if (diff > 0) {
+                    deltaHtml = `<span class="lc-diff-delta is-up">+PKR ${diff.toLocaleString()}</span>`;
+                }
+            }
+        }
+
+        const hasDiff = !!(item.old_value || item.new_value);
+        const diffHtml = hasDiff ? `
+            <div class="lc-tl-diff">
+                ${item.old_value ? `<span class="lc-diff-old">${escapeHtml(item.old_value)}</span>` : ''}
+                ${(item.old_value && item.new_value) ? `<span style="color: var(--text-muted); font-weight: 700;">→</span>` : ''}
+                ${item.new_value ? `<span class="lc-diff-new${isSalaryDecrease ? ' is-down' : ''}">${escapeHtml(item.new_value)}</span>` : ''}
+                ${deltaHtml}
+            </div>
+        ` : '';
+
+        const hrTag = item.is_hr_only == 1 ? `<span class="lc-tl-hr-tag">HR Only</span>` : '';
+        const canDel = canManage && !item.is_virtual && item.id > 0;
+        const cleanRemark = (item.remarks || '').trim();
+        const showRemark = cleanRemark && !boilerplateRemarks.has(cleanRemark.toLowerCase());
+
+        return `
+            <div class="lc-tl-item">
+                <span class="lc-tl-dot lc-dot-${escapeHtml(typeKey)}"></span>
+                <div class="lc-tl-top">
+                    <div class="lc-tl-title-wrap">
+                        <span class="lc-tl-title">${escapeHtml(titleText)}</span>
+                        ${hrTag}
+                    </div>
+                    <div class="lc-tl-date-wrap">
+                        <span>${escapeHtml(formatLifecycleDate(item.event_date))}</span>
+                        ${canDel ? `<button type="button" class="lc-tl-del-btn" onclick="deleteHistoryMilestone(${item.id})" title="Delete milestone">✕</button>` : ''}
+                    </div>
+                </div>
+                ${diffHtml}
+                ${showRemark ? `<div class="lc-tl-remarks">${escapeHtml(cleanRemark)}</div>` : ''}
+            </div>
+        `;
+    }).join('');
+}
+
+function toggleAddMilestoneForm(forceState) {
+    const form = document.getElementById('lc-add-milestone-form');
+    if (!form) return;
+    const show = typeof forceState === 'boolean' ? forceState : (form.style.display === 'none');
+    form.style.display = show ? 'block' : 'none';
+    if (show) {
+        const dEl = document.getElementById('lc-ev-date');
+        if (dEl && !dEl.value) dEl.value = new Date().toISOString().split('T')[0];
+        document.getElementById('lc-ev-title')?.focus();
+    }
+}
+window.toggleAddMilestoneForm = toggleAddMilestoneForm;
+
+async function handleAddHistoryMilestone(e) {
+    if (e) e.preventDefault();
+    const empId = _lcState.employeeId;
+    if (!empId) return;
+
+    const payload = {
+        action: 'add_history_event',
+        employee_id: empId,
+        event_type: document.getElementById('lc-ev-type')?.value || 'other',
+        event_date: document.getElementById('lc-ev-date')?.value || new Date().toISOString().split('T')[0],
+        title: document.getElementById('lc-ev-title')?.value.trim() || '',
+        old_value: document.getElementById('lc-ev-old')?.value.trim() || '',
+        new_value: document.getElementById('lc-ev-new')?.value.trim() || '',
+        remarks: document.getElementById('lc-ev-remarks')?.value.trim() || ''
+    };
+
+    if (!payload.title) {
+        showToast('Please enter a milestone title.', 'error');
+        return;
+    }
+
+    try {
+        const res = await fetch('api/employees.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message || 'Milestone saved.', 'success');
+            document.getElementById('lc-add-milestone-form')?.reset();
+            toggleAddMilestoneForm(false);
+            await reloadEmployeeLifecycleData('timeline');
+        } else {
+            showToast(data.message || 'Failed to save milestone.', 'error');
+        }
+    } catch (err) {
+        showToast('Network error saving milestone.', 'error');
+    }
+}
+window.handleAddHistoryMilestone = handleAddHistoryMilestone;
+
+async function deleteHistoryMilestone(histId) {
+    if (!confirm('Remove this milestone from the employee career timeline?')) return;
+    try {
+        const res = await fetch('api/employees.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'delete_history_event',
+                id: histId,
+                employee_id: _lcState.employeeId
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast('Milestone removed.', 'success');
+            await reloadEmployeeLifecycleData('timeline');
+        } else {
+            showToast(data.message || 'Could not delete milestone.', 'error');
+        }
+    } catch (err) {
+        showToast('Network error deleting milestone.', 'error');
+    }
+}
+window.deleteHistoryMilestone = deleteHistoryMilestone;
+
+function getDefaultConductRemark(letterType) {
+    if (letterType === 'internship') {
+        return 'During the internship period, they demonstrated strong learning aptitude, teamwork, and commitment to assigned broadcast and digital tasks. We wish them great success in their future career.';
+    }
+    if (letterType === 'relieving') {
+        return 'They have completed all handover responsibilities and obtained clearance of all company assets and dues. We appreciate their contributions to Discover Pakistan UHD TV and wish them well in future endeavors.';
+    }
+    return 'During their tenure with Discover Pakistan UHD TV, they performed their duties with professionalism, dedication, and integrity. We wish them continued success in all future endeavors.';
+}
+
+function handleLetterTypeChange(type) {
+    document.querySelectorAll('#lc-letter-type-cards .lc-seg-item').forEach(card => {
+        card.classList.toggle('active', card.getAttribute('data-type') === type);
+    });
+    const pref = type === 'internship' ? 'INT' : (type === 'relieving' ? 'REL' : 'EXP');
+    const yr = (document.getElementById('lc-lt-issue')?.value || new Date().toISOString().split('T')[0]).substring(0, 4);
+    const refPrev = document.getElementById('lc-letter-ref-preview');
+    if (refPrev) refPrev.textContent = `Auto Ref: DP/HR/${pref}/${yr}/•••`;
+    const conductEl = document.getElementById('lc-lt-conduct');
+    if (conductEl && !_lcState.conductTouched) {
+        conductEl.value = getDefaultConductRemark(type);
+    }
+}
+window.handleLetterTypeChange = handleLetterTypeChange;
+
+function renderLifecycleLetters(emp, history, letters, defaultSignatory) {
+    const isIntern = (emp.employment_type === 'internship' || emp.employment_status === 'internship_completed');
+    const defaultType = isIntern ? 'internship' : 'experience';
+
+    const radio = document.querySelector(`input[name="lc_letter_type"][value="${defaultType}"]`);
+    if (radio) radio.checked = true;
+    handleLetterTypeChange(defaultType);
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    const joinEl = document.getElementById('lc-lt-join');
+    const exitEl = document.getElementById('lc-lt-exit');
+    const issueEl = document.getElementById('lc-lt-issue');
+    const desigEl = document.getElementById('lc-lt-desig');
+    const deptEl = document.getElementById('lc-lt-dept');
+    const conductEl = document.getElementById('lc-lt-conduct');
+    const sigNameEl = document.getElementById('lc-lt-sig-name');
+    const sigTitleEl = document.getElementById('lc-lt-sig-title');
+
+    if (joinEl) joinEl.value = emp.joining_date || '';
+    if (exitEl) exitEl.value = emp.exit_date || todayStr;
+    if (issueEl) issueEl.value = todayStr;
+
+    // Build career progression string if promotions exist
+    const promos = (history || []).filter(h => h.event_type === 'promotion' && h.old_value && h.new_value).reverse();
+    let desigSummary = emp.designation || 'Staff Member';
+    if (promos.length > 0) {
+        const firstRole = promos[0].old_value;
+        const lastRole = emp.designation || promos[promos.length - 1].new_value;
+        if (firstRole && lastRole && firstRole.toLowerCase() !== lastRole.toLowerCase()) {
+            desigSummary = `${lastRole} (Joined as ${firstRole})`;
+        }
+    }
+    if (desigEl) desigEl.value = desigSummary;
+    if (deptEl) deptEl.value = emp.department_name || '';
+    if (conductEl) {
+        conductEl.value = getDefaultConductRemark(defaultType);
+        conductEl.oninput = () => { _lcState.conductTouched = true; };
+    }
+    if (sigNameEl) sigNameEl.value = defaultSignatory.name || 'Director HR';
+    if (sigTitleEl) sigTitleEl.value = defaultSignatory.title || 'Director HR / Legal';
+
+    const archCnt = document.getElementById('lc-letters-archive-count');
+    if (archCnt) archCnt.textContent = String(letters.length);
+
+    const listEl = document.getElementById('lc-letters-list');
+    if (!listEl) return;
+
+    if (!letters || letters.length === 0) {
+        listEl.innerHTML = `<div style="text-align: center; padding: 16px; color: var(--text-muted); font-size: 12px; border: 1px dashed var(--border-color); border-radius: 9px;">No letters issued yet.</div>`;
+        return;
+    }
+
+    const ltNames = {
+        experience: 'Experience Certificate',
+        internship: 'Internship Certificate',
+        relieving: 'Relieving & Clearance Letter'
+    };
+
+    listEl.innerHTML = letters.map(lt => `
+        <div class="lc-letter-row">
+            <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0;">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <span class="lc-letter-ref">${escapeHtml(lt.ref_no)}</span>
+                    <strong style="font-size: 12.5px; color: var(--text-main);">${escapeHtml(ltNames[lt.letter_type] || 'Official Letter')}</strong>
+                </div>
+                <div style="font-size: 11.5px; color: var(--text-muted);">
+                    Issued ${escapeHtml(formatLifecycleDate(lt.issue_date))} • ${escapeHtml(lt.designation_summary || '')}${lt.issued_by_name ? ' • By ' + escapeHtml(lt.issued_by_name) : ''}
+                </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <button type="button" class="emp-act-btn emp-act-roles" onclick="reprintIssuedLetter(${lt.id})">Print / PDF</button>
+                <button type="button" class="lc-tl-del-btn" onclick="deleteIssuedLetter(${lt.id})" title="Delete letter record">✕</button>
+            </div>
+        </div>
+    `).join('');
+}
+
+async function handleGenerateEmployeeLetter(e) {
+    if (e) e.preventDefault();
+    const empId = _lcState.employeeId;
+    if (!empId) return;
+
+    const selectedType = document.querySelector('input[name="lc_letter_type"]:checked')?.value || 'experience';
+    const payload = {
+        action: 'issue_letter',
+        employee_id: empId,
+        letter_type: selectedType,
+        joining_date: document.getElementById('lc-lt-join')?.value || '',
+        exit_date: document.getElementById('lc-lt-exit')?.value || '',
+        issue_date: document.getElementById('lc-lt-issue')?.value || new Date().toISOString().split('T')[0],
+        designation_summary: document.getElementById('lc-lt-desig')?.value.trim() || '',
+        department_name: document.getElementById('lc-lt-dept')?.value.trim() || '',
+        conduct_remark: document.getElementById('lc-lt-conduct')?.value.trim() || '',
+        signatory_name: document.getElementById('lc-lt-sig-name')?.value.trim() || '',
+        signatory_title: document.getElementById('lc-lt-sig-title')?.value.trim() || ''
+    };
+
+    const btn = document.getElementById('lc-btn-issue-letter');
+    if (btn) btn.disabled = true;
+
+    try {
+        const res = await fetch('api/employees.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success && data.letter) {
+            showToast(data.message || 'Letter generated.', 'success');
+            printEmployeeLetter(data.letter, _lcState.data?.employee || {});
+            await reloadEmployeeLifecycleData('letters');
+        } else {
+            showToast(data.message || 'Could not generate letter.', 'error');
+        }
+    } catch (err) {
+        showToast('Network error generating letter.', 'error');
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+window.handleGenerateEmployeeLetter = handleGenerateEmployeeLetter;
+
+function reprintIssuedLetter(letterId) {
+    const lt = (_lcState.data?.letters || []).find(l => l.id == letterId);
+    if (!lt) return;
+    printEmployeeLetter(lt, _lcState.data?.employee || {});
+}
+window.reprintIssuedLetter = reprintIssuedLetter;
+
+async function deleteIssuedLetter(letterId) {
+    if (!confirm('Delete this issued letter record from archive?')) return;
+    try {
+        const res = await fetch('api/employees.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'delete_letter',
+                id: letterId,
+                employee_id: _lcState.employeeId
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast('Letter record deleted.', 'success');
+            await reloadEmployeeLifecycleData('letters');
+        } else {
+            showToast(data.message || 'Could not delete letter.', 'error');
+        }
+    } catch (err) {
+        showToast('Network error deleting letter.', 'error');
+    }
+}
+window.deleteIssuedLetter = deleteIssuedLetter;
+
+function printEmployeeLetter(letter, emp) {
+    const esc = (s) => escapeHtml(String(s ?? ''));
+    const ltType = letter.letter_type || 'experience';
+    const headingMap = {
+        experience: 'EXPERIENCE CERTIFICATE',
+        internship: 'INTERNSHIP COMPLETION CERTIFICATE',
+        relieving: 'RELIEVING & CLEARANCE CERTIFICATE'
+    };
+    const heading = headingMap[ltType] || 'SERVICE CERTIFICATE';
+
+    const empName = emp.name || 'Employee';
+    const fatherLine = emp.father_husband_name ? `S/O / D/O <strong>${esc(emp.father_husband_name)}</strong>` : '';
+    const cnicLine = emp.cnic_no ? `bearing CNIC No. <strong>${esc(emp.cnic_no)}</strong>` : '';
+    const idClause = [fatherLine, cnicLine].filter(Boolean).join(', ');
+    const empCode = emp.emp_code || `DP-${String(emp.id || 0).padStart(3, '0')}`;
+    const joinFmt = formatLifecycleDate(letter.joining_date || emp.joining_date);
+    const exitFmt = formatLifecycleDate(letter.exit_date || emp.exit_date);
+    const issueFmt = formatLifecycleDate(letter.issue_date);
+    const tenureTxt = formatTenureDuration(letter.joining_date || emp.joining_date, letter.exit_date || emp.exit_date);
+    const desig = letter.designation_summary || emp.designation || 'Staff Member';
+    const dept = letter.department_name || emp.department_name || 'Operations';
+    const conduct = letter.conduct_remark || getDefaultConductRemark(ltType);
+
+    let bodyPara1 = '';
+    if (ltType === 'internship') {
+        bodyPara1 = `This is to certify that <strong>${esc(empName)}</strong>${idClause ? ', ' + idClause + ',' : ''} successfully completed an internship with <strong>Discover Pakistan UHD TV</strong> in the <strong>${esc(dept)}</strong> department as <strong>${esc(desig)}</strong> from <strong>${esc(joinFmt)}</strong> to <strong>${esc(exitFmt)}</strong>${tenureTxt ? ' (' + esc(tenureTxt) + ')' : ''}.`;
+    } else if (ltType === 'relieving') {
+        bodyPara1 = `This is to confirm that <strong>${esc(empName)}</strong>${idClause ? ', ' + idClause + ',' : ''} (Employee ID: <strong>${esc(empCode)}</strong>), who served at <strong>Discover Pakistan UHD TV</strong> as <strong>${esc(desig)}</strong> in the <strong>${esc(dept)}</strong> department from <strong>${esc(joinFmt)}</strong>, has been formally relieved from their duties effective close of business on <strong>${esc(exitFmt)}</strong>.`;
+    } else {
+        bodyPara1 = `This is to certify that <strong>${esc(empName)}</strong>${idClause ? ', ' + idClause + ',' : ''} (Employee ID: <strong>${esc(empCode)}</strong>) was employed with <strong>Discover Pakistan UHD TV</strong> from <strong>${esc(joinFmt)}</strong> to <strong>${esc(exitFmt)}</strong>${tenureTxt ? ' (' + esc(tenureTxt) + ')' : ''}. During this service, they served in the <strong>${esc(dept)}</strong> department as <strong>${esc(desig)}</strong>.`;
+    }
+
+    const win = window.open('', '_blank', 'width=900,height=980');
+    if (!win) {
+        showToast('Popup blocked. Please allow popups to print official letters.', 'error');
+        return;
+    }
+
+    win.document.write(`<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>${esc(heading)} — ${esc(empName)} (${esc(letter.ref_no)})</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Georgia', 'Segoe UI', serif;
+            color: #0f172a;
+            margin: 0;
+            padding: 24px;
+            background: #f1f5f9;
+        }
+        .sheet {
+            max-width: 794px;
+            min-height: 1060px;
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 44px 56px 40px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 8px 30px rgba(15, 23, 42, 0.08);
+            border-top: 6px solid #00b300;
+        }
+        .lh-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 18px;
+            border-bottom: 2px solid #0f2d4a;
+            margin-bottom: 26px;
+        }
+        .lh-brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .lh-brand img { height: 48px; }
+        .lh-org {
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+        .lh-org h1 {
+            margin: 0;
+            font-size: 19px;
+            font-weight: 800;
+            color: #0f2d4a;
+            letter-spacing: 0.02em;
+        }
+        .lh-org p {
+            margin: 2px 0 0;
+            font-size: 11px;
+            color: #475569;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+        .lh-meta {
+            text-align: right;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            font-size: 11.5px;
+            color: #334155;
+            line-height: 1.55;
+        }
+        .lh-ref {
+            font-weight: 700;
+            color: #0f2d4a;
+        }
+        .doc-title {
+            text-align: center;
+            margin: 18px 0 6px;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            font-size: 18px;
+            font-weight: 800;
+            color: #0f2d4a;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+        }
+        .doc-sub {
+            text-align: center;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            font-size: 12px;
+            font-weight: 700;
+            color: #008a00;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            margin-bottom: 28px;
+        }
+        .body-text {
+            font-size: 14.5px;
+            line-height: 1.85;
+            text-align: justify;
+            color: #1e293b;
+            margin: 0 0 18px;
+        }
+        .details-box {
+            margin: 22px 0 24px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            overflow: hidden;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+        .details-box table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12.5px;
+        }
+        .details-box td {
+            padding: 9px 14px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .details-box tr:last-child td { border-bottom: none; }
+        .details-box td.k {
+            width: 34%;
+            background: #f8fafc;
+            font-weight: 700;
+            color: #475569;
+        }
+        .details-box td.v {
+            font-weight: 600;
+            color: #0f172a;
+        }
+        .sig-block {
+            margin-top: auto;
+            padding-top: 52px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+        .sig-left {
+            min-width: 240px;
+        }
+        .sig-line {
+            border-top: 1.5px solid #0f2d4a;
+            padding-top: 8px;
+            margin-top: 44px;
+        }
+        .sig-name {
+            font-size: 14px;
+            font-weight: 800;
+            color: #0f2d4a;
+        }
+        .sig-title {
+            font-size: 12px;
+            color: #475569;
+            margin-top: 2px;
+        }
+        .sig-org {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #008a00;
+            margin-top: 2px;
+        }
+        .stamp-box {
+            width: 128px;
+            height: 76px;
+            border: 1.5px dashed #cbd5e1;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10.5px;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            font-weight: 700;
+        }
+        .lh-footer {
+            margin-top: 32px;
+            padding-top: 12px;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            font-size: 10.5px;
+            color: #64748b;
+        }
+        @page {
+            size: A4 portrait;
+            margin: 0;
+        }
+        @media print {
+            body { background: #ffffff; padding: 0; margin: 0; }
+            .sheet { box-shadow: none; max-width: none; min-height: 296mm; padding: 16mm 18mm 14mm; }
+        }
+    </style>
+</head>
+<body>
+    <div class="sheet">
+        <div class="lh-header">
+            <div class="lh-brand">
+                <img src="assets/img/logo.svg" alt="Discover Pakistan" onerror="this.style.display='none'">
+                <div class="lh-org">
+                    <h1>DISCOVER PAKISTAN UHD TV</h1>
+                    <p>Human Resources &amp; Administration Department</p>
+                </div>
+            </div>
+            <div class="lh-meta">
+                <div class="lh-ref">Ref: ${esc(letter.ref_no)}</div>
+                <div>Date: ${esc(issueFmt)}</div>
+            </div>
+        </div>
+
+        <div class="doc-title">${esc(heading)}</div>
+        <div class="doc-sub">To Whom It May Concern</div>
+
+        <p class="body-text">${bodyPara1}</p>
+
+        <div class="details-box">
+            <table>
+                <tr><td class="k">Employee Name</td><td class="v">${esc(empName)}</td></tr>
+                ${emp.father_husband_name ? `<tr><td class="k">Father / Husband Name</td><td class="v">${esc(emp.father_husband_name)}</td></tr>` : ''}
+                ${emp.cnic_no ? `<tr><td class="k">CNIC Number</td><td class="v">${esc(emp.cnic_no)}</td></tr>` : ''}
+                <tr><td class="k">Employee Code</td><td class="v">${esc(empCode)}</td></tr>
+                <tr><td class="k">Designation / Role</td><td class="v">${esc(desig)}</td></tr>
+                <tr><td class="k">Department</td><td class="v">${esc(dept)}</td></tr>
+                <tr><td class="k">Period of Service</td><td class="v">${esc(joinFmt)} to ${esc(exitFmt)}${tenureTxt ? ' (' + esc(tenureTxt) + ')' : ''}</td></tr>
+            </table>
+        </div>
+
+        <p class="body-text">${esc(conduct)}</p>
+
+        <div class="sig-block">
+            <div class="sig-left">
+                <div class="sig-line">
+                    <div class="sig-name">${esc(letter.signatory_name || 'Director HR')}</div>
+                    <div class="sig-title">${esc(letter.signatory_title || 'Director HR / Legal')}</div>
+                    <div class="sig-org">Discover Pakistan UHD TV</div>
+                </div>
+            </div>
+            <div class="stamp-box">Company Stamp</div>
+        </div>
+
+        <div class="lh-footer">
+            <span>Verification Reference: ${esc(letter.ref_no)}</span>
+            <span>Discover Pakistan UHD TV • HR Records</span>
+        </div>
+    </div>
+    <script>window.onload = function() { setTimeout(function() { window.print(); }, 250); };</script>
+</body>
+</html>`);
+    win.document.close();
+}
+
+function renderLifecycleOffboarding(emp, clearance) {
+    const banner = document.getElementById('lc-clearance-banner');
+    if (banner) {
+        const loansCnt = clearance.pending_loans_count || 0;
+        const loansBal = clearance.pending_loans_balance || 0;
+        const finesCnt = clearance.unpaid_fines_count || 0;
+        const finesAmt = clearance.unpaid_fines_amount || 0;
+
+        banner.innerHTML = `
+            <div class="lc-clr-card ${loansBal > 0 ? 'is-warn' : 'is-clear'}">
+                <div class="lc-clr-lbl">Pending Loans / Advances</div>
+                <div class="lc-clr-val">${loansBal > 0 ? `PKR ${Number(loansBal).toLocaleString()} (${loansCnt} active)` : 'All Clear — PKR 0'}</div>
+            </div>
+            <div class="lc-clr-card ${finesAmt > 0 ? 'is-warn' : 'is-clear'}">
+                <div class="lc-clr-lbl">Active Payroll Fines</div>
+                <div class="lc-clr-val">${finesAmt > 0 ? `PKR ${Number(finesAmt).toLocaleString()} (${finesCnt} applied)` : 'All Clear — PKR 0'}</div>
+            </div>
+        `;
+    }
+
+    const isOffboarded = (emp.employment_status && emp.employment_status !== 'active') || emp.is_active == 0;
+    const heading = document.getElementById('lc-offboard-heading');
+    const desc = document.getElementById('lc-offboard-desc');
+    const btnSub = document.getElementById('lc-btn-offboard-submit');
+    const rehireForm = document.getElementById('lc-rehire-form');
+
+    if (heading) heading.textContent = isOffboarded ? 'Exit & Clearance Record' : 'Offboard Employee';
+    if (desc) {
+        desc.textContent = isOffboarded
+            ? 'This employee is currently archived in Ex-Employees. You can update clearance verification or generate official letters anytime.'
+            : 'Revokes portal login and moves staff to Ex-Employees while keeping all attendance, payroll, and worksheet records permanently intact.';
+    }
+    if (btnSub) {
+        btnSub.textContent = isOffboarded ? 'Update Exit & Clearance' : 'Confirm Offboarding';
+        btnSub.className = isOffboarded ? 'emp-primary-btn lc-sm-btn' : 'lc-danger-btn';
+    }
+    if (rehireForm) {
+        rehireForm.style.display = isOffboarded ? 'block' : 'none';
+        if (isOffboarded) {
+            const rhDate = document.getElementById('lc-rh-date');
+            const rhDesig = document.getElementById('lc-rh-desig');
+            const rhType = document.getElementById('lc-rh-type');
+            if (rhDate) rhDate.value = new Date().toISOString().split('T')[0];
+            if (rhDesig) rhDesig.value = emp.designation || '';
+            if (rhType) rhType.value = emp.employment_type || 'full_time';
+        }
+    }
+
+    const stEl = document.getElementById('lc-off-status');
+    const dtEl = document.getElementById('lc-off-date');
+    const rhEl = document.getElementById('lc-off-rehire');
+    const rsEl = document.getElementById('lc-off-reason');
+    const eqEl = document.getElementById('lc-clr-equipment');
+    const smEl = document.getElementById('lc-clr-settlement');
+    const ntEl = document.getElementById('lc-clr-notes');
+
+    const defaultExitType = (emp.employment_status && emp.employment_status !== 'active')
+        ? emp.employment_status
+        : (emp.employment_type === 'internship' ? 'internship_completed' : 'resigned');
+
+    if (stEl) stEl.value = defaultExitType;
+    if (dtEl) dtEl.value = emp.exit_date || new Date().toISOString().split('T')[0];
+    if (rhEl) rhEl.value = (emp.rehire_eligible == 0 || emp.rehire_eligible === '0') ? '0' : '1';
+    if (rsEl) rsEl.value = emp.exit_reason || '';
+    if (eqEl) eqEl.checked = emp.clearance_equipment == 1;
+    if (smEl) smEl.checked = emp.clearance_settlement == 1;
+    if (ntEl) ntEl.value = emp.clearance_notes || '';
+}
+
+async function handleOffboardEmployeeSubmit(e) {
+    if (e) e.preventDefault();
+    const emp = _lcState.data?.employee || {};
+    const isAlreadyOff = (emp.employment_status && emp.employment_status !== 'active') || emp.is_active == 0;
+    if (!isAlreadyOff) {
+        if (!confirm(`Confirm offboarding for ${emp.name || 'this employee'}?\n\nPortal access will be disabled and they will move to Ex-Employees while keeping all history, attendance, and payroll intact.`)) {
+            return;
+        }
+    }
+
+    const payload = {
+        action: 'offboard_employee',
+        employee_id: _lcState.employeeId,
+        employment_status: document.getElementById('lc-off-status')?.value || 'resigned',
+        exit_date: document.getElementById('lc-off-date')?.value || new Date().toISOString().split('T')[0],
+        rehire_eligible: document.getElementById('lc-off-rehire')?.value === '1' ? 1 : 0,
+        exit_reason: document.getElementById('lc-off-reason')?.value.trim() || '',
+        clearance_equipment: document.getElementById('lc-clr-equipment')?.checked ? 1 : 0,
+        clearance_settlement: document.getElementById('lc-clr-settlement')?.checked ? 1 : 0,
+        clearance_notes: document.getElementById('lc-clr-notes')?.value.trim() || ''
+    };
+
+    try {
+        const res = await fetch('api/employees.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message || 'Employee offboarded.', 'success');
+            await reloadEmployeeLifecycleData('offboarding');
+            await loadEmployeeDirectory();
+        } else {
+            showToast(data.message || 'Failed to offboard employee.', 'error');
+        }
+    } catch (err) {
+        showToast('Network error during offboarding.', 'error');
+    }
+}
+window.handleOffboardEmployeeSubmit = handleOffboardEmployeeSubmit;
+
+async function handleRehireEmployeeSubmit(e) {
+    if (e) e.preventDefault();
+    const emp = _lcState.data?.employee || {};
+    if (!confirm(`Rehire ${emp.name || 'this ex-employee'} back into Active Staff on the same profile?`)) return;
+
+    const payload = {
+        action: 'rehire_employee',
+        employee_id: _lcState.employeeId,
+        rehire_date: document.getElementById('lc-rh-date')?.value || new Date().toISOString().split('T')[0],
+        designation: document.getElementById('lc-rh-desig')?.value.trim() || '',
+        employment_type: document.getElementById('lc-rh-type')?.value || 'full_time',
+        remarks: document.getElementById('lc-rh-remarks')?.value.trim() || '',
+        can_login: document.getElementById('lc-rh-login')?.checked ? 1 : 0
+    };
+
+    try {
+        const res = await fetch('api/employees.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message || 'Employee rehired!', 'success');
+            await reloadEmployeeLifecycleData('timeline');
+            await loadEmployeeDirectory();
+        } else {
+            showToast(data.message || 'Failed to rehire employee.', 'error');
+        }
+    } catch (err) {
+        showToast('Network error during rehire.', 'error');
+    }
+}
+window.handleRehireEmployeeSubmit = handleRehireEmployeeSubmit;

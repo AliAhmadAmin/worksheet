@@ -1378,16 +1378,317 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                     </div>
                 </div>
                 <div class="modal-footer emp-form-modal-footer">
-                    <button type="button" id="btn-modal-delete-emp" class="emp-act-btn emp-act-purge emp-modal-del-btn" onclick="handleDeleteEmployeeFromModal()" title="Archive / Delete employee" aria-label="Delete Employee">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
-                        <span class="emp-modal-del-lbl">Delete Employee</span>
-                    </button>
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <button type="button" id="btn-modal-delete-emp" class="emp-act-btn emp-act-purge emp-modal-del-btn" onclick="handleDeleteEmployeeFromModal()" title="Archive / Delete employee" aria-label="Delete Employee">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                            <span class="emp-modal-del-lbl">Delete Employee</span>
+                        </button>
+                        <button type="button" id="btn-modal-emp-lifecycle" class="emp-act-btn emp-act-history" style="display: none;" onclick="openLifecycleFromEditModal()" title="View Career History, Official Letters & Offboarding">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                            <span>History &amp; Letters</span>
+                        </button>
+                    </div>
                     <div class="emp-form-footer-right">
                         <button type="button" class="btn btn-outline" onclick="closeModal('edit-employee-modal')">Cancel</button>
                         <button type="submit" class="emp-primary-btn">Save Changes</button>
                     </div>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL: EMPLOYEE LIFECYCLE (CAREER HISTORY, OFFICIAL LETTERS & OFFBOARDING) -->
+    <div id="employee-lifecycle-modal" class="modal-overlay">
+        <div class="modal-content lc-modal-card">
+            <div class="lc-modal-header">
+                <div class="lc-emp-head">
+                    <div id="lc-emp-avatar" class="lc-avatar">?</div>
+                    <div class="lc-emp-meta">
+                        <div class="lc-emp-name-row">
+                            <h3 id="lc-emp-name">Employee History</h3>
+                            <span id="lc-emp-code" class="emp-code-pill">DP-000</span>
+                            <span id="lc-emp-status-pill" class="lc-status-pill lc-status-active">Active</span>
+                        </div>
+                        <div id="lc-emp-sub" class="lc-emp-sub">Designation • Department • Tenure</div>
+                    </div>
+                </div>
+                <button type="button" class="lc-close-btn" onclick="closeModal('employee-lifecycle-modal')" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+
+            <!-- Lifecycle Tabs -->
+            <div class="lc-tabs-bar" role="tablist">
+                <button type="button" id="lc-tab-btn-timeline" class="lc-tab-btn active" onclick="switchLifecycleTab('timeline')">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <span>Career Timeline</span>
+                    <span id="lc-cnt-timeline" class="lc-tab-cnt">0</span>
+                </button>
+                <button type="button" id="lc-tab-btn-letters" class="lc-tab-btn" onclick="switchLifecycleTab('letters')" style="display: none;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                    <span>Official Letters</span>
+                    <span id="lc-cnt-letters" class="lc-tab-cnt">0</span>
+                </button>
+                <button type="button" id="lc-tab-btn-offboarding" class="lc-tab-btn" onclick="switchLifecycleTab('offboarding')" style="display: none;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                    <span id="lc-tab-offboarding-lbl">Offboarding &amp; Exit</span>
+                </button>
+            </div>
+
+            <div class="lc-modal-body" id="lc-modal-body">
+                <!-- Loading State -->
+                <div id="lc-loading-state" class="lc-loading">
+                    <div class="ws-skel-bar" style="width: 55%; height: 14px;"></div>
+                    <div class="ws-skel-bar" style="width: 90%; height: 48px; margin-top: 12px;"></div>
+                    <div class="ws-skel-bar" style="width: 82%; height: 48px; margin-top: 10px;"></div>
+                </div>
+
+                <!-- TAB 1: CAREER TIMELINE -->
+                <div id="lc-pane-timeline" class="lc-pane" style="display: none;">
+                    <div class="lc-pane-top">
+                        <h4 class="lc-sec-title">Career History</h4>
+                        <button type="button" id="lc-btn-toggle-add-event" class="emp-primary-btn lc-sm-btn" style="display: none;" onclick="toggleAddMilestoneForm()">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            <span>Add Milestone</span>
+                        </button>
+                    </div>
+
+                    <!-- Inline Add Milestone Form -->
+                    <form id="lc-add-milestone-form" class="lc-inline-card" style="display: none;" onsubmit="handleAddHistoryMilestone(event)">
+                        <div class="lc-form-grid-3">
+                            <div class="lc-field">
+                                <label>Event Type</label>
+                                <select id="lc-ev-type" class="input-control">
+                                    <option value="promotion">Promotion / Role Change</option>
+                                    <option value="increment">Salary Increment (HR Only)</option>
+                                    <option value="salary_revision">Salary Revision / Reduction (HR Only)</option>
+                                    <option value="transfer">Department Transfer</option>
+                                    <option value="status_change">Status Change</option>
+                                    <option value="appreciation">Appreciation / Award</option>
+                                    <option value="warning">Formal Warning</option>
+                                    <option value="joined">Joining Record</option>
+                                    <option value="other">Other Milestone</option>
+                                </select>
+                            </div>
+                            <div class="lc-field">
+                                <label>Effective Date</label>
+                                <input type="date" id="lc-ev-date" class="input-control" required>
+                            </div>
+                            <div class="lc-field">
+                                <label>Milestone Title</label>
+                                <input type="text" id="lc-ev-title" class="input-control" placeholder="e.g. Promoted to Senior Producer" required>
+                            </div>
+                        </div>
+                        <div class="lc-form-grid-2" style="margin-top: 10px;">
+                            <div class="lc-field">
+                                <label>Previous Value <span class="lc-opt">(Optional)</span></label>
+                                <input type="text" id="lc-ev-old" class="input-control" placeholder="e.g. Junior Producer / PKR 60,000">
+                            </div>
+                            <div class="lc-field">
+                                <label>New Value <span class="lc-opt">(Optional)</span></label>
+                                <input type="text" id="lc-ev-new" class="input-control" placeholder="e.g. Senior Producer / PKR 75,000">
+                            </div>
+                        </div>
+                        <div class="lc-field" style="margin-top: 10px;">
+                            <label>Remarks / Reference <span class="lc-opt">(Optional)</span></label>
+                            <input type="text" id="lc-ev-remarks" class="input-control" placeholder="e.g. Annual Appraisal 2026 — Approved by Management">
+                        </div>
+                        <div class="lc-inline-actions">
+                            <button type="button" class="btn btn-outline lc-sm-btn" onclick="toggleAddMilestoneForm(false)">Cancel</button>
+                            <button type="submit" class="emp-primary-btn lc-sm-btn">Save Milestone</button>
+                        </div>
+                    </form>
+
+                    <!-- Disciplinary & Track Record Summary Strip -->
+                    <div id="lc-disciplinary-strip" class="lc-disc-strip" style="display: none;"></div>
+
+                    <!-- Vertical Timeline -->
+                    <div id="lc-timeline-list" class="lc-timeline"></div>
+                </div>
+
+                <!-- TAB 2: OFFICIAL LETTERS -->
+                <div id="lc-pane-letters" class="lc-pane" style="display: none;">
+                    <form id="lc-letter-form" class="lc-letter-card" onsubmit="handleGenerateEmployeeLetter(event)">
+                        <!-- Compact Segmented Letter Type Switcher -->
+                        <div class="lc-letter-seg" id="lc-letter-type-cards">
+                            <label class="lc-seg-item active" data-type="experience">
+                                <input type="radio" name="lc_letter_type" value="experience" checked onchange="handleLetterTypeChange('experience')">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+                                <span>Experience Certificate</span>
+                            </label>
+                            <label class="lc-seg-item" data-type="internship">
+                                <input type="radio" name="lc_letter_type" value="internship" onchange="handleLetterTypeChange('internship')">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+                                <span>Internship Certificate</span>
+                            </label>
+                            <label class="lc-seg-item" data-type="relieving">
+                                <input type="radio" name="lc_letter_type" value="relieving" onchange="handleLetterTypeChange('relieving')">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                                <span>Relieving &amp; Clearance</span>
+                            </label>
+                        </div>
+
+                        <div class="lc-letter-fields">
+                            <div class="lc-form-grid-3">
+                                <div class="lc-field">
+                                    <label>Joining Date</label>
+                                    <input type="date" id="lc-lt-join" class="input-control lc-inp">
+                                </div>
+                                <div class="lc-field">
+                                    <label>Last Working Day</label>
+                                    <input type="date" id="lc-lt-exit" class="input-control lc-inp">
+                                </div>
+                                <div class="lc-field">
+                                    <label>Issue Date</label>
+                                    <input type="date" id="lc-lt-issue" class="input-control lc-inp" required>
+                                </div>
+                            </div>
+
+                            <div class="lc-form-grid-2">
+                                <div class="lc-field">
+                                    <label>Designation</label>
+                                    <input type="text" id="lc-lt-desig" class="input-control lc-inp" placeholder="e.g. Senior Producer" required>
+                                </div>
+                                <div class="lc-field">
+                                    <label>Department</label>
+                                    <input type="text" id="lc-lt-dept" class="input-control lc-inp" placeholder="e.g. Programming">
+                                </div>
+                            </div>
+
+                            <div class="lc-form-grid-2">
+                                <div class="lc-field">
+                                    <label>Signatory</label>
+                                    <input type="text" id="lc-lt-sig-name" class="input-control lc-inp" placeholder="e.g. Mukhtar Ahmed" required>
+                                </div>
+                                <div class="lc-field">
+                                    <label>Signatory Title</label>
+                                    <input type="text" id="lc-lt-sig-title" class="input-control lc-inp" placeholder="e.g. Director HR / Legal" required>
+                                </div>
+                            </div>
+
+                            <div class="lc-field">
+                                <label>Conduct Remark</label>
+                                <textarea id="lc-lt-conduct" class="input-control lc-textarea" rows="2"></textarea>
+                            </div>
+                        </div>
+
+                        <div class="lc-letter-footer">
+                            <span id="lc-letter-ref-preview" class="lc-ref-preview">Auto Ref: DP/HR/EXP/<?= date('Y') ?>/•••</span>
+                            <button type="submit" id="lc-btn-issue-letter" class="emp-primary-btn lc-sm-btn">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                                <span>Generate &amp; Print</span>
+                            </button>
+                        </div>
+                    </form>
+
+                    <div class="lc-archive-head">
+                        <h4 class="lc-sec-title">Issued Letters</h4>
+                        <span id="lc-letters-archive-count" class="lc-archive-pill">0</span>
+                    </div>
+                    <div id="lc-letters-list" class="lc-letters-list"></div>
+                </div>
+
+                <!-- TAB 3: OFFBOARDING & EXIT / REHIRE -->
+                <div id="lc-pane-offboarding" class="lc-pane" style="display: none;">
+                    <!-- Live Financial & Dues Clearance Check -->
+                    <div id="lc-clearance-banner" class="lc-clearance-grid"></div>
+
+                    <!-- Offboarding / Exit Record Form -->
+                    <form id="lc-offboard-form" class="lc-inline-card" onsubmit="handleOffboardEmployeeSubmit(event)">
+                        <div class="lc-pane-top" style="margin-bottom: 10px;">
+                            <h4 id="lc-offboard-heading" class="lc-sec-title">Offboard Employee</h4>
+                        </div>
+
+                        <div class="lc-form-grid-3">
+                            <div class="lc-field">
+                                <label>Separation Type</label>
+                                <select id="lc-off-status" class="input-control">
+                                    <option value="resigned">Resigned</option>
+                                    <option value="internship_completed">Internship Completed</option>
+                                    <option value="contract_ended">Contract Ended</option>
+                                    <option value="terminated">Terminated</option>
+                                    <option value="absconded">Absconded</option>
+                                </select>
+                            </div>
+                            <div class="lc-field">
+                                <label>Last Working Day</label>
+                                <input type="date" id="lc-off-date" class="input-control" required>
+                            </div>
+                            <div class="lc-field">
+                                <label>Rehire Eligibility</label>
+                                <select id="lc-off-rehire" class="input-control">
+                                    <option value="1">Eligible for Rehire</option>
+                                    <option value="0">Not Eligible for Rehire</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="lc-field" style="margin-top: 10px;">
+                            <label>Exit Reason / Handover Notes</label>
+                            <textarea id="lc-off-reason" class="input-control" rows="2" placeholder="e.g. Resigned for higher studies — completed 30-day notice and handover smoothly."></textarea>
+                        </div>
+
+                        <div class="lc-checklist-box">
+                            <div class="lc-checklist-title">Clearance Verification</div>
+                            <label class="lc-check-row">
+                                <input type="checkbox" id="lc-clr-equipment">
+                                <span>Company equipment, ID card &amp; studio assets returned</span>
+                            </label>
+                            <label class="lc-check-row">
+                                <input type="checkbox" id="lc-clr-settlement">
+                                <span>Full &amp; final payroll / loan settlement cleared</span>
+                            </label>
+                            <div class="lc-field" style="margin-top: 8px;">
+                                <input type="text" id="lc-clr-notes" class="input-control" placeholder="Clearance remarks (optional, e.g. Laptop & access card handed to IT)">
+                            </div>
+                        </div>
+
+                        <div class="lc-inline-actions">
+                            <button type="submit" id="lc-btn-offboard-submit" class="lc-danger-btn">Confirm Offboarding</button>
+                        </div>
+                    </form>
+
+                    <!-- Rehire Card (Shown only when employee is already offboarded) -->
+                    <form id="lc-rehire-form" class="lc-rehire-card" style="display: none;" onsubmit="handleRehireEmployeeSubmit(event)">
+                        <div class="lc-pane-top" style="margin-bottom: 10px;">
+                            <h4 class="lc-sec-title" style="color: #047857;">Rehire to Active Staff</h4>
+                        </div>
+                        <div class="lc-form-grid-3">
+                            <div class="lc-field">
+                                <label>Rehire Effective Date</label>
+                                <input type="date" id="lc-rh-date" class="input-control" required>
+                            </div>
+                            <div class="lc-field">
+                                <label>Designation</label>
+                                <input type="text" id="lc-rh-desig" class="input-control" placeholder="Current or new designation">
+                            </div>
+                            <div class="lc-field">
+                                <label>Employment Type</label>
+                                <select id="lc-rh-type" class="input-control">
+                                    <option value="full_time">Full-Time</option>
+                                    <option value="contract">Contractual</option>
+                                    <option value="probation">Probation</option>
+                                    <option value="internship">Internship</option>
+                                    <option value="part_time">Part-Time</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="lc-form-grid-2" style="margin-top: 10px; align-items: end;">
+                            <div class="lc-field">
+                                <label>Rehire Remarks</label>
+                                <input type="text" id="lc-rh-remarks" class="input-control" placeholder="e.g. Rejoined Production Desk">
+                            </div>
+                            <label class="lc-check-row" style="padding-bottom: 6px;">
+                                <input type="checkbox" id="lc-rh-login" checked>
+                                <span>Re-enable portal login (if email exists)</span>
+                            </label>
+                        </div>
+                        <div class="lc-inline-actions">
+                            <button type="submit" class="emp-primary-btn lc-sm-btn">Rehire to Active Staff</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
 

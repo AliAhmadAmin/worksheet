@@ -37,8 +37,67 @@ if ($isHod) {
     $managedDeptIds = getHodManagedDepartmentIds($pdo, $currentUserId, $userDeptId);
 }
 
-if (in_array($action, ['list', 'get'])) {
+if (in_array($action, ['list', 'get', 'get_lifecycle'])) {
     session_write_close();
+}
+
+function dpLogEmployeeHistory(
+    PDO $pdo,
+    int $empId,
+    string $eventType,
+    string $eventDate,
+    string $title,
+    ?string $oldVal = null,
+    ?string $newVal = null,
+    ?string $remarks = null,
+    int $isHrOnly = 0,
+    ?int $createdBy = null
+): void {
+    try {
+        $stmt = $pdo->prepare("
+            INSERT INTO hr_employee_history
+                (employee_id, event_type, event_date, title, old_value, new_value, remarks, is_hr_only, created_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $stmt->execute([
+            $empId,
+            $eventType,
+            $eventDate ?: date('Y-m-d'),
+            $title,
+            $oldVal,
+            $newVal,
+            $remarks,
+            $isHrOnly ? 1 : 0,
+            $createdBy ?: null
+        ]);
+    } catch (Throwable $e) {
+        // Non-fatal so employee saves never fail
+    }
+}
+
+function dpFormatEmploymentTypeLabel(?string $type): string {
+    $map = [
+        'full_time' => 'Full-Time',
+        'part_time' => 'Part-Time',
+        'contract' => 'Contractual',
+        'internship' => 'Internship',
+        'probation' => 'Probation'
+    ];
+    $key = strtolower(trim((string)$type));
+    return $map[$key] ?? ($type ? ucwords(str_replace('_', ' ', $type)) : 'Full-Time');
+}
+
+function dpFormatExitStatusLabel(?string $status): string {
+    $map = [
+        'active' => 'Active',
+        'resigned' => 'Resigned',
+        'terminated' => 'Terminated',
+        'contract_ended' => 'Contract Ended',
+        'internship_completed' => 'Internship Completed',
+        'absconded' => 'Absconded'
+    ];
+    $key = strtolower(trim((string)$status));
+    return $map[$key] ?? ucwords(str_replace('_', ' ', $key ?: 'active'));
 }
 
 switch ($action) {
@@ -112,6 +171,12 @@ switch ($action) {
                    p.father_husband_name, p.cnic_no, p.bank_name, p.bank_account_no, p.fixed_allowance,
                    p.basic_salary, p.hourly_rate, p.expected_hours, p.joining_date,
                    p.annual_leave_quota, p.casual_leave_quota, p.sick_leave_quota,
+                   COALESCE(NULLIF(p.employment_status, ''), 'active') as employment_status,
+                   p.exit_date, p.exit_reason,
+                   COALESCE(p.rehire_eligible, 1) as rehire_eligible,
+                   COALESCE(p.clearance_equipment, 0) as clearance_equipment,
+                   COALESCE(p.clearance_settlement, 0) as clearance_settlement,
+                   p.clearance_notes,
                    d.name as department_name, t.name as team_name 
             FROM employees e 
             LEFT JOIN hr_employee_profiles p ON e.id = p.employee_id
@@ -148,6 +213,8 @@ switch ($action) {
                 unset($emp['fixed_allowance']);
                 unset($emp['bank_name']);
                 unset($emp['bank_account_no']);
+                unset($emp['exit_reason']);
+                unset($emp['clearance_notes']);
                 if ($isItAdmin) {
                     unset($emp['joining_date']);
                 }
@@ -546,6 +613,29 @@ switch ($action) {
             $syncRoster->execute([$deptId, $currMonth, $newEmpId, $designation, $shiftTiming, $weeklyOff, $currentUserId]);
         }
 
+        // Auto-log initial Joining milestone in Career Timeline
+        $joinDeptName = '';
+        if ($deptId) {
+            try {
+                $stmtDN = $pdo->prepare("SELECT name FROM departments WHERE id = ?");
+                $stmtDN->execute([$deptId]);
+                $joinDeptName = (string)($stmtDN->fetchColumn() ?: '');
+            } catch (Throwable $e) {}
+        }
+        $joinSummary = trim(($designation ?: 'Staff') . ($joinDeptName ? ' • ' . $joinDeptName : ''));
+        dpLogEmployeeHistory(
+            $pdo,
+            (int)$newEmpId,
+            'joined',
+            $joiningDate ?: date('Y-m-d'),
+            'Joined',
+            null,
+            $joinSummary,
+            dpFormatEmploymentTypeLabel($employmentType),
+            0,
+            $currentUserId
+        );
+
         $loginMsg = $canLogin ? "with portal login enabled" : "as profile/roster only (no login)";
         echo json_encode(['success' => true, 'message' => "Employee {$name} ({$empCode}) added successfully {$loginMsg}!", 'id' => $newEmpId]);
         break;
@@ -915,6 +1005,22 @@ switch ($action) {
             $requiresWorksheet = in_array(strtolower($role), $nonSheetRolesUpd, true) ? 0 : 1;
         }
 
+        // Snapshot previous employee attributes for automatic Career History tracking
+        $prevEmpSnap = null;
+        try {
+            $stmtPrev = $pdo->prepare("
+                SELECT e.designation, e.department_id, e.employment_type,
+                       d.name as department_name,
+                       p.basic_salary, p.employment_type as profile_emp_type
+                FROM employees e
+                LEFT JOIN departments d ON e.department_id = d.id
+                LEFT JOIN hr_employee_profiles p ON e.id = p.employee_id
+                WHERE e.id = ?
+            ");
+            $stmtPrev->execute([$id]);
+            $prevEmpSnap = $stmtPrev->fetch(PDO::FETCH_ASSOC) ?: null;
+        } catch (Throwable $e) {}
+
         if ($avatar === '__REMOVE__') {
             $stmt = $pdo->prepare("UPDATE employees SET name = ?, email = ?, role = ?, designation = ?, department_id = ?, team_id = ?, avatar = NULL, can_login = ?, requires_worksheet = ?, is_active = ?, phone = ?, whatsapp_number = ?, emp_code = ?, shift_timing = COALESCE(NULLIF(?, ''), shift_timing), weekly_off = COALESCE(NULLIF(?, ''), weekly_off), shift_policy = ?, late_grace_minutes = ?, employment_type = ? WHERE id = ?");
             $stmt->execute([$name, $email, $role, $designation, $deptId, $teamId, $canLogin, $requiresWorksheet, $isActive, $phone, $phone, $empCode, $shiftTiming, $weeklyOff, $shiftPolicy, $lateGraceMinutes, $employmentType, $id]);
@@ -971,6 +1077,91 @@ switch ($action) {
                 employment_type = VALUES(employment_type)
         ");
         $stmtProf->execute([$id, $empCode, $phone, $phone, $fatherHusbandName, $cnicNo, $bankName, $bankAccountNo, $fixedAllowance, $basicSalary, $expectedHours, $shiftPolicy, $joiningDate, $annualQuota, $casualQuota, $sickQuota, $employmentType]);
+
+        // Auto-log meaningful Career Timeline changes (Designation, Department, Employment Type, Salary)
+        if ($prevEmpSnap) {
+            $todayHist = date('Y-m-d');
+            $oldDesig = trim((string)($prevEmpSnap['designation'] ?? ''));
+            $newDesig = trim((string)$designation);
+            if ($oldDesig !== '' && $newDesig !== '' && strcasecmp($oldDesig, $newDesig) !== 0) {
+                dpLogEmployeeHistory(
+                    $pdo,
+                    (int)$id,
+                    'promotion',
+                    $todayHist,
+                    'Designation Changed',
+                    $oldDesig,
+                    $newDesig,
+                    null,
+                    0,
+                    $currentUserId
+                );
+            }
+
+            $oldDeptId = (int)($prevEmpSnap['department_id'] ?? 0);
+            $newDeptId = (int)($deptId ?? 0);
+            if ($oldDeptId > 0 && $newDeptId > 0 && $oldDeptId !== $newDeptId) {
+                $oldDeptName = $prevEmpSnap['department_name'] ?: ('Dept #' . $oldDeptId);
+                $newDeptName = 'Dept #' . $newDeptId;
+                try {
+                    $stmtND = $pdo->prepare("SELECT name FROM departments WHERE id = ?");
+                    $stmtND->execute([$newDeptId]);
+                    $fetchedND = $stmtND->fetchColumn();
+                    if ($fetchedND) $newDeptName = $fetchedND;
+                } catch (Throwable $e) {}
+                dpLogEmployeeHistory(
+                    $pdo,
+                    (int)$id,
+                    'transfer',
+                    $todayHist,
+                    'Department Transfer',
+                    $oldDeptName,
+                    $newDeptName,
+                    null,
+                    0,
+                    $currentUserId
+                );
+            }
+
+            $oldType = strtolower(trim((string)($prevEmpSnap['employment_type'] ?: $prevEmpSnap['profile_emp_type'] ?: 'full_time')));
+            $newType = strtolower(trim((string)$employmentType));
+            if ($oldType !== '' && $newType !== '' && $oldType !== $newType) {
+                dpLogEmployeeHistory(
+                    $pdo,
+                    (int)$id,
+                    'status_change',
+                    $todayHist,
+                    'Employment Status Updated',
+                    dpFormatEmploymentTypeLabel($oldType),
+                    dpFormatEmploymentTypeLabel($newType),
+                    null,
+                    0,
+                    $currentUserId
+                );
+            }
+
+            if ($canManageSalary && isset($data['basic_salary'])) {
+                $oldSal = (float)($prevEmpSnap['basic_salary'] ?? 0);
+                $newSal = (float)$basicSalary;
+                if ($oldSal > 0 && $newSal > 0 && abs($newSal - $oldSal) >= 1) {
+                    $isIncrease = $newSal > $oldSal;
+                    $salType = $isIncrease ? 'increment' : 'salary_revision';
+                    $salTitle = $isIncrease ? 'Salary Increment' : 'Salary Decreased';
+                    dpLogEmployeeHistory(
+                        $pdo,
+                        (int)$id,
+                        $salType,
+                        $todayHist,
+                        $salTitle,
+                        'PKR ' . number_format($oldSal, 0),
+                        'PKR ' . number_format($newSal, 0),
+                        null,
+                        1,
+                        $currentUserId
+                    );
+                }
+            }
+        }
 
         // Sync shared departments for cross-department task assignments
         if (isset($data['shared_department_ids']) && is_array($data['shared_department_ids'])) {
@@ -1591,6 +1782,509 @@ switch ($action) {
             }
         }
         echo json_encode(['success' => true, 'message' => 'Shared departments updated successfully.']);
+        break;
+
+    case 'get_lifecycle':
+        $empId = (int)($_GET['employee_id'] ?? $data['employee_id'] ?? 0);
+        if (!$empId) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Employee ID is required.']);
+            exit;
+        }
+        if (!$canManageSalary && !$isHod) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Only HR, Super Admin, or Department HOD can view employee history.']);
+            exit;
+        }
+
+        $stmtE = $pdo->prepare("
+            SELECT e.id, e.name, e.email, e.role, e.designation, e.department_id, e.team_id,
+                   e.avatar, e.can_login, e.is_active, e.deleted_at, e.created_at,
+                   COALESCE(NULLIF(p.emp_code, ''), NULLIF(e.emp_code, '')) as emp_code,
+                   COALESCE(NULLIF(e.employment_type, ''), NULLIF(p.employment_type, ''), 'full_time') as employment_type,
+                   COALESCE(NULLIF(p.employment_status, ''), 'active') as employment_status,
+                   p.joining_date, p.exit_date, p.exit_reason,
+                   COALESCE(p.rehire_eligible, 1) as rehire_eligible,
+                   COALESCE(p.clearance_equipment, 0) as clearance_equipment,
+                   COALESCE(p.clearance_settlement, 0) as clearance_settlement,
+                   p.clearance_notes, p.offboarded_at,
+                   p.father_husband_name, p.cnic_no, p.phone, p.basic_salary,
+                   d.name as department_name, t.name as team_name
+            FROM employees e
+            LEFT JOIN hr_employee_profiles p ON e.id = p.employee_id
+            LEFT JOIN departments d ON e.department_id = d.id
+            LEFT JOIN teams t ON e.team_id = t.id
+            WHERE e.id = ?
+        ");
+        $stmtE->execute([$empId]);
+        $empRow = $stmtE->fetch(PDO::FETCH_ASSOC);
+        if (!$empRow) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'Employee not found.']);
+            exit;
+        }
+
+        if ($isHod && !$canManageSalary && !in_array((int)$empRow['department_id'], $managedDeptIds, true)) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'You can only view history for staff in your managed department(s).']);
+            exit;
+        }
+
+        if (!$canManageSalary) {
+            unset($empRow['basic_salary'], $empRow['exit_reason'], $empRow['clearance_notes']);
+        }
+
+        // Fetch Career Timeline
+        $histWhere = $canManageSalary ? "h.employee_id = ?" : "h.employee_id = ? AND h.is_hr_only = 0";
+        $stmtH = $pdo->prepare("
+            SELECT h.*, cb.name as created_by_name
+            FROM hr_employee_history h
+            LEFT JOIN employees cb ON h.created_by = cb.id
+            WHERE {$histWhere}
+            ORDER BY h.event_date DESC, h.id DESC
+        ");
+        $stmtH->execute([$empId]);
+        $history = $stmtH->fetchAll(PDO::FETCH_ASSOC);
+
+        // Ensure a baseline 'joined' milestone is visible when joining_date or created_at exists
+        $hasJoinedEvent = false;
+        foreach ($history as $hrItem) {
+            if (($hrItem['event_type'] ?? '') === 'joined') {
+                $hasJoinedEvent = true;
+                break;
+            }
+        }
+        if (!$hasJoinedEvent) {
+            $joinDateFallback = !empty($empRow['joining_date'])
+                ? $empRow['joining_date']
+                : (!empty($empRow['created_at']) ? substr($empRow['created_at'], 0, 10) : date('Y-m-d'));
+            $history[] = [
+                'id' => 0,
+                'employee_id' => $empId,
+                'event_type' => 'joined',
+                'event_date' => $joinDateFallback,
+                'title' => 'Joined',
+                'old_value' => null,
+                'new_value' => trim(($empRow['designation'] ?: 'Staff') . (!empty($empRow['department_name']) ? ' • ' . $empRow['department_name'] : '')),
+                'remarks' => null,
+                'is_hr_only' => 0,
+                'created_by_name' => 'System',
+                'is_virtual' => 1
+            ];
+        }
+
+        // Disciplinary & Fines track record summary
+        $disciplinary = ['show_cause_count' => 0, 'fines_count' => 0, 'fines_total' => 0.0, 'items' => []];
+        try {
+            $stmtSC = $pdo->prepare("
+                SELECT id, notice_date as event_date, title, status, violation_category
+                FROM hr_show_cause_notices
+                WHERE employee_id = ?
+                ORDER BY notice_date DESC LIMIT 10
+            ");
+            $stmtSC->execute([$empId]);
+            $scRows = $stmtSC->fetchAll(PDO::FETCH_ASSOC);
+            $disciplinary['show_cause_count'] = count($scRows);
+            foreach ($scRows as $sc) {
+                $disciplinary['items'][] = [
+                    'kind' => 'show_cause',
+                    'date' => $sc['event_date'],
+                    'title' => $sc['title'],
+                    'status' => $sc['status'],
+                    'category' => $sc['violation_category']
+                ];
+            }
+
+            $stmtFN = $pdo->prepare("
+                SELECT id, fine_date, amount, fine_category, reason, status
+                FROM hr_fines
+                WHERE employee_id = ?
+                ORDER BY fine_date DESC LIMIT 10
+            ");
+            $stmtFN->execute([$empId]);
+            $fnRows = $stmtFN->fetchAll(PDO::FETCH_ASSOC);
+            $disciplinary['fines_count'] = count($fnRows);
+            foreach ($fnRows as $fn) {
+                if (($fn['status'] ?? '') === 'applied') {
+                    $disciplinary['fines_total'] += (float)$fn['amount'];
+                }
+                $disciplinary['items'][] = [
+                    'kind' => 'fine',
+                    'date' => $fn['fine_date'],
+                    'title' => 'Fine: PKR ' . number_format((float)$fn['amount'], 0) . ' — ' . ($fn['reason'] ?: ucfirst(str_replace('_', ' ', $fn['fine_category']))),
+                    'status' => $fn['status'],
+                    'category' => $fn['fine_category']
+                ];
+            }
+            usort($disciplinary['items'], function ($a, $b) {
+                return strcmp((string)($b['date'] ?? ''), (string)($a['date'] ?? ''));
+            });
+        } catch (Throwable $e) {}
+
+        // Live Clearance Check (Loans + Applied Fines) & Issued Letters (HR & Super Admin only)
+        $clearance = [
+            'pending_loans_count' => 0,
+            'pending_loans_balance' => 0.0,
+            'unpaid_fines_count' => 0,
+            'unpaid_fines_amount' => 0.0
+        ];
+        $letters = [];
+        $defaultSignatory = [
+            'name' => 'Human Resources',
+            'title' => 'Director HR / Legal'
+        ];
+        if (!empty($currentUserObj['designation']) && stripos($currentUserObj['designation'], 'hr') !== false) {
+            $defaultSignatory = [
+                'name' => $currentUserObj['name'],
+                'title' => $currentUserObj['designation']
+            ];
+        }
+
+        if ($canManageSalary) {
+            try {
+                $stmtLn = $pdo->prepare("
+                    SELECT COUNT(*) as cnt, COALESCE(SUM(GREATEST(amount - COALESCE(paid_amount, 0), 0)), 0) as bal
+                    FROM hr_loans
+                    WHERE employee_id = ? AND status IN ('approved', 'active') AND (amount - COALESCE(paid_amount, 0)) > 0
+                ");
+                $stmtLn->execute([$empId]);
+                $lnRow = $stmtLn->fetch(PDO::FETCH_ASSOC);
+                if ($lnRow) {
+                    $clearance['pending_loans_count'] = (int)$lnRow['cnt'];
+                    $clearance['pending_loans_balance'] = round((float)$lnRow['bal'], 2);
+                }
+
+                $stmtUnF = $pdo->prepare("
+                    SELECT COUNT(*) as cnt, COALESCE(SUM(amount), 0) as amt
+                    FROM hr_fines
+                    WHERE employee_id = ? AND status = 'applied' AND salary_month >= ?
+                ");
+                $stmtUnF->execute([$empId, date('Y-m')]);
+                $unfRow = $stmtUnF->fetch(PDO::FETCH_ASSOC);
+                if ($unfRow) {
+                    $clearance['unpaid_fines_count'] = (int)$unfRow['cnt'];
+                    $clearance['unpaid_fines_amount'] = round((float)$unfRow['amt'], 2);
+                }
+            } catch (Throwable $e) {}
+
+            try {
+                $stmtLt = $pdo->prepare("
+                    SELECT l.*, ib.name as issued_by_name
+                    FROM hr_employee_letters l
+                    LEFT JOIN employees ib ON l.issued_by = ib.id
+                    WHERE l.employee_id = ?
+                    ORDER BY l.issue_date DESC, l.id DESC
+                ");
+                $stmtLt->execute([$empId]);
+                $letters = $stmtLt->fetchAll(PDO::FETCH_ASSOC);
+            } catch (Throwable $e) {}
+
+            // Prefer HR Director / HR Manager as default signatory on formal letters
+            try {
+                $stmtHrSig = $pdo->query("
+                    SELECT name, designation FROM employees
+                    WHERE deleted_at IS NULL AND is_active = 1
+                      AND (LOWER(designation) LIKE '%director hr%' OR LOWER(designation) LIKE '%hr manager%' OR LOWER(designation) LIKE '%human resource%' OR role = 'hr')
+                    ORDER BY CASE WHEN LOWER(designation) LIKE '%director hr%' THEN 1 WHEN LOWER(designation) LIKE '%hr manager%' THEN 2 ELSE 3 END, id ASC
+                    LIMIT 1
+                ")->fetch(PDO::FETCH_ASSOC);
+                if ($stmtHrSig && !empty($stmtHrSig['name'])) {
+                    $defaultSignatory = [
+                        'name' => $stmtHrSig['name'],
+                        'title' => $stmtHrSig['designation'] ?: 'Director HR / Legal'
+                    ];
+                }
+            } catch (Throwable $e) {}
+        }
+
+        echo json_encode([
+            'success' => true,
+            'employee' => $empRow,
+            'history' => $history,
+            'disciplinary' => $disciplinary,
+            'clearance' => $clearance,
+            'letters' => $letters,
+            'default_signatory' => $defaultSignatory,
+            'permissions' => [
+                'can_manage_lifecycle' => $canManageSalary
+            ]
+        ]);
+        break;
+
+    case 'add_history_event':
+        if (!$canManageSalary) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Only HR or Super Admin can add career history milestones.']);
+            exit;
+        }
+        $empId = (int)($data['employee_id'] ?? 0);
+        $eventType = trim($data['event_type'] ?? 'other');
+        $allowedTypes = ['joined', 'promotion', 'increment', 'salary_revision', 'transfer', 'status_change', 'appreciation', 'warning', 'offboarded', 'rehired', 'other'];
+        if (!in_array($eventType, $allowedTypes, true)) $eventType = 'other';
+        $eventDate = trim($data['event_date'] ?? date('Y-m-d'));
+        $title = trim($data['title'] ?? '');
+        $oldVal = trim($data['old_value'] ?? '') ?: null;
+        $newVal = trim($data['new_value'] ?? '') ?: null;
+        $remarks = trim($data['remarks'] ?? '') ?: null;
+        $isHrOnly = in_array($eventType, ['increment', 'salary_revision'], true) ? 1 : (!empty($data['is_hr_only']) ? 1 : 0);
+
+        if (!$empId || $title === '') {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Employee ID and milestone title are required.']);
+            exit;
+        }
+
+        dpLogEmployeeHistory($pdo, $empId, $eventType, $eventDate, $title, $oldVal, $newVal, $remarks, $isHrOnly, $currentUserId);
+        echo json_encode(['success' => true, 'message' => 'Career milestone added to timeline.']);
+        break;
+
+    case 'delete_history_event':
+        if (!$canManageSalary) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Only HR or Super Admin can remove career history records.']);
+            exit;
+        }
+        $histId = (int)($data['id'] ?? 0);
+        $empId = (int)($data['employee_id'] ?? 0);
+        if (!$histId || !$empId) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Invalid milestone ID.']);
+            exit;
+        }
+        $pdo->prepare("DELETE FROM hr_employee_history WHERE id = ? AND employee_id = ?")->execute([$histId, $empId]);
+        echo json_encode(['success' => true, 'message' => 'Milestone removed.']);
+        break;
+
+    case 'offboard_employee':
+        if (!$canManageSalary) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Only HR or Super Admin can offboard an employee.']);
+            exit;
+        }
+        $empId = (int)($data['employee_id'] ?? 0);
+        if (!$empId) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Employee ID is required.']);
+            exit;
+        }
+        if ($empId === $currentUserId) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'You cannot offboard your own active account.']);
+            exit;
+        }
+
+        $allowedExitStatuses = ['resigned', 'terminated', 'contract_ended', 'internship_completed', 'absconded'];
+        $exitStatus = trim($data['employment_status'] ?? 'resigned');
+        if (!in_array($exitStatus, $allowedExitStatuses, true)) $exitStatus = 'resigned';
+
+        $exitDate = !empty($data['exit_date']) ? trim($data['exit_date']) : date('Y-m-d');
+        $exitReason = trim($data['exit_reason'] ?? '') ?: null;
+        $rehireEligible = isset($data['rehire_eligible']) ? (!empty($data['rehire_eligible']) ? 1 : 0) : 1;
+        $clrEquip = !empty($data['clearance_equipment']) ? 1 : 0;
+        $clrSettle = !empty($data['clearance_settlement']) ? 1 : 0;
+        $clrNotes = trim($data['clearance_notes'] ?? '') ?: null;
+
+        $stmtCheckPrev = $pdo->prepare("
+            SELECT e.name, e.is_active, COALESCE(p.employment_status, 'active') as prev_status, p.exit_date as prev_exit_date
+            FROM employees e
+            LEFT JOIN hr_employee_profiles p ON e.id = p.employee_id
+            WHERE e.id = ?
+        ");
+        $stmtCheckPrev->execute([$empId]);
+        $prevTarget = $stmtCheckPrev->fetch(PDO::FETCH_ASSOC);
+        if (!$prevTarget) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'Employee not found.']);
+            exit;
+        }
+
+        $pdo->prepare("UPDATE employees SET is_active = 0, can_login = 0, requires_worksheet = 0, deleted_at = NULL WHERE id = ?")
+            ->execute([$empId]);
+
+        $pdo->prepare("
+            INSERT INTO hr_employee_profiles (employee_id, employment_status, exit_date, exit_reason, rehire_eligible, clearance_equipment, clearance_settlement, clearance_notes, offboarded_by, offboarded_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+            ON DUPLICATE KEY UPDATE
+                employment_status = VALUES(employment_status),
+                exit_date = VALUES(exit_date),
+                exit_reason = VALUES(exit_reason),
+                rehire_eligible = VALUES(rehire_eligible),
+                clearance_equipment = VALUES(clearance_equipment),
+                clearance_settlement = VALUES(clearance_settlement),
+                clearance_notes = VALUES(clearance_notes),
+                offboarded_by = COALESCE(offboarded_by, VALUES(offboarded_by)),
+                offboarded_at = COALESCE(offboarded_at, NOW())
+        ")->execute([$empId, $exitStatus, $exitDate, $exitReason, $rehireEligible, $clrEquip, $clrSettle, $clrNotes, $currentUserId]);
+
+        $wasAlreadyOffboarded = ($prevTarget['prev_status'] !== 'active' && (int)$prevTarget['is_active'] === 0);
+        if (!$wasAlreadyOffboarded || $prevTarget['prev_status'] !== $exitStatus || $prevTarget['prev_exit_date'] !== $exitDate) {
+            $statusLabel = dpFormatExitStatusLabel($exitStatus);
+            $rehireTxt = $rehireEligible ? 'Eligible for Rehire' : 'Not Eligible for Rehire';
+            $histRemark = trim(($exitReason ? $exitReason . ' • ' : '') . $rehireTxt);
+            dpLogEmployeeHistory(
+                $pdo,
+                $empId,
+                'offboarded',
+                $exitDate,
+                "Separated — {$statusLabel}",
+                'Active',
+                $statusLabel,
+                $histRemark,
+                0,
+                $currentUserId
+            );
+        }
+
+        echo json_encode([
+            'success' => true,
+            'message' => $wasAlreadyOffboarded
+                ? "Exit & clearance details updated for {$prevTarget['name']}."
+                : "{$prevTarget['name']} offboarded cleanly ({$exitStatus}). Portal access revoked and historical records preserved."
+        ]);
+        break;
+
+    case 'rehire_employee':
+        if (!$canManageSalary) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Only HR or Super Admin can rehire an ex-employee.']);
+            exit;
+        }
+        $empId = (int)($data['employee_id'] ?? 0);
+        if (!$empId) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Employee ID is required.']);
+            exit;
+        }
+
+        $rehireDate = !empty($data['rehire_date']) ? trim($data['rehire_date']) : date('Y-m-d');
+        $newDesig = trim($data['designation'] ?? '');
+        $newDeptId = !empty($data['department_id']) ? (int)$data['department_id'] : 0;
+        $newEmpType = trim($data['employment_type'] ?? '');
+        $enableLogin = !empty($data['can_login']) ? 1 : 0;
+        $rehireRemarks = trim($data['remarks'] ?? '') ?: 'Rehired into Active Staff';
+
+        $stmtTarget = $pdo->prepare("SELECT name, designation, email FROM employees WHERE id = ?");
+        $stmtTarget->execute([$empId]);
+        $tRow = $stmtTarget->fetch(PDO::FETCH_ASSOC);
+        if (!$tRow) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'Employee not found.']);
+            exit;
+        }
+        if ($enableLogin && empty($tRow['email'])) {
+            $enableLogin = 0;
+        }
+
+        $pdo->prepare("
+            UPDATE employees
+            SET is_active = 1,
+                deleted_at = NULL,
+                can_login = ?,
+                designation = COALESCE(NULLIF(?, ''), designation),
+                department_id = COALESCE(NULLIF(?, 0), department_id),
+                employment_type = COALESCE(NULLIF(?, ''), employment_type)
+            WHERE id = ?
+        ")->execute([$enableLogin, $newDesig, $newDeptId, $newEmpType, $empId]);
+
+        $pdo->prepare("
+            INSERT INTO hr_employee_profiles (employee_id, employment_status, exit_date, offboarded_at)
+            VALUES (?, 'active', NULL, NULL)
+            ON DUPLICATE KEY UPDATE
+                employment_status = 'active',
+                exit_date = NULL,
+                offboarded_at = NULL,
+                employment_type = COALESCE(NULLIF(?, ''), employment_type)
+        ")->execute([$empId, $newEmpType]);
+
+        dpLogEmployeeHistory(
+            $pdo,
+            $empId,
+            'rehired',
+            $rehireDate,
+            'Rehired to Active Staff',
+            'Ex-Employee',
+            $newDesig ?: ($tRow['designation'] ?: 'Active'),
+            $rehireRemarks,
+            0,
+            $currentUserId
+        );
+
+        echo json_encode([
+            'success' => true,
+            'message' => "{$tRow['name']} has been rehired back into Active Staff with full previous history preserved."
+        ]);
+        break;
+
+    case 'issue_letter':
+        if (!$canManageSalary) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Only HR or Super Admin can generate official HR letters.']);
+            exit;
+        }
+        $empId = (int)($data['employee_id'] ?? 0);
+        if (!$empId) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Employee ID is required.']);
+            exit;
+        }
+
+        $letterType = trim($data['letter_type'] ?? 'experience');
+        if (!in_array($letterType, ['experience', 'internship', 'relieving'], true)) $letterType = 'experience';
+
+        $issueDate = !empty($data['issue_date']) ? trim($data['issue_date']) : date('Y-m-d');
+        $joiningDate = !empty($data['joining_date']) ? trim($data['joining_date']) : null;
+        $exitDate = !empty($data['exit_date']) ? trim($data['exit_date']) : null;
+        $designationSummary = trim($data['designation_summary'] ?? '');
+        $departmentName = trim($data['department_name'] ?? '');
+        $conductRemark = trim($data['conduct_remark'] ?? '');
+        $signatoryName = trim($data['signatory_name'] ?? '') ?: ($currentUserObj['name'] ?? 'Director HR');
+        $signatoryTitle = trim($data['signatory_title'] ?? '') ?: ($currentUserObj['designation'] ?: 'Director HR / Legal');
+
+        $typePrefix = $letterType === 'internship' ? 'INT' : ($letterType === 'relieving' ? 'REL' : 'EXP');
+        $yearStr = date('Y', strtotime($issueDate) ?: time());
+        $stmtSeq = $pdo->prepare("SELECT COUNT(*) FROM hr_employee_letters WHERE letter_type = ? AND YEAR(issue_date) = ?");
+        $stmtSeq->execute([$letterType, $yearStr]);
+        $nextSeq = (int)$stmtSeq->fetchColumn() + 1;
+        $refNo = sprintf('DP/HR/%s/%s/%03d', $typePrefix, $yearStr, $nextSeq);
+
+        $stmtInsL = $pdo->prepare("
+            INSERT INTO hr_employee_letters
+                (employee_id, letter_type, ref_no, issue_date, joining_date, exit_date, designation_summary, department_name, conduct_remark, signatory_name, signatory_title, issued_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $stmtInsL->execute([
+            $empId, $letterType, $refNo, $issueDate, $joiningDate, $exitDate,
+            $designationSummary, $departmentName, $conductRemark,
+            $signatoryName, $signatoryTitle, $currentUserId
+        ]);
+        $letterId = (int)$pdo->lastInsertId();
+
+        $stmtFetchL = $pdo->prepare("SELECT l.*, ib.name as issued_by_name FROM hr_employee_letters l LEFT JOIN employees ib ON l.issued_by = ib.id WHERE l.id = ?");
+        $stmtFetchL->execute([$letterId]);
+        $savedLetter = $stmtFetchL->fetch(PDO::FETCH_ASSOC);
+
+        echo json_encode([
+            'success' => true,
+            'message' => "Official letter generated ({$refNo}).",
+            'letter' => $savedLetter
+        ]);
+        break;
+
+    case 'delete_letter':
+        if (!$canManageSalary) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Only HR or Super Admin can delete letter records.']);
+            exit;
+        }
+        $letterId = (int)($data['id'] ?? 0);
+        $empId = (int)($data['employee_id'] ?? 0);
+        if (!$letterId || !$empId) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Invalid letter ID.']);
+            exit;
+        }
+        $pdo->prepare("DELETE FROM hr_employee_letters WHERE id = ? AND employee_id = ?")->execute([$letterId, $empId]);
+        echo json_encode(['success' => true, 'message' => 'Letter record deleted.']);
         break;
 
     default:
