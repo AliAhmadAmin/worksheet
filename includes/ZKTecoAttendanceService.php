@@ -6,6 +6,7 @@
  */
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/shift_late_helper.php';
 
 class ZKTecoAttendanceService {
     private $pdo;
@@ -763,19 +764,27 @@ class ZKTecoAttendanceService {
             // ==========================================
             // RECORD BIOMETRIC CHECK-IN
             // ==========================================
+            $lateInfo = dpResolveEffectiveShiftAndLate($this->pdo, $empId, $punchDate, $punchTimeStr);
+            $isLate = (int)$lateInfo['is_late'];
+            $lateMinutes = (int)$lateInfo['late_minutes'];
+            $effShift = $lateInfo['effective_shift_timing'];
+
             if (!$sheet) {
-                // First punch of the day -> Create Check-In
+                // First punch of the day -> Create Check-In with accurate late calculation
                 $stmtInsert = $this->pdo->prepare("
                     INSERT INTO daily_sheets 
-                        (employee_id, sheet_date, check_in_time, biometric_in_time, remarks, is_locked)
+                        (employee_id, sheet_date, check_in_time, biometric_in_time, is_late, late_minutes, effective_shift_timing, remarks, is_locked)
                     VALUES 
-                        (?, ?, ?, ?, ?, 0)
+                        (?, ?, ?, ?, ?, ?, ?, ?, 0)
                 ");
                 $stmtInsert->execute([
                     $empId, 
                     $punchDate, 
                     $punchTimeStr, 
                     $punchTimeStr,
+                    $isLate,
+                    $lateMinutes,
+                    $effShift,
                     "[Biometric {$verifyType}] In at {$punchTimeStr}"
                 ]);
                 $sheetId = $this->pdo->lastInsertId();
@@ -798,22 +807,44 @@ class ZKTecoAttendanceService {
                         ];
                     }
 
-                    // If earlier than existing biometric_in_time, update to the earlier punch
+                    // If earlier than existing biometric_in_time, update to the earlier punch & recalculate late if check_in_time was empty
                     if ($existingInTs && $curTs < $existingInTs) {
-                        $stmtUp = $this->pdo->prepare("
-                            UPDATE daily_sheets 
-                            SET biometric_in_time = ?,
-                                check_in_time = IF(check_in_time IS NULL OR check_in_time = '', ?, check_in_time),
-                                remarks = CONCAT(COALESCE(remarks, ''), IF(remarks IS NULL OR remarks = '', '', '\n'), ?),
-                                updated_at = CURRENT_TIMESTAMP
-                            WHERE id = ?
-                        ");
-                        $stmtUp->execute([
-                            $punchTimeStr,
-                            $punchTimeStr,
-                            "[Biometric {$verifyType}] Adjusted In to earlier {$punchTimeStr}",
-                            $sheet['id']
-                        ]);
+                        $needLateRecalc = empty($sheet['check_in_time']) || empty($sheet['effective_shift_timing']);
+                        if ($needLateRecalc) {
+                            $stmtUp = $this->pdo->prepare("
+                                UPDATE daily_sheets 
+                                SET biometric_in_time = ?,
+                                    check_in_time = IF(check_in_time IS NULL OR check_in_time = '', ?, check_in_time),
+                                    is_late = ?,
+                                    late_minutes = ?,
+                                    effective_shift_timing = ?,
+                                    remarks = CONCAT(COALESCE(remarks, ''), IF(remarks IS NULL OR remarks = '', '', '\n'), ?),
+                                    updated_at = CURRENT_TIMESTAMP
+                                WHERE id = ?
+                            ");
+                            $stmtUp->execute([
+                                $punchTimeStr,
+                                $punchTimeStr,
+                                $isLate,
+                                $lateMinutes,
+                                $effShift,
+                                "[Biometric {$verifyType}] Adjusted In to earlier {$punchTimeStr}",
+                                $sheet['id']
+                            ]);
+                        } else {
+                            $stmtUp = $this->pdo->prepare("
+                                UPDATE daily_sheets 
+                                SET biometric_in_time = ?,
+                                    remarks = CONCAT(COALESCE(remarks, ''), IF(remarks IS NULL OR remarks = '', '', '\n'), ?),
+                                    updated_at = CURRENT_TIMESTAMP
+                                WHERE id = ?
+                            ");
+                            $stmtUp->execute([
+                                $punchTimeStr,
+                                "[Biometric {$verifyType}] Adjusted In to earlier {$punchTimeStr}",
+                                $sheet['id']
+                            ]);
+                        }
 
                         return [
                             'status' => 'applied',
@@ -872,20 +903,43 @@ class ZKTecoAttendanceService {
                 }
 
                 $needWebCheckIn = empty($sheet['check_in_time']);
-                $sql = "
-                    UPDATE daily_sheets 
-                    SET biometric_in_time = ?,
-                        " . ($needWebCheckIn ? "check_in_time = ?, " : "") . "
-                        remarks = CONCAT(COALESCE(remarks, ''), IF(remarks IS NULL OR remarks = '', '', '\n'), ?),
-                        updated_at = CURRENT_TIMESTAMP
-                    WHERE id = ?
-                ";
-                $params = $needWebCheckIn 
-                    ? [$punchTimeStr, $punchTimeStr, "[Biometric {$verifyType}] In at {$punchTimeStr}", $sheet['id']]
-                    : [$punchTimeStr, "[Biometric {$verifyType}] In at {$punchTimeStr}", $sheet['id']];
-                
-                $stmtUp = $this->pdo->prepare($sql);
-                $stmtUp->execute($params);
+                $needLateRecalc = $needWebCheckIn || empty($sheet['effective_shift_timing']);
+                if ($needWebCheckIn) {
+                    $stmtUp = $this->pdo->prepare("
+                        UPDATE daily_sheets 
+                        SET biometric_in_time = ?,
+                            check_in_time = ?,
+                            is_late = ?,
+                            late_minutes = ?,
+                            effective_shift_timing = ?,
+                            remarks = CONCAT(COALESCE(remarks, ''), IF(remarks IS NULL OR remarks = '', '', '\n'), ?),
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE id = ?
+                    ");
+                    $stmtUp->execute([$punchTimeStr, $punchTimeStr, $isLate, $lateMinutes, $effShift, "[Biometric {$verifyType}] In at {$punchTimeStr}", $sheet['id']]);
+                } elseif ($needLateRecalc) {
+                    $existingLateInfo = dpResolveEffectiveShiftAndLate($this->pdo, $empId, $punchDate, $sheet['check_in_time']);
+                    $stmtUp = $this->pdo->prepare("
+                        UPDATE daily_sheets 
+                        SET biometric_in_time = ?,
+                            is_late = ?,
+                            late_minutes = ?,
+                            effective_shift_timing = ?,
+                            remarks = CONCAT(COALESCE(remarks, ''), IF(remarks IS NULL OR remarks = '', '', '\n'), ?),
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE id = ?
+                    ");
+                    $stmtUp->execute([$punchTimeStr, (int)$existingLateInfo['is_late'], (int)$existingLateInfo['late_minutes'], $existingLateInfo['effective_shift_timing'], "[Biometric {$verifyType}] In at {$punchTimeStr}", $sheet['id']]);
+                } else {
+                    $stmtUp = $this->pdo->prepare("
+                        UPDATE daily_sheets 
+                        SET biometric_in_time = ?,
+                            remarks = CONCAT(COALESCE(remarks, ''), IF(remarks IS NULL OR remarks = '', '', '\n'), ?),
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE id = ?
+                    ");
+                    $stmtUp->execute([$punchTimeStr, "[Biometric {$verifyType}] In at {$punchTimeStr}", $sheet['id']]);
+                }
 
                 return [
                     'status' => 'applied',

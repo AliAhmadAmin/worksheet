@@ -105,6 +105,13 @@ function switchMatrixMainView(view) {
     styleBadge('mat-view-programs-badge', _matrixMainView === 'programs');
     styleBadge('mat-view-entries-badge', _matrixMainView === 'entries');
 
+    const printLbl = document.getElementById('btn-print-matrix-label');
+    if (printLbl) {
+        printLbl.textContent = _matrixMainView === 'programs'
+            ? 'Print Programs'
+            : (_matrixMainView === 'entries' ? 'Print Log' : 'Print Matrix');
+    }
+
     if (_matrixMainView === 'entries') {
         initMatrixLogScrollObserver();
         if (_matrixLogDirty) {
@@ -875,21 +882,33 @@ function printMatrixReport() {
         return;
     }
 
+    const activeView = _matrixMainView || 'overview';
+    const activeLogTab = _matrixLogActiveTab || 'all';
+
     const deptSel = document.getElementById('matrix-dept-filter');
     const deptLabel = deptSel ? (deptSel.options[deptSel.selectedIndex]?.text || 'All Departments').replace(/^🏢\s*/, '') : 'All Departments';
     const selEmp = data.selected_employee;
     const scopeTitle = selEmp
         ? `${selEmp.employee_name}${selEmp.emp_code ? ' (' + selEmp.emp_code + ')' : ''}${selEmp.designation ? ' — ' + selEmp.designation : ''}`
         : deptLabel;
+
+    let reportLabel = 'Department & Team Matrix Report';
+    if (activeView === 'programs') {
+        reportLabel = 'Programs Production Matrix Report';
+    } else if (activeView === 'entries') {
+        reportLabel = activeLogTab === 'tasks'
+            ? 'Tasks Report'
+            : (activeLogTab === 'sheets' ? 'Daily WorkSheet Log' : 'Tasks & WorkSheet Log');
+    }
+
     const scopeSub = selEmp
-        ? `${selEmp.department_name || deptLabel} • ${selEmp.team_name || 'General'}`
-        : 'Department & Team Matrix Report';
+        ? `${selEmp.department_name || deptLabel} • ${selEmp.team_name || 'General'} — ${reportLabel}`
+        : reportLabel;
 
     const contentTypes = data.content_types || [];
     const ts = data.tasks_summary || { total: 0, completed: 0, in_progress: 0, pending: 0 };
     const ps = data.program_summary || { total: 0, pre_production: 0, shoot: 0, post_production: 0, ready_digital: 0, clips: 0, reels: 0, avg_turnaround_label: '—' };
     const progsPrint = data.program_matrix || [];
-    const ds = data.duty_summary || { active_employees: 0, total_sheets: 0, total_hours: 0 };
     const tasks = data.detailed_tasks || [];
     const sheets = data.detailed_sheet_entries || [];
     const allEmpsPrint = data.employee_breakdown || [];
@@ -903,164 +922,206 @@ function printMatrixReport() {
 
     const esc = (s) => escapeHtml(String(s ?? ''));
 
-    // Dept Matrix HTML
-    const deptMatrixRowsHtml = deptRows.map(d => `
-        <tr>
-            <td style="text-align:left; font-weight:700;">${esc(d.department)}</td>
-            ${contentTypes.map(ct => `<td>${d.counts[ct] || 0}</td>`).join('')}
-            <td style="font-weight:800; background:#ecfdf5; color:#047857;">${d.row_total || 0}</td>
-        </tr>
-    `).join('');
-
-    // Employee Breakdown HTML
-    let empColTotals = {};
-    contentTypes.forEach(ct => empColTotals[ct] = 0);
-    let empSheetTotal = 0, empTDone = 0, empTAll = 0;
-    const empRowsHtml = emps.map(e => {
-        const cCells = contentTypes.map(ct => {
-            const v = e.counts[ct] || 0;
-            empColTotals[ct] += v;
-            return `<td>${v}</td>`;
-        }).join('');
-        empSheetTotal += (e.total || 0);
-        empTDone += (e.tasks_completed || 0);
-        empTAll += (e.tasks_total || 0);
-        return `
-            <tr>
-                <td style="text-align:left; white-space:nowrap;">${esc(e.department_name || 'General')}</td>
-                <td style="text-align:left; font-weight:700; white-space:nowrap;">${esc(e.employee_name)}</td>
-                ${cCells}
-                <td style="font-weight:800; background:#ecfdf5; color:#047857;">${e.total || 0}</td>
-                <td style="font-weight:800; color:#1d4ed8;">${e.tasks_completed || 0} / ${e.tasks_total || 0}</td>
-                <td style="font-weight:800; color:#0f766e;">${e.programs_total > 0 ? `${e.programs_completed || 0}/${e.programs_total}${e.programs_avg_label && e.programs_avg_label !== '—' ? ' (' + esc(e.programs_avg_label) + ')' : ''}` : '0'}</td>
-            </tr>
-        `;
-    }).join('');
-
-    // Build numbered report sections cleanly (omit Employee Breakdown & zero Content Matrix for individual reports)
+    // Build only the sections matching the active tab
     let secNum = 0;
     const nextSec = () => ++secNum;
+    let bodySectionsHtml = '';
 
-    const deptContentPrintHtml = (!isSingleEmp || (data.grand_total || 0) > 0) ? `
-        <h2>${nextSec()}. Department Content Matrix</h2>
-        <table>
-            <thead>
-                <tr>
-                    <th style="text-align:left;">Department</th>
-                    ${contentTypes.map(ct => `<th>${esc(ct)}</th>`).join('')}
-                    <th>Total</th>
-                </tr>
-            </thead>
-            <tbody>
-                ${deptMatrixRowsHtml}
-                <tr class="tot-row">
-                    <td style="text-align:left;">Total</td>
-                    ${contentTypes.map(ct => `<td>${data.column_totals[ct] || 0}</td>`).join('')}
-                    <td style="color:#047857;">${data.grand_total || 0}</td>
-                </tr>
-            </tbody>
-        </table>
-    ` : '';
-
-    const empBreakdownPrintHtml = !isSingleEmp ? `
-        <h2>${nextSec()}. Department &amp; Employee Performance Breakdown</h2>
-        <table>
-            <thead>
-                <tr>
-                    <th style="width:1%; white-space:nowrap; text-align:left;">Department</th>
-                    <th style="text-align:left; white-space:nowrap;">Employee Name</th>
-                    ${contentTypes.map(ct => `<th>${esc(ct)}</th>`).join('')}
-                    <th style="background:#059669; color:#fff; white-space:nowrap;">Sheet Total</th>
-                    <th style="background:#1d4ed8; color:#fff; white-space:nowrap;">Tasks Done</th>
-                    <th style="background:#0f766e; color:#fff; white-space:nowrap;">Programs</th>
-                </tr>
-            </thead>
-            <tbody>
-                ${empRowsHtml}
-                <tr class="tot-row">
-                    <td colspan="2" style="text-align:left;">Total</td>
-                    ${contentTypes.map(ct => `<td>${empColTotals[ct] || 0}</td>`).join('')}
-                    <td style="color:#047857;">${empSheetTotal}</td>
-                    <td style="color:#1d4ed8;">${empTDone} / ${empTAll}</td>
-                    <td style="color:#0f766e;">${ps.ready_digital} / ${ps.total}</td>
-                </tr>
-            </tbody>
-        </table>
-    ` : '';
-
-    // Programs Production Matrix HTML (for printable report)
-    const progPhaseLabel = { pre_production: 'Pre-Prod', shoot: 'Shoot', post_production: 'Post-Prod', ready_digital: 'TX & Digital' };
-    const progSectionPrintHtml = progsPrint.length > 0 ? `
-        <h2>${nextSec()}. Programs Production Matrix (${progsPrint.length} Episodes • ${ps.ready_digital} Ready • Avg Time: ${esc(ps.avg_turnaround_label || '—')})</h2>
-        <table>
-            <thead>
-                <tr>
-                    <th style="width:1%; white-space:nowrap;">Air Date</th>
-                    <th style="text-align:left;">Program &amp; Ep</th>
-                    <th>City / Format</th>
-                    <th style="text-align:left;">Anchor / Producer</th>
-                    <th>Stage</th>
-                    <th>Revisions</th>
-                    <th>Time Taken</th>
-                    <th>Clips / Reels</th>
-                </tr>
-            </thead>
-            <tbody>
-                ${progsPrint.map(p => `
-                    <tr>
-                        <td style="white-space:nowrap;">${esc(p.program_date)}</td>
-                        <td style="text-align:left; font-weight:700;">${esc(p.program_name)} (${esc(p.episode_no)})${p.role_for_selected ? ' — ' + esc(p.role_for_selected) : ''}</td>
-                        <td style="white-space:nowrap;">${esc(p.region)} • ${esc(p.format_type)}</td>
-                        <td style="text-align:left;">${p.anchor_name ? 'Anchor: ' + esc(p.anchor_name) : ''}${p.anchor_name && p.producer_name ? '<br>' : ''}${p.producer_name ? 'Producer: ' + esc(p.producer_name) : ''}</td>
-                        <td style="white-space:nowrap; font-weight:700;">${progPhaseLabel[p.current_phase] || 'Pre-Prod'} (${p.stages_done}/${p.stages_total})</td>
-                        <td>${p.revisions_count || 0}</td>
-                        <td style="font-weight:800; color:#0f766e; white-space:nowrap;">${esc(p.time_taken_label || '—')}</td>
-                        <td style="white-space:nowrap;">${p.clips_count || 0} / ${p.reels_count || 0}</td>
-                    </tr>
-                `).join('')}
-            </tbody>
-        </table>
-    ` : '';
-
-    const tasksSectionNum = nextSec();
-    const sheetsSectionNum = nextSec();
-
-    // Detailed Tasks HTML
-    const tasksRowsHtml = tasks.length > 0 ? tasks.map((tk, idx) => {
-        const st = (tk.status || 'pending').toLowerCase();
-        const stLabel = st === 'completed' ? 'Completed' : (st === 'in_progress' ? 'In Progress' : 'Pending');
-        const stColor = st === 'completed' ? '#047857' : (st === 'in_progress' ? '#1d4ed8' : '#b45309');
-        const dateStr = (tk.completed_at || tk.created_at || '').substring(0, 10);
-        return `
+    if (activeView === 'overview') {
+        const deptMatrixRowsHtml = deptRows.map(d => `
             <tr>
-                <td>${idx + 1}</td>
-                <td style="white-space:nowrap;">${esc(dateStr)}</td>
-                ${isSingleEmp ? '' : `<td style="text-align:left; font-weight:600;">${esc(tk.employee_name)}</td>`}
-                <td style="text-align:left;">
-                    <strong>${esc(tk.title)}</strong>
-                    ${tk.description ? `<div style="font-size:10.5px; color:#475569; margin-top:2px;">${esc(tk.description)}</div>` : ''}
-                    ${tk.link ? `<div style="font-size:10px; color:#0369a1; word-break:break-all; margin-top:2px;">${esc(tk.link)}</div>` : ''}
-                </td>
-                <td style="text-align:left;">${esc(tk.department || '-')}<br><span style="font-size:10px; color:#64748b;">${esc(tk.content_type || 'Task')}</span></td>
-                <td style="font-weight:700; color:${stColor};">${stLabel}</td>
+                <td style="text-align:left; font-weight:700;">${esc(d.department)}</td>
+                ${contentTypes.map(ct => `<td>${d.counts[ct] || 0}</td>`).join('')}
+                <td style="font-weight:800; background:#ecfdf5; color:#047857;">${d.row_total || 0}</td>
             </tr>
-        `;
-    }).join('') : `<tr><td colspan="${isSingleEmp ? 5 : 6}" style="color:#64748b; padding:14px;">No tasks recorded in this date range.</td></tr>`;
+        `).join('');
 
-    // Detailed Sheet Entries HTML
-    const sheetsRowsHtml = sheets.length > 0 ? sheets.map((sh, idx) => `
-        <tr>
-            <td>${idx + 1}</td>
-            <td style="white-space:nowrap;">${esc(sh.sheet_date)}<div style="font-size:10px; color:#64748b;">${esc(sh.time_slot)}</div></td>
-            ${isSingleEmp ? '' : `<td style="text-align:left; font-weight:600;">${esc(sh.employee_name)}</td>`}
-            <td style="text-align:left;">
-                ${esc(sh.title)}
-                ${sh.link ? `<div style="font-size:10px; color:#0369a1; word-break:break-all; margin-top:2px;">${esc(sh.link)}</div>` : ''}
-            </td>
-            <td style="text-align:left;">${esc(sh.department || '-')}<br><span style="font-size:10px; color:#64748b;">${esc(sh.content_type || '-')}</span></td>
-            <td style="font-weight:700;">${parseInt(sh.count_val || 1, 10)}</td>
-        </tr>
-    `).join('') : `<tr><td colspan="${isSingleEmp ? 5 : 6}" style="color:#64748b; padding:14px;">No worksheet entries recorded in this date range.</td></tr>`;
+        if (!isSingleEmp || (data.grand_total || 0) > 0) {
+            bodySectionsHtml += `
+                <h2>${nextSec()}. Department Content Matrix</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="text-align:left;">Department</th>
+                            ${contentTypes.map(ct => `<th>${esc(ct)}</th>`).join('')}
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${deptMatrixRowsHtml}
+                        <tr class="tot-row">
+                            <td style="text-align:left;">Total</td>
+                            ${contentTypes.map(ct => `<td>${data.column_totals[ct] || 0}</td>`).join('')}
+                            <td style="color:#047857;">${data.grand_total || 0}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            `;
+        } else {
+            bodySectionsHtml += `
+                <h2>${nextSec()}. Department Content Matrix</h2>
+                <table><tbody><tr><td style="color:#64748b; padding:16px;">No matrix content output recorded in this period.</td></tr></tbody></table>
+            `;
+        }
+
+        if (!isSingleEmp) {
+            let empColTotals = {};
+            contentTypes.forEach(ct => empColTotals[ct] = 0);
+            let empSheetTotal = 0, empTDone = 0, empTAll = 0;
+            const empRowsHtml = emps.map(e => {
+                const cCells = contentTypes.map(ct => {
+                    const v = e.counts[ct] || 0;
+                    empColTotals[ct] += v;
+                    return `<td>${v}</td>`;
+                }).join('');
+                empSheetTotal += (e.total || 0);
+                empTDone += (e.tasks_completed || 0);
+                empTAll += (e.tasks_total || 0);
+                return `
+                    <tr>
+                        <td style="text-align:left; white-space:nowrap;">${esc(e.department_name || 'General')}</td>
+                        <td style="text-align:left; font-weight:700; white-space:nowrap;">${esc(e.employee_name)}</td>
+                        ${cCells}
+                        <td style="font-weight:800; background:#ecfdf5; color:#047857;">${e.total || 0}</td>
+                        <td style="font-weight:800; color:#1d4ed8;">${e.tasks_completed || 0} / ${e.tasks_total || 0}</td>
+                        <td style="font-weight:800; color:#0f766e;">${e.programs_total > 0 ? `${e.programs_completed || 0}/${e.programs_total}${e.programs_avg_label && e.programs_avg_label !== '—' ? ' (' + esc(e.programs_avg_label) + ')' : ''}` : '0'}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            bodySectionsHtml += `
+                <h2>${nextSec()}. Department &amp; Employee Performance Breakdown</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:1%; white-space:nowrap; text-align:left;">Department</th>
+                            <th style="text-align:left; white-space:nowrap;">Employee Name</th>
+                            ${contentTypes.map(ct => `<th>${esc(ct)}</th>`).join('')}
+                            <th style="background:#059669; color:#fff; white-space:nowrap;">Sheet Total</th>
+                            <th style="background:#1d4ed8; color:#fff; white-space:nowrap;">Tasks Done</th>
+                            <th style="background:#0f766e; color:#fff; white-space:nowrap;">Programs</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${empRowsHtml}
+                        <tr class="tot-row">
+                            <td colspan="2" style="text-align:left;">Total</td>
+                            ${contentTypes.map(ct => `<td>${empColTotals[ct] || 0}</td>`).join('')}
+                            <td style="color:#047857;">${empSheetTotal}</td>
+                            <td style="color:#1d4ed8;">${empTDone} / ${empTAll}</td>
+                            <td style="color:#0f766e;">${ps.ready_digital} / ${ps.total}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            `;
+        }
+    } else if (activeView === 'programs') {
+        const progPhaseLabel = { pre_production: 'Pre-Prod', shoot: 'Shoot', post_production: 'Post-Prod', ready_digital: 'TX & Digital' };
+        const progRowsHtml = progsPrint.length > 0 ? progsPrint.map(p => `
+            <tr>
+                <td style="white-space:nowrap;">${esc(p.program_date)}</td>
+                <td style="text-align:left; font-weight:700;">${esc(p.program_name)} (${esc(p.episode_no)})${p.role_for_selected ? ' — ' + esc(p.role_for_selected) : ''}</td>
+                <td style="white-space:nowrap;">${esc(p.region)} • ${esc(p.format_type)}</td>
+                <td style="text-align:left;">${p.anchor_name ? 'Anchor: ' + esc(p.anchor_name) : ''}${p.anchor_name && p.producer_name ? '<br>' : ''}${p.producer_name ? 'Producer: ' + esc(p.producer_name) : ''}</td>
+                <td style="white-space:nowrap; font-weight:700;">${progPhaseLabel[p.current_phase] || 'Pre-Prod'} (${p.stages_done}/${p.stages_total})</td>
+                <td>${p.revisions_count || 0}</td>
+                <td style="font-weight:800; color:#0f766e; white-space:nowrap;">${esc(p.time_taken_label || '—')}</td>
+                <td style="white-space:nowrap;">${p.clips_count || 0} / ${p.reels_count || 0}</td>
+            </tr>
+        `).join('') : `<tr><td colspan="8" style="color:#64748b; padding:16px;">No programs recorded in this date range.</td></tr>`;
+
+        bodySectionsHtml += `
+            <h2>${nextSec()}. Programs Production Matrix (${progsPrint.length} Episodes • ${ps.ready_digital} Ready • Avg Time: ${esc(ps.avg_turnaround_label || '—')})</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width:1%; white-space:nowrap;">Air Date</th>
+                        <th style="text-align:left;">Program &amp; Ep</th>
+                        <th>City / Format</th>
+                        <th style="text-align:left;">Anchor / Producer</th>
+                        <th>Stage</th>
+                        <th>Revisions</th>
+                        <th>Time Taken</th>
+                        <th>Clips / Reels</th>
+                    </tr>
+                </thead>
+                <tbody>${progRowsHtml}</tbody>
+            </table>
+        `;
+    } else if (activeView === 'entries') {
+        if (activeLogTab === 'all' || activeLogTab === 'tasks') {
+            const tasksRowsHtml = tasks.length > 0 ? tasks.map((tk, idx) => {
+                const st = (tk.status || 'pending').toLowerCase();
+                const stLabel = st === 'completed' ? 'Completed' : (st === 'in_progress' ? 'In Progress' : 'Pending');
+                const stColor = st === 'completed' ? '#047857' : (st === 'in_progress' ? '#1d4ed8' : '#b45309');
+                const dateStr = (tk.completed_at || tk.created_at || '').substring(0, 10);
+                return `
+                    <tr>
+                        <td>${idx + 1}</td>
+                        <td style="white-space:nowrap;">${esc(dateStr)}</td>
+                        ${isSingleEmp ? '' : `<td style="text-align:left; font-weight:600;">${esc(tk.employee_name)}</td>`}
+                        <td style="text-align:left;">
+                            <strong>${esc(tk.title)}</strong>
+                            ${tk.description ? `<div style="font-size:10.5px; color:#475569; margin-top:2px;">${esc(tk.description)}</div>` : ''}
+                            ${tk.link ? `<div style="font-size:10px; color:#0369a1; word-break:break-all; margin-top:2px;">${esc(tk.link)}</div>` : ''}
+                        </td>
+                        <td style="text-align:left;">${esc(tk.department || '-')}<br><span style="font-size:10px; color:#64748b;">${esc(tk.content_type || 'Task')}</span></td>
+                        <td style="font-weight:700; color:${stColor};">${stLabel}</td>
+                    </tr>
+                `;
+            }).join('') : `<tr><td colspan="${isSingleEmp ? 5 : 6}" style="color:#64748b; padding:14px;">No tasks recorded in this date range.</td></tr>`;
+
+            bodySectionsHtml += `
+                <h2>${nextSec()}. Tasks Report (${tasks.length} Total • ${ts.completed} Completed)</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:34px;">#</th>
+                            <th style="width:88px;">Date</th>
+                            ${isSingleEmp ? '' : '<th style="width:130px; text-align:left;">Employee</th>'}
+                            <th style="text-align:left;">Task Title &amp; Details</th>
+                            <th style="width:125px; text-align:left;">Dept / Type</th>
+                            <th style="width:85px;">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>${tasksRowsHtml}</tbody>
+                </table>
+            `;
+        }
+
+        if (activeLogTab === 'all' || activeLogTab === 'sheets') {
+            const sheetsRowsHtml = sheets.length > 0 ? sheets.map((sh, idx) => `
+                <tr>
+                    <td>${idx + 1}</td>
+                    <td style="white-space:nowrap;">${esc(sh.sheet_date)}<div style="font-size:10px; color:#64748b;">${esc(sh.time_slot)}</div></td>
+                    ${isSingleEmp ? '' : `<td style="text-align:left; font-weight:600;">${esc(sh.employee_name)}</td>`}
+                    <td style="text-align:left;">
+                        ${esc(sh.title)}
+                        ${sh.link ? `<div style="font-size:10px; color:#0369a1; word-break:break-all; margin-top:2px;">${esc(sh.link)}</div>` : ''}
+                    </td>
+                    <td style="text-align:left;">${esc(sh.department || '-')}<br><span style="font-size:10px; color:#64748b;">${esc(sh.content_type || '-')}</span></td>
+                    <td style="font-weight:700;">${parseInt(sh.count_val || 1, 10)}</td>
+                </tr>
+            `).join('') : `<tr><td colspan="${isSingleEmp ? 5 : 6}" style="color:#64748b; padding:14px;">No worksheet entries recorded in this date range.</td></tr>`;
+
+            bodySectionsHtml += `
+                <h2>${nextSec()}. Daily WorkSheet Entries (${sheets.length} Entries)</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:34px;">#</th>
+                            <th style="width:110px;">Date &amp; Slot</th>
+                            ${isSingleEmp ? '' : '<th style="width:130px; text-align:left;">Employee</th>'}
+                            <th style="text-align:left;">Work Title / Link</th>
+                            <th style="width:125px; text-align:left;">Dept / Type</th>
+                            <th style="width:52px;">Qty</th>
+                        </tr>
+                    </thead>
+                    <tbody>${sheetsRowsHtml}</tbody>
+                </table>
+            `;
+        }
+    }
 
     const win = window.open('', '_blank', 'width=1050,height=800');
     if (!win) {
@@ -1072,22 +1133,17 @@ function printMatrixReport() {
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Performance &amp; Matrix Report — ${esc(scopeTitle)}</title>
+    <title>${esc(reportLabel)} — ${esc(scopeTitle)}</title>
     <style>
         * { box-sizing: border-box; }
         body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 20px; font-size: 12px; }
-        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #059669; padding-bottom: 12px; margin-bottom: 16px; }
+        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #059669; padding-bottom: 12px; margin-bottom: 14px; }
         .brand { display: flex; align-items: center; gap: 12px; }
         .brand img { height: 38px; }
         .title h1 { margin: 0; font-size: 18px; color: #0f172a; }
         .title p { margin: 2px 0 0; font-size: 12px; color: #475569; }
         .meta { text-align: right; font-size: 11.5px; color: #475569; }
-        .kpi-grid { display: grid; grid-template-columns: repeat(${progsPrint.length > 0 ? 4 : 3}, 1fr); gap: 10px; margin-bottom: 18px; }
-        .kpi { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; background: #f8fafc; }
-        .kpi-label { font-size: 10px; text-transform: uppercase; font-weight: 700; color: #64748b; }
-        .kpi-val { font-size: 18px; font-weight: 800; color: #0f172a; margin-top: 2px; }
-        .kpi-sub { font-size: 10.5px; color: #64748b; margin-top: 2px; }
-        h2 { font-size: 14px; margin: 18px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0; color: #0f172a; }
+        h2 { font-size: 14px; margin: 16px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0; color: #0f172a; }
         table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 11.5px; }
         th { background: #0f2d4a; color: #fff; padding: 7px 8px; text-align: center; font-weight: 700; border: 1px solid #0f2d4a; }
         td { padding: 6px 8px; border: 1px solid #e2e8f0; text-align: center; vertical-align: top; }
@@ -1121,63 +1177,7 @@ function printMatrixReport() {
         </div>
     </div>
 
-    <div class="kpi-grid">
-        <div class="kpi">
-            <div class="kpi-label">Tasks Completed</div>
-            <div class="kpi-val" style="color:#1d4ed8;">${ts.completed} / ${ts.total}</div>
-            <div class="kpi-sub">${ts.in_progress} In Progress • ${ts.pending} Pending</div>
-        </div>
-        <div class="kpi">
-            <div class="kpi-label">Content Output</div>
-            <div class="kpi-val" style="color:#059669;">${Number(data.grand_total || 0).toLocaleString()}</div>
-            <div class="kpi-sub">Total matrix units</div>
-        </div>
-        <div class="kpi">
-            <div class="kpi-label">WorkSheet Entries</div>
-            <div class="kpi-val" style="color:#6d28d9;">${sheets.length}</div>
-            <div class="kpi-sub">${ds.total_sheets} daily sheet(s)</div>
-        </div>
-        ${progsPrint.length > 0 ? `
-        <div class="kpi">
-            <div class="kpi-label">Programs</div>
-            <div class="kpi-val" style="color:#0f766e;">${ps.ready_digital} / ${ps.total}</div>
-            <div class="kpi-sub">Avg Time: ${esc(ps.avg_turnaround_label || '—')}</div>
-        </div>` : ''}
-    </div>
-
-    ${deptContentPrintHtml}
-    ${empBreakdownPrintHtml}
-    ${progSectionPrintHtml}
-
-    <h2>${tasksSectionNum}. Tasks Report (${tasks.length} Total • ${ts.completed} Completed)</h2>
-    <table>
-        <thead>
-            <tr>
-                <th style="width:34px;">#</th>
-                <th style="width:88px;">Date</th>
-                ${isSingleEmp ? '' : '<th style="width:130px; text-align:left;">Employee</th>'}
-                <th style="text-align:left;">Task Title &amp; Details</th>
-                <th style="width:125px; text-align:left;">Dept / Type</th>
-                <th style="width:85px;">Status</th>
-            </tr>
-        </thead>
-        <tbody>${tasksRowsHtml}</tbody>
-    </table>
-
-    <h2>${sheetsSectionNum}. Daily WorkSheet Entries (${sheets.length} Entries)</h2>
-    <table>
-        <thead>
-            <tr>
-                <th style="width:34px;">#</th>
-                <th style="width:110px;">Date &amp; Slot</th>
-                ${isSingleEmp ? '' : '<th style="width:130px; text-align:left;">Employee</th>'}
-                <th style="text-align:left;">Work Title / Link</th>
-                <th style="width:125px; text-align:left;">Dept / Type</th>
-                <th style="width:52px;">Qty</th>
-            </tr>
-        </thead>
-        <tbody>${sheetsRowsHtml}</tbody>
-    </table>
+    ${bodySectionsHtml}
 
     <div class="footer">
         <span>Discover Pakistan UHD TV — Automated Operations &amp; Performance Matrix</span>

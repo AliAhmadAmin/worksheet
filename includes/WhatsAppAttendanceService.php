@@ -7,6 +7,7 @@
  */
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/shift_late_helper.php';
 
 class WhatsAppAttendanceService {
     private $pdo;
@@ -1089,22 +1090,36 @@ Output strictly valid JSON only:
 
         // 1. Check-In Action
         if ($action === 'check_in') {
+            $lateInfo = dpResolveEffectiveShiftAndLate($this->pdo, $empId, $date, $timeStr);
+            $isLate = (int)$lateInfo['is_late'];
+            $lateMinutes = (int)$lateInfo['late_minutes'];
+            $effShift = $lateInfo['effective_shift_timing'];
+
             if ($sheet) {
                 $needWebCheckIn = empty($sheet['check_in_time']);
-                $sql = "
-                    UPDATE daily_sheets 
-                    SET whatsapp_in_time = COALESCE(whatsapp_in_time, ?),
-                        " . ($needWebCheckIn ? "check_in_time = ?, " : "") . "
-                        remarks = CONCAT(COALESCE(remarks, ''), IF(remarks IS NULL OR remarks = '', '', '\n'), ?),
-                        updated_at = CURRENT_TIMESTAMP
-                    WHERE id = ?
-                ";
-                $params = $needWebCheckIn 
-                    ? [$timeStr, $timeStr, "[WhatsApp] In at {$timeStr}", $sheet['id']]
-                    : [$timeStr, "[WhatsApp] In at {$timeStr}", $sheet['id']];
-
-                $stmtUp = $this->pdo->prepare($sql);
-                $stmtUp->execute($params);
+                if ($needWebCheckIn) {
+                    $stmtUp = $this->pdo->prepare("
+                        UPDATE daily_sheets 
+                        SET whatsapp_in_time = COALESCE(whatsapp_in_time, ?),
+                            check_in_time = ?,
+                            is_late = ?,
+                            late_minutes = ?,
+                            effective_shift_timing = ?,
+                            remarks = CONCAT(COALESCE(remarks, ''), IF(remarks IS NULL OR remarks = '', '', '\n'), ?),
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE id = ?
+                    ");
+                    $stmtUp->execute([$timeStr, $timeStr, $isLate, $lateMinutes, $effShift, "[WhatsApp] In at {$timeStr}", $sheet['id']]);
+                } else {
+                    $stmtUp = $this->pdo->prepare("
+                        UPDATE daily_sheets 
+                        SET whatsapp_in_time = COALESCE(whatsapp_in_time, ?),
+                            remarks = CONCAT(COALESCE(remarks, ''), IF(remarks IS NULL OR remarks = '', '', '\n'), ?),
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE id = ?
+                    ");
+                    $stmtUp->execute([$timeStr, "[WhatsApp] In at {$timeStr}", $sheet['id']]);
+                }
                 return [
                     'sheet_id' => $sheet['id'],
                     'status' => 'applied',
@@ -1112,10 +1127,10 @@ Output strictly valid JSON only:
                 ];
             } else {
                 $stmtIn = $this->pdo->prepare("
-                    INSERT INTO daily_sheets (employee_id, sheet_date, check_in_time, whatsapp_in_time, remarks, is_locked)
-                    VALUES (?, ?, ?, ?, ?, 0)
+                    INSERT INTO daily_sheets (employee_id, sheet_date, check_in_time, whatsapp_in_time, is_late, late_minutes, effective_shift_timing, remarks, is_locked)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
                 ");
-                $stmtIn->execute([$empId, $date, $timeStr, $timeStr, "[WhatsApp] In at {$timeStr}"]);
+                $stmtIn->execute([$empId, $date, $timeStr, $timeStr, $isLate, $lateMinutes, $effShift, "[WhatsApp] In at {$timeStr}"]);
                 $newId = $this->pdo->lastInsertId();
                 return [
                     'sheet_id' => $newId,
@@ -1129,24 +1144,38 @@ Output strictly valid JSON only:
         if ($action === 'field_visit') {
             $locationNote = !empty($parsedData['visit_location']) ? $parsedData['visit_location'] : $rawText;
             $note = "[WhatsApp] 🚗 Field Visit at {$timeStr}: {$locationNote}";
+            $lateInfo = dpResolveEffectiveShiftAndLate($this->pdo, $empId, $date, $timeStr);
+            $isLate = (int)$lateInfo['is_late'];
+            $lateMinutes = (int)$lateInfo['late_minutes'];
+            $effShift = $lateInfo['effective_shift_timing'];
 
             if ($sheet) {
                 $needWebCheckIn = empty($sheet['check_in_time']);
-                $sql = "
-                    UPDATE daily_sheets 
-                    SET whatsapp_in_time = COALESCE(whatsapp_in_time, ?),
-                        " . ($needWebCheckIn ? "check_in_time = ?, " : "") . "
-                        remarks = CONCAT(COALESCE(remarks, ''), IF(remarks IS NULL OR remarks = '', '', '\n'), ?),
-                        work_summary = CONCAT(COALESCE(work_summary, ''), IF(work_summary IS NULL OR work_summary = '', '', ' | '), ?),
-                        updated_at = CURRENT_TIMESTAMP
-                    WHERE id = ?
-                ";
-                $params = $needWebCheckIn
-                    ? [$timeStr, $timeStr, $note, "Field Visit: {$locationNote}", $sheet['id']]
-                    : [$timeStr, $note, "Field Visit: {$locationNote}", $sheet['id']];
-
-                $stmtUp = $this->pdo->prepare($sql);
-                $stmtUp->execute($params);
+                if ($needWebCheckIn) {
+                    $stmtUp = $this->pdo->prepare("
+                        UPDATE daily_sheets 
+                        SET whatsapp_in_time = COALESCE(whatsapp_in_time, ?),
+                            check_in_time = ?,
+                            is_late = ?,
+                            late_minutes = ?,
+                            effective_shift_timing = ?,
+                            remarks = CONCAT(COALESCE(remarks, ''), IF(remarks IS NULL OR remarks = '', '', '\n'), ?),
+                            work_summary = CONCAT(COALESCE(work_summary, ''), IF(work_summary IS NULL OR work_summary = '', '', ' | '), ?),
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE id = ?
+                    ");
+                    $stmtUp->execute([$timeStr, $timeStr, $isLate, $lateMinutes, $effShift, $note, "Field Visit: {$locationNote}", $sheet['id']]);
+                } else {
+                    $stmtUp = $this->pdo->prepare("
+                        UPDATE daily_sheets 
+                        SET whatsapp_in_time = COALESCE(whatsapp_in_time, ?),
+                            remarks = CONCAT(COALESCE(remarks, ''), IF(remarks IS NULL OR remarks = '', '', '\n'), ?),
+                            work_summary = CONCAT(COALESCE(work_summary, ''), IF(work_summary IS NULL OR work_summary = '', '', ' | '), ?),
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE id = ?
+                    ");
+                    $stmtUp->execute([$timeStr, $note, "Field Visit: {$locationNote}", $sheet['id']]);
+                }
                 return [
                     'sheet_id' => $sheet['id'],
                     'status' => 'applied',
@@ -1154,10 +1183,10 @@ Output strictly valid JSON only:
                 ];
             } else {
                 $stmtIn = $this->pdo->prepare("
-                    INSERT INTO daily_sheets (employee_id, sheet_date, check_in_time, whatsapp_in_time, remarks, work_summary, is_locked)
-                    VALUES (?, ?, ?, ?, ?, ?, 0)
+                    INSERT INTO daily_sheets (employee_id, sheet_date, check_in_time, whatsapp_in_time, is_late, late_minutes, effective_shift_timing, remarks, work_summary, is_locked)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
                 ");
-                $stmtIn->execute([$empId, $date, $timeStr, $timeStr, $note, "Field Visit: {$locationNote}"]);
+                $stmtIn->execute([$empId, $date, $timeStr, $timeStr, $isLate, $lateMinutes, $effShift, $note, "Field Visit: {$locationNote}"]);
                 $newId = $this->pdo->lastInsertId();
                 return [
                     'sheet_id' => $newId,
@@ -1184,11 +1213,12 @@ Output strictly valid JSON only:
                     'remarks' => "Logged Return to Office at {$timeStr} — Shift active on duty."
                 ];
             } else {
+                $lateInfo = dpResolveEffectiveShiftAndLate($this->pdo, $empId, $date, $timeStr);
                 $stmtIn = $this->pdo->prepare("
-                    INSERT INTO daily_sheets (employee_id, sheet_date, check_in_time, whatsapp_in_time, remarks, is_locked)
-                    VALUES (?, ?, ?, ?, ?, 0)
+                    INSERT INTO daily_sheets (employee_id, sheet_date, check_in_time, whatsapp_in_time, is_late, late_minutes, effective_shift_timing, remarks, is_locked)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
                 ");
-                $stmtIn->execute([$empId, $date, $timeStr, $timeStr, $note]);
+                $stmtIn->execute([$empId, $date, $timeStr, $timeStr, (int)$lateInfo['is_late'], (int)$lateInfo['late_minutes'], $lateInfo['effective_shift_timing'], $note]);
                 $newId = $this->pdo->lastInsertId();
                 return [
                     'sheet_id' => $newId,

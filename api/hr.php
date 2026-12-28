@@ -8,6 +8,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 header('Content-Type: application/json');
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/shift_late_helper.php';
 
 $pdo = getDbConnection();
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
@@ -455,6 +456,7 @@ switch ($action) {
 
         $todayLateCount = 0;
         try {
+            dpBackfillMissingLateCalculations($pdo, $todayDate, $todayDate);
             $stmtTodayLate = $pdo->prepare("SELECT COUNT(*) FROM daily_sheets WHERE sheet_date = ? AND check_in_time IS NOT NULL AND is_late = 1 AND (late_excused = 0 OR late_excused IS NULL)");
             $stmtTodayLate->execute([$todayDate]);
             $todayLateCount = (int)$stmtTodayLate->fetchColumn();

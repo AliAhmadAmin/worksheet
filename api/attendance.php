@@ -8,6 +8,7 @@ if (session_status() === PHP_SESSION_NONE) {
 ob_start();
 header('Content-Type: application/json');
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/shift_late_helper.php';
 
 $pdo = getDbConnection();
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
@@ -60,130 +61,7 @@ function parseShiftStartTime($shiftStr) {
 }
 
 function resolveEffectiveShiftAndLate($pdo, $empId, $date, $checkInTimeStr, $customShiftTiming = null) {
-    // 1. Fetch employee details
-    $stmt = $pdo->prepare("SELECT shift_policy, late_grace_minutes, shift_timing FROM employees WHERE id = ?");
-    $stmt->execute([$empId]);
-    $emp = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
-
-    $policy = $emp['shift_policy'] ?? 'fixed';
-    $graceMinutes = isset($emp['late_grace_minutes']) ? max(0, (int)$emp['late_grace_minutes']) : 15;
-
-    // Flexible hours: completely exempt from late tracking
-    if ($policy === 'flexible') {
-        return [
-            'is_late' => 0,
-            'late_minutes' => 0,
-            'effective_shift_timing' => 'Flexible Hours',
-            'shift_policy' => 'flexible'
-        ];
-    }
-
-    // 2. Scheduled shift timing: check temporary date-range override first, then custom, then monthly duty roster, then employee default
-    $hasExplicitOverride = false;
-    $scheduledTiming = null;
-    try {
-        $stmtOv = $pdo->prepare("
-            SELECT shift_timing FROM duty_roster_overrides
-            WHERE employee_id = ? AND ? BETWEEN start_date AND end_date
-            ORDER BY id DESC LIMIT 1
-        ");
-        $stmtOv->execute([$empId, $date]);
-        $ovTiming = $stmtOv->fetchColumn();
-        if (!empty($ovTiming)) {
-            $scheduledTiming = trim($ovTiming);
-            $hasExplicitOverride = true;
-        }
-    } catch (Exception $e) {}
-
-    if (empty($scheduledTiming)) {
-        $scheduledTiming = $customShiftTiming;
-    }
-    if (empty($scheduledTiming)) {
-        $month = date('Y-m', strtotime($date));
-        $stmtR = $pdo->prepare("SELECT shift_timing FROM duty_rosters WHERE employee_id = ? AND roster_month = ?");
-        $stmtR->execute([$empId, $month]);
-        $rosterTiming = $stmtR->fetchColumn();
-        $scheduledTiming = !empty($rosterTiming) ? $rosterTiming : ($emp['shift_timing'] ?? '10:00 AM TO 6:00 PM');
-    }
-
-    if (stripos($scheduledTiming, 'flexible') !== false) {
-        return [
-            'is_late' => 0,
-            'late_minutes' => 0,
-            'effective_shift_timing' => $scheduledTiming,
-            'shift_policy' => 'flexible'
-        ];
-    }
-
-    $standardShifts = [
-        ['timing' => '8:00 AM TO 4:00 PM',   'start' => '08:00:00'],
-        ['timing' => '9:00 AM TO 5:00 PM',   'start' => '09:00:00'],
-        ['timing' => '10:00 AM TO 6:00 PM',  'start' => '10:00:00'],
-        ['timing' => '12:00 PM TO 8:00 PM',  'start' => '12:00:00'],
-        ['timing' => '1:00 PM TO 9:00 PM',   'start' => '13:00:00'],
-        ['timing' => '2:00 PM TO 10:00 PM',  'start' => '14:00:00'],
-        ['timing' => '4:00 PM TO 12:00 AM',  'start' => '16:00:00'],
-        ['timing' => '6:00 PM TO 2:00 AM',   'start' => '18:00:00'],
-        ['timing' => '12:00 AM TO 8:00 AM',  'start' => '00:00:00']
-    ];
-
-    $checkInTs = strtotime($checkInTimeStr);
-    if (!$checkInTs) {
-        return [
-            'is_late' => 0,
-            'late_minutes' => 0,
-            'effective_shift_timing' => $scheduledTiming,
-            'shift_policy' => $policy
-        ];
-    }
-
-    $effectiveTiming = $scheduledTiming;
-    $scheduledStart = parseShiftStartTime($scheduledTiming) ?: '10:00:00';
-    $scheduledStartTs = strtotime($scheduledStart);
-
-    // If policy is rotational or if check-in time is far (> 3.5 hours) from scheduled start,
-    // auto-detect if employee was called in for an alternative standard shift
-    // (Skip auto-detection when an explicit date-range temporary shift override is active!)
-    $scheduledDiff = abs($checkInTs - $scheduledStartTs);
-    if (!$hasExplicitOverride && ($policy === 'rotational' || $scheduledDiff > 12600)) { // 3.5 hours
-        $bestDist = PHP_INT_MAX;
-        $bestShift = null;
-        foreach ($standardShifts as $s) {
-            $sTs = strtotime($s['start']);
-            $dist = abs($checkInTs - $sTs);
-            if ($dist < $bestDist) {
-                $bestDist = $dist;
-                $bestShift = $s;
-            }
-        }
-        // If closest standard shift is significantly closer than scheduled shift, adopt it
-        if ($bestShift && $bestDist < $scheduledDiff && $bestDist <= 7200) { // within 2 hours
-            $effectiveTiming = $bestShift['timing'];
-            $scheduledStart = $bestShift['start'];
-            $scheduledStartTs = strtotime($scheduledStart);
-        }
-    }
-
-    // Now calculate late status against effective shift start
-    $diffSeconds = $checkInTs - $scheduledStartTs;
-    $graceSeconds = $graceMinutes * 60;
-
-    if ($diffSeconds > $graceSeconds) {
-        $lateMins = (int)ceil($diffSeconds / 60);
-        return [
-            'is_late' => 1,
-            'late_minutes' => $lateMins,
-            'effective_shift_timing' => $effectiveTiming,
-            'shift_policy' => $policy
-        ];
-    }
-
-    return [
-        'is_late' => 0,
-        'late_minutes' => 0,
-        'effective_shift_timing' => $effectiveTiming,
-        'shift_policy' => $policy
-    ];
+    return dpResolveEffectiveShiftAndLate($pdo, (int)$empId, (string)$date, (string)$checkInTimeStr, $customShiftTiming);
 }
 
 switch ($action) {
@@ -648,6 +526,9 @@ switch ($action) {
     case 'live_board':
         $date = $_GET['date'] ?? date('Y-m-d');
 
+        // Self-heal any uncalculated biometric/WhatsApp late statuses for this date (< 1ms when clean)
+        dpBackfillMissingLateCalculations($pdo, $date, $date);
+
         // Run heavy biometric sync / heal only when explicitly requested (e.g. Refresh Roster button);
         // background ZKTeco heartbeat already keeps today's punches synced without blocking initial page paint.
         if (!empty($_GET['sync']) || !empty($_GET['force'])) {
@@ -1098,6 +979,9 @@ switch ($action) {
                 $startDate = $endDate;
                 $endDate = $tmp;
             }
+
+            // Self-heal any uncalculated biometric/WhatsApp late statuses in this report range (< 1ms when clean)
+            dpBackfillMissingLateCalculations($pdo, $startDate, $endDate);
 
             $empIdFilter = isset($_GET['employee_id']) && $_GET['employee_id'] !== '' && $_GET['employee_id'] !== 'all' ? (int)$_GET['employee_id'] : null;
             $deptFilter = isset($_GET['department_id']) && $_GET['department_id'] !== '' && $_GET['department_id'] !== 'all' ? (int)$_GET['department_id'] : null;

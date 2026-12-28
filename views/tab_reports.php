@@ -49,8 +49,8 @@
                         <input type="date" id="report-end-date" class="input-control" value="<?= date('Y-m-d') ?>" onchange="handleMatrixCustomDateChange()" style="border: none; background: transparent; padding: 2px 3px; font-size: 12px; width: 116px; height: 32px;">
                     </div>
 
-                    <button type="button" class="btn btn-primary" onclick="printMatrixReport()" style="margin-left: auto; height: 36px; padding: 0 14px; font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; white-space: nowrap;">
-                        <span>🖨️</span> <span>Print Report</span>
+                    <button type="button" id="btn-print-matrix-report" class="btn btn-primary" onclick="printMatrixReport()" style="margin-left: auto; height: 36px; padding: 0 14px; font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; white-space: nowrap;">
+                        <span>🖨️</span> <span id="btn-print-matrix-label">Print Matrix</span>
                     </button>
                 </div>
             </div>

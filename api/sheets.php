@@ -10,6 +10,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 header('Content-Type: application/json');
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/shift_late_helper.php';
 
 $pdo = getDbConnection();
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
@@ -100,12 +101,25 @@ switch ($action) {
         $sheetStmt->execute([$empId, $date]);
         $sheet = $sheetStmt->fetch();
 
-        // Self-heal: Sync biometric_in_time into check_in_time if check_in_time is missing
+        // Self-heal: Sync biometric_in_time into check_in_time (and compute late status) if missing
         if ($sheet && empty($sheet['check_in_time']) && !empty($sheet['biometric_in_time'])) {
             try {
-                $pdo->prepare("UPDATE daily_sheets SET check_in_time = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
-                    ->execute([$sheet['biometric_in_time'], $sheet['id']]);
+                $lateHeal = dpResolveEffectiveShiftAndLate($pdo, (int)$empId, $date, $sheet['biometric_in_time']);
+                $pdo->prepare("UPDATE daily_sheets SET check_in_time = ?, is_late = ?, late_minutes = ?, effective_shift_timing = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+                    ->execute([$sheet['biometric_in_time'], (int)$lateHeal['is_late'], (int)$lateHeal['late_minutes'], $lateHeal['effective_shift_timing'], $sheet['id']]);
                 $sheet['check_in_time'] = $sheet['biometric_in_time'];
+                $sheet['is_late'] = (int)$lateHeal['is_late'];
+                $sheet['late_minutes'] = (int)$lateHeal['late_minutes'];
+                $sheet['effective_shift_timing'] = $lateHeal['effective_shift_timing'];
+            } catch (Throwable $e) {}
+        } elseif ($sheet && !empty($sheet['check_in_time']) && empty($sheet['effective_shift_timing'])) {
+            try {
+                $lateHeal = dpResolveEffectiveShiftAndLate($pdo, (int)$empId, $date, $sheet['check_in_time']);
+                $pdo->prepare("UPDATE daily_sheets SET is_late = ?, late_minutes = ?, effective_shift_timing = ? WHERE id = ?")
+                    ->execute([(int)$lateHeal['is_late'], (int)$lateHeal['late_minutes'], $lateHeal['effective_shift_timing'], $sheet['id']]);
+                $sheet['is_late'] = (int)$lateHeal['is_late'];
+                $sheet['late_minutes'] = (int)$lateHeal['late_minutes'];
+                $sheet['effective_shift_timing'] = $lateHeal['effective_shift_timing'];
             } catch (Throwable $e) {}
         }
 
@@ -139,22 +153,29 @@ switch ($action) {
                     $inTs = strtotime($foundIn['punch_time']);
                     $inFmt = $inTs ? date('h:i A', $inTs) : null;
                     if ($inFmt) {
+                        $lateInfo = dpResolveEffectiveShiftAndLate($pdo, (int)$empId, $date, $inFmt);
                         if ($sheet) {
                             $pdo->prepare("
                                 UPDATE daily_sheets
                                 SET check_in_time = ?,
                                     biometric_in_time = COALESCE(NULLIF(biometric_in_time, ''), ?),
+                                    is_late = ?,
+                                    late_minutes = ?,
+                                    effective_shift_timing = ?,
                                     updated_at = CURRENT_TIMESTAMP
                                 WHERE id = ?
-                            ")->execute([$inFmt, $inFmt, $sheet['id']]);
+                            ")->execute([$inFmt, $inFmt, (int)$lateInfo['is_late'], (int)$lateInfo['late_minutes'], $lateInfo['effective_shift_timing'], $sheet['id']]);
                             $sheet['check_in_time'] = $inFmt;
+                            $sheet['is_late'] = (int)$lateInfo['is_late'];
+                            $sheet['late_minutes'] = (int)$lateInfo['late_minutes'];
+                            $sheet['effective_shift_timing'] = $lateInfo['effective_shift_timing'];
                             if (empty($sheet['biometric_in_time'])) $sheet['biometric_in_time'] = $inFmt;
                         } else {
                             $vType = $foundIn['verify_type'] ?: 'fingerprint';
                             $pdo->prepare("
-                                INSERT INTO daily_sheets (employee_id, sheet_date, check_in_time, biometric_in_time, remarks, is_locked)
-                                VALUES (?, ?, ?, ?, ?, 0)
-                            ")->execute([$empId, $date, $inFmt, $inFmt, "[Biometric {$vType}] In at {$inFmt}"]);
+                                INSERT INTO daily_sheets (employee_id, sheet_date, check_in_time, biometric_in_time, is_late, late_minutes, effective_shift_timing, remarks, is_locked)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+                            ")->execute([$empId, $date, $inFmt, $inFmt, (int)$lateInfo['is_late'], (int)$lateInfo['late_minutes'], $lateInfo['effective_shift_timing'], "[Biometric {$vType}] In at {$inFmt}"]);
                             $sheetStmt->execute([$empId, $date]);
                             $sheet = $sheetStmt->fetch();
                         }
