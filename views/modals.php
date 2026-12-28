@@ -803,11 +803,28 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                 <div class="form-grid-2">
                                     <div class="form-group">
                                         <label class="form-label">Full Name *</label>
-                                        <input type="text" id="add-emp-name" class="input-control" placeholder="e.g. Ali Raza" required>
+                                        <div class="emp-prefix-group">
+                                            <select id="add-emp-salutation" class="input-control emp-prefix-sel" onchange="handleSalutationChange('add')" aria-label="Title">
+                                                <option value="">—</option>
+                                                <option value="Mr.">Mr.</option>
+                                                <option value="Ms.">Ms.</option>
+                                                <option value="Mrs.">Mrs.</option>
+                                                <option value="Dr.">Dr.</option>
+                                            </select>
+                                            <input type="text" id="add-emp-name" class="input-control emp-prefix-inp" placeholder="e.g. Ali Raza" required>
+                                        </div>
                                     </div>
                                     <div class="form-group">
-                                        <label class="form-label">Father / Husband Name</label>
-                                        <input type="text" id="add-emp-father-name" class="input-control" placeholder="e.g. Muhammad Raza">
+                                        <label class="form-label" id="add-emp-father-label">Father / Husband Name</label>
+                                        <div class="emp-prefix-group">
+                                            <select id="add-emp-relation" class="input-control emp-prefix-sel" onchange="handleRelationChange('add')" aria-label="Relation">
+                                                <option value="">—</option>
+                                                <option value="S/O">S/O</option>
+                                                <option value="D/O">D/O</option>
+                                                <option value="W/O">W/O</option>
+                                            </select>
+                                            <input type="text" id="add-emp-father-name" class="input-control emp-prefix-inp" placeholder="e.g. Muhammad Raza">
+                                        </div>
                                     </div>
                                 </div>
 
@@ -819,7 +836,6 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                     <div class="form-group">
                                         <label class="form-label">📱 Phone / WhatsApp</label>
                                         <input type="text" id="add-emp-phone" class="input-control" placeholder="e.g. 03001234567" style="font-weight: 600;">
-                                        <small style="font-size: 10px; color: var(--text-muted); display: block; margin-top: 2px;">For WhatsApp Attendance</small>
                                     </div>
                                 </div>
 
@@ -1103,11 +1119,28 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                 <div class="form-grid-2">
                                     <div class="form-group">
                                         <label class="form-label">Full Name *</label>
-                                        <input type="text" id="edit-emp-name" class="input-control" required>
+                                        <div class="emp-prefix-group">
+                                            <select id="edit-emp-salutation" class="input-control emp-prefix-sel" onchange="handleSalutationChange('edit')" aria-label="Title">
+                                                <option value="">—</option>
+                                                <option value="Mr.">Mr.</option>
+                                                <option value="Ms.">Ms.</option>
+                                                <option value="Mrs.">Mrs.</option>
+                                                <option value="Dr.">Dr.</option>
+                                            </select>
+                                            <input type="text" id="edit-emp-name" class="input-control emp-prefix-inp" required>
+                                        </div>
                                     </div>
                                     <div class="form-group" id="edit-emp-father-group">
-                                        <label class="form-label">Father / Husband Name</label>
-                                        <input type="text" id="edit-emp-father-name" class="input-control" placeholder="e.g. Muhammad Raza">
+                                        <label class="form-label" id="edit-emp-father-label">Father / Husband Name</label>
+                                        <div class="emp-prefix-group">
+                                            <select id="edit-emp-relation" class="input-control emp-prefix-sel" onchange="handleRelationChange('edit')" aria-label="Relation">
+                                                <option value="">—</option>
+                                                <option value="S/O">S/O</option>
+                                                <option value="D/O">D/O</option>
+                                                <option value="W/O">W/O</option>
+                                            </select>
+                                            <input type="text" id="edit-emp-father-name" class="input-control emp-prefix-inp" placeholder="e.g. Muhammad Raza">
+                                        </div>
                                     </div>
                                 </div>
 
@@ -1119,7 +1152,6 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                     <div class="form-group">
                                         <label class="form-label">📱 Phone / WhatsApp</label>
                                         <input type="text" id="edit-emp-phone" class="input-control" placeholder="e.g. 03001234567" style="font-weight: 600;">
-                                        <small style="font-size: 10px; color: var(--text-muted); display: block; margin-top: 2px;">For WhatsApp Attendance</small>
                                     </div>
                                 </div>
 
@@ -1221,7 +1253,7 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                             </div>
                         </div>
 
-                        <div class="form-grid-3" style="margin-bottom: 10px;">
+                        <div class="form-grid-2" style="margin-bottom: 10px;">
                             <div class="form-group">
                                 <label class="form-label">Department</label>
                                 <select id="edit-emp-dept" class="input-control">
@@ -1234,31 +1266,6 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                     <option value="">-- Unassigned --</option>
                                     <!-- Populated dynamically -->
                                 </select>
-                            </div>
-                            <!-- Shared / Cross-Department Task Assignment Access -->
-                            <div class="form-group" id="edit-emp-shared-depts-wrapper" style="position: relative;">
-                                <label class="form-label">Shared Departments</label>
-                                <button type="button" id="edit-emp-shared-depts-trigger" class="input-control" onclick="toggleEditSharedDeptsDropdown(event)" style="width: 100%; height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 10px; text-align: left; cursor: pointer; background: var(--bg-input); overflow: hidden;">
-                                    <div id="edit-emp-shared-depts-summary" style="display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap;">
-                                        <span style="color: var(--text-muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis;">None</span>
-                                    </div>
-                                    <span id="edit-emp-shared-depts-chevron" style="font-size: 12px; color: var(--text-muted); flex-shrink: 0; transition: transform 0.15s ease;">▾</span>
-                                </button>
-                                <div id="edit-emp-shared-depts-menu" style="display: none; position: absolute; top: calc(100% + 4px); right: 0; min-width: 245px; width: 100%; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16); z-index: 1200; overflow: hidden;">
-                                    <div style="padding: 8px; border-bottom: 1px solid var(--border-color); background: var(--bg-card-elevated);">
-                                        <input type="text" id="edit-emp-shared-depts-search" class="input-control" placeholder="🔍 Search departments..." oninput="filterEditSharedDeptsList(this.value)" onclick="event.stopPropagation()" style="width: 100%; padding: 6px 10px; font-size: 12px;">
-                                    </div>
-                                    <div id="edit-emp-shared-depts-container" style="max-height: 210px; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px;">
-                                        <!-- Checkboxes populated dynamically -->
-                                    </div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; border-top: 1px solid var(--border-color); background: var(--bg-card-elevated); font-size: 11.5px;">
-                                        <span id="edit-emp-shared-depts-count" style="color: var(--text-muted); font-weight: 600;">0 selected</span>
-                                        <div style="display: flex; gap: 6px;">
-                                            <button type="button" class="btn btn-outline" onclick="clearEditSharedDepts(event)" style="padding: 3px 9px; font-size: 11px;">Clear</button>
-                                            <button type="button" class="btn btn-primary" onclick="closeEditSharedDeptsDropdown()" style="padding: 3px 10px; font-size: 11px;">Done</button>
-                                        </div>
-                                    </div>
-                                </div>
                             </div>
                         </div>
 
@@ -1379,11 +1386,11 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                 </div>
                 <div class="modal-footer emp-form-modal-footer">
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <button type="button" id="btn-modal-delete-emp" class="emp-act-btn emp-act-purge emp-modal-del-btn" onclick="handleDeleteEmployeeFromModal()" title="Archive / Delete employee" aria-label="Delete Employee">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
-                            <span class="emp-modal-del-lbl">Delete Employee</span>
+                        <button type="button" id="btn-modal-delete-emp" class="emp-act-btn emp-act-purge emp-modal-del-btn" onclick="openLifecycleFromEditModal('offboarding')" title="Offboard employee and record exit clearance" aria-label="Offboard Employee">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                            <span class="emp-modal-del-lbl">Offboard Employee</span>
                         </button>
-                        <button type="button" id="btn-modal-emp-lifecycle" class="emp-act-btn emp-act-history" style="display: none;" onclick="openLifecycleFromEditModal()" title="View Career History, Official Letters & Offboarding">
+                        <button type="button" id="btn-modal-emp-lifecycle" class="emp-act-btn emp-act-history" style="display: none;" onclick="openLifecycleFromEditModal('timeline')" title="View Career History, Official Letters & Offboarding">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                             <span>History &amp; Letters</span>
                         </button>
@@ -1687,6 +1694,12 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                             <button type="submit" class="emp-primary-btn lc-sm-btn">Rehire to Active Staff</button>
                         </div>
                     </form>
+
+                    <!-- Subtle Archive Strip for Duplicate / Mistake Records Only -->
+                    <div id="lc-archive-strip" style="display: none; margin-top: 14px; padding: 10px 14px; border-radius: 9px; border: 1px dashed var(--border-color); background: var(--bg-card-elevated); align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+                        <span style="font-size: 12px; color: var(--text-muted);">Duplicate or mistake profile? Archive without erasing historical data.</span>
+                        <button type="button" class="emp-act-btn emp-act-purge" onclick="handleArchiveEmployeeFromLifecycle()">Archive Record</button>
+                    </div>
                 </div>
             </div>
         </div>

@@ -33,8 +33,17 @@
                             <input type="text" id="emp-dir-search" class="input-control emp-search-input" placeholder="Search name, code, email, role..." oninput="applyDirectoryFilters()" autocomplete="off">
                         </div>
 
-                        <!-- Right: Compact Filter Dropdowns & Reset -->
+                        <!-- Right: Compact Filter Dropdowns, Gender Quick Pills & Reset -->
                         <div class="emp-filter-selects">
+                            <div class="emp-gender-pills" id="emp-gender-pills" title="Click to filter by gender">
+                                <button type="button" id="btn-emp-gender-male" class="emp-g-pill" onclick="toggleDirectoryGenderFilter('male')">
+                                    <span class="emp-g-dot is-male"></span>Male <strong id="emp-cnt-male">0</strong>
+                                </button>
+                                <button type="button" id="btn-emp-gender-female" class="emp-g-pill" onclick="toggleDirectoryGenderFilter('female')">
+                                    <span class="emp-g-dot is-female"></span>Female <strong id="emp-cnt-female">0</strong>
+                                </button>
+                            </div>
+
                             <select id="emp-dir-filter-dept" class="input-control emp-filter-select" onchange="applyDirectoryFilters()">
                                 <option value="">All Departments</option>
                             </select>
@@ -46,8 +55,8 @@
                                 <option value="contract">Contractual Staff</option>
                                 <option value="probation">Probationary Staff</option>
                                 <option value="ex_employees">Ex-Employees / Alumni</option>
-                                <option value="inactive">Deactivated</option>
-                                <option value="deleted">Deleted / Archived Staff</option>
+                                <option value="inactive">Inactive</option>
+                                <option value="deleted">Archived</option>
                                 <option value="all">All Staff</option>
                             </select>
 

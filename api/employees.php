@@ -87,6 +87,16 @@ function dpFormatEmploymentTypeLabel(?string $type): string {
     return $map[$key] ?? ($type ? ucwords(str_replace('_', ' ', $type)) : 'Full-Time');
 }
 
+function dpDeriveGender(?string $salutation, ?string $relationType): ?string {
+    $sal = strtolower(trim((string)$salutation));
+    $rel = strtoupper(trim((string)$relationType));
+    if ($sal === 'mr.' || $sal === 'mr') return 'male';
+    if ($sal === 'ms.' || $sal === 'ms' || $sal === 'mrs.' || $sal === 'mrs' || $sal === 'miss') return 'female';
+    if ($rel === 'S/O') return 'male';
+    if ($rel === 'D/O' || $rel === 'W/O') return 'female';
+    return null;
+}
+
 function dpFormatExitStatusLabel(?string $status): string {
     $map = [
         'active' => 'Active',
@@ -168,6 +178,7 @@ switch ($action) {
                    COALESCE(e.shift_policy, p.shift_policy, 'fixed') as shift_policy,
                    COALESCE(e.late_grace_minutes, 15) as late_grace_minutes,
                    COALESCE(NULLIF(p.emp_code, ''), NULLIF(e.emp_code, '')) as emp_code,
+                   p.salutation, p.relation_type, p.gender,
                    p.father_husband_name, p.cnic_no, p.bank_name, p.bank_account_no, p.fixed_allowance,
                    p.basic_salary, p.hourly_rate, p.expected_hours, p.joining_date,
                    p.annual_leave_quota, p.casual_leave_quota, p.sick_leave_quota,
@@ -483,6 +494,9 @@ switch ($action) {
 
         $empCode = trim($data['emp_code'] ?? '');
         $phone = trim($data['phone'] ?? ($data['whatsapp_number'] ?? ''));
+        $salutation = trim($data['salutation'] ?? '') ?: null;
+        $relationType = trim($data['relation_type'] ?? '') ?: null;
+        $gender = dpDeriveGender($salutation, $relationType);
         $fatherHusbandName = trim($data['father_husband_name'] ?? '');
         $cnicNo = trim($data['cnic_no'] ?? '');
         $bankName = trim($data['bank_name'] ?? 'UBL');
@@ -593,10 +607,10 @@ switch ($action) {
 
         // Create initial HR profile
         $stmtProf = $pdo->prepare("
-            INSERT INTO hr_employee_profiles (employee_id, emp_code, phone, whatsapp_number, father_husband_name, cnic_no, bank_name, bank_account_no, fixed_allowance, basic_salary, expected_hours, shift_policy, joining_date, annual_leave_quota, casual_leave_quota, sick_leave_quota, employment_type)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO hr_employee_profiles (employee_id, emp_code, phone, whatsapp_number, salutation, relation_type, gender, father_husband_name, cnic_no, bank_name, bank_account_no, fixed_allowance, basic_salary, expected_hours, shift_policy, joining_date, annual_leave_quota, casual_leave_quota, sick_leave_quota, employment_type)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
-        $stmtProf->execute([$newEmpId, $empCode, $phone, $phone, $fatherHusbandName, $cnicNo, $bankName, $bankAccountNo, $fixedAllowance, $basicSalary, $expectedHours, $shiftPolicy, $joiningDate, $annualQuota, $casualQuota, $sickQuota, $employmentType]);
+        $stmtProf->execute([$newEmpId, $empCode, $phone, $phone, $salutation, $relationType, $gender, $fatherHusbandName, $cnicNo, $bankName, $bankAccountNo, $fixedAllowance, $basicSalary, $expectedHours, $shiftPolicy, $joiningDate, $annualQuota, $casualQuota, $sickQuota, $employmentType]);
 
         // Auto-sync into active monthly duty roster
         if ($deptId) {
@@ -914,6 +928,9 @@ switch ($action) {
 
         $empCode = trim($data['emp_code'] ?? '');
         $phone = trim($data['phone'] ?? ($data['whatsapp_number'] ?? ''));
+        $salutation = trim($data['salutation'] ?? '') ?: null;
+        $relationType = trim($data['relation_type'] ?? '') ?: null;
+        $gender = dpDeriveGender($salutation, $relationType);
         $fatherHusbandName = trim($data['father_husband_name'] ?? '');
         $cnicNo = trim($data['cnic_no'] ?? '');
         $bankName = trim($data['bank_name'] ?? 'UBL');
@@ -1056,12 +1073,15 @@ switch ($action) {
 
         // Update / Insert into hr_employee_profiles
         $stmtProf = $pdo->prepare("
-            INSERT INTO hr_employee_profiles (employee_id, emp_code, phone, whatsapp_number, father_husband_name, cnic_no, bank_name, bank_account_no, fixed_allowance, basic_salary, expected_hours, shift_policy, joining_date, annual_leave_quota, casual_leave_quota, sick_leave_quota, employment_type)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO hr_employee_profiles (employee_id, emp_code, phone, whatsapp_number, salutation, relation_type, gender, father_husband_name, cnic_no, bank_name, bank_account_no, fixed_allowance, basic_salary, expected_hours, shift_policy, joining_date, annual_leave_quota, casual_leave_quota, sick_leave_quota, employment_type)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
                 emp_code = VALUES(emp_code),
                 phone = VALUES(phone),
                 whatsapp_number = VALUES(whatsapp_number),
+                salutation = VALUES(salutation),
+                relation_type = VALUES(relation_type),
+                gender = VALUES(gender),
                 father_husband_name = VALUES(father_husband_name),
                 cnic_no = VALUES(cnic_no),
                 bank_name = VALUES(bank_name),
@@ -1076,7 +1096,7 @@ switch ($action) {
                 sick_leave_quota = VALUES(sick_leave_quota),
                 employment_type = VALUES(employment_type)
         ");
-        $stmtProf->execute([$id, $empCode, $phone, $phone, $fatherHusbandName, $cnicNo, $bankName, $bankAccountNo, $fixedAllowance, $basicSalary, $expectedHours, $shiftPolicy, $joiningDate, $annualQuota, $casualQuota, $sickQuota, $employmentType]);
+        $stmtProf->execute([$id, $empCode, $phone, $phone, $salutation, $relationType, $gender, $fatherHusbandName, $cnicNo, $bankName, $bankAccountNo, $fixedAllowance, $basicSalary, $expectedHours, $shiftPolicy, $joiningDate, $annualQuota, $casualQuota, $sickQuota, $employmentType]);
 
         // Auto-log meaningful Career Timeline changes (Designation, Department, Employment Type, Salary)
         if ($prevEmpSnap) {
@@ -1808,6 +1828,7 @@ switch ($action) {
                    COALESCE(p.clearance_equipment, 0) as clearance_equipment,
                    COALESCE(p.clearance_settlement, 0) as clearance_settlement,
                    p.clearance_notes, p.offboarded_at,
+                   p.salutation, p.relation_type, p.gender,
                    p.father_husband_name, p.cnic_no, p.phone, p.basic_salary,
                    d.name as department_name, t.name as team_name
             FROM employees e

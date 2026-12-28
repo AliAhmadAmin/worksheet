@@ -31,6 +31,27 @@ function formatLateDuration(minutes) {
 }
 window.formatLateDuration = formatLateDuration;
 
+function formatDutyHM(formattedStr, secondsOpt) {
+    if (typeof secondsOpt === 'number' && !isNaN(secondsOpt)) {
+        if (secondsOpt <= 0) return '—';
+        const totalMins = Math.floor(secondsOpt / 60);
+        const h = Math.floor(totalMins / 60);
+        const m = totalMins % 60;
+        return `${h}h ${String(m).padStart(2, '0')}m`;
+    }
+    const raw = String(formattedStr || '').trim();
+    if (!raw || raw === '-' || raw === '—') return '—';
+    const parts = raw.split(':');
+    if (parts.length >= 2) {
+        const h = parseInt(parts[0], 10) || 0;
+        const m = parseInt(parts[1], 10) || 0;
+        if (h === 0 && m === 0) return '0h 00m';
+        return `${h}h ${String(m).padStart(2, '0')}m`;
+    }
+    return raw;
+}
+window.formatDutyHM = formatDutyHM;
+
 let _matrixLastReportData = null;
 let _matrixLogActiveTab = 'all';
 let _matrixMainView = 'overview';
@@ -2975,7 +2996,7 @@ function renderSingleEmployeeTimesheet(item, globalData) {
                             ${r.whatsapp_out && r.whatsapp_out !== r.check_out ? `<span style="font-size: 10px; color: #16a34a; font-weight: 600;" title="WhatsApp Check-Out">WA: ${escapeHtml(r.whatsapp_out)}</span>` : ''}
                         </div>
                     </td>
-                    <td><strong style="font-size: 12.5px; color: ${r.duty_seconds > 0 ? 'var(--text-main)' : 'var(--text-dim)'}; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums;">${r.duty_formatted}</strong></td>
+                    <td><strong style="font-size: 12.5px; color: ${r.duty_seconds > 0 ? 'var(--text-main)' : 'var(--text-dim)'}; font-variant-numeric: tabular-nums;">${formatDutyHM(r.duty_formatted, r.duty_seconds)}</strong></td>
                     <td style="white-space: nowrap;">
                         <span style="padding: 3px 9px; border-radius: 999px; font-size: 11px; display: inline-flex; align-items: center; gap: 5px; ${badgeStyle}">
                             <span class="att-ts-dot" style="background: ${dotColor};"></span>
@@ -3021,7 +3042,7 @@ function renderSingleEmployeeTimesheet(item, globalData) {
                         </div>
                         <div class="att-mcard-tcol">
                             <div class="att-mcard-tlbl">Hours</div>
-                            <div class="att-mcard-tval" style="color: ${r.duty_seconds > 0 ? 'var(--text-main)' : 'var(--text-dim)'}; font-family: monospace;">${r.duty_formatted}</div>
+                            <div class="att-mcard-tval" style="color: ${r.duty_seconds > 0 ? 'var(--text-main)' : 'var(--text-dim)'}; font-variant-numeric: tabular-nums;">${formatDutyHM(r.duty_formatted, r.duty_seconds)}</div>
                         </div>
                     </div>
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--border-color);">
@@ -3081,7 +3102,7 @@ function renderSingleEmployeeTimesheet(item, globalData) {
             <div class="att-ts-kpi-grid">
                 <div class="att-ts-kpi">
                     <span class="att-ts-kpi-lbl">Total Duty</span>
-                    <span class="att-ts-kpi-val" style="color: var(--primary);">${sum.duty_formatted}</span>
+                    <span class="att-ts-kpi-val" style="color: var(--primary);">${formatDutyHM(sum.duty_formatted)}</span>
                 </div>
                 <div class="att-ts-kpi">
                     <span class="att-ts-kpi-lbl">Expected</span>
@@ -3206,8 +3227,8 @@ function renderMultiEmployeeAttendanceMatrix(data) {
                 <td><strong style="color: #f97316; font-size: 13px;">${sum.half_leaves}</strong></td>
                 <td><strong style="color: #3b82f6; font-size: 13px;">${sum.approved_leaves}</strong></td>
                 <td><strong style="color: #ef4444; font-size: 13px;">${sum.absences + sum.incomplete}</strong></td>
-                <td><strong style="color: ${sum.late_days > 0 ? '#f43f5e' : 'var(--text-muted)'}; font-size: 13px;">${sum.late_days || 0}</strong> <small style="font-size: 10px; color: var(--text-muted);">${sum.late_minutes ? sum.late_minutes + 'm' : ''}</small></td>
-                <td><strong style="color: var(--primary); font-size: 13.5px;">${sum.duty_formatted}</strong></td>
+                <td><strong style="color: ${sum.late_days > 0 ? '#f43f5e' : 'var(--text-muted)'}; font-size: 13px;">${sum.late_days || 0}</strong></td>
+                <td><strong style="color: var(--primary); font-size: 13px; font-variant-numeric: tabular-nums;">${formatDutyHM(sum.duty_formatted)}</strong></td>
                 <td><span style="font-size: 12px; color: var(--text-muted);">${sum.expected_duty_hours} hrs</span></td>
                 <td>
                     <strong style="font-size: 12.5px; color: ${sum.hour_balance >= 0 ? '#10b981' : '#ef4444'};">
@@ -3239,7 +3260,7 @@ function renderMultiEmployeeAttendanceMatrix(data) {
                     </div>
                     <div style="text-align: right; flex-shrink: 0; display: flex; align-items: center; gap: 7px;">
                         <div>
-                            <div style="font-size: 13px; font-weight: 800; color: var(--primary); line-height: 1.15;">${sum.duty_formatted}</div>
+                            <div style="font-size: 13px; font-weight: 800; color: var(--primary); line-height: 1.15; font-variant-numeric: tabular-nums;">${formatDutyHM(sum.duty_formatted)}</div>
                             <div style="font-size: 10.5px; font-weight: 700; color: ${balCol};">${balSign}${sum.hour_balance}h</div>
                         </div>
                         <span style="font-size: 16px; color: var(--text-muted);">›</span>
@@ -3368,7 +3389,7 @@ function exportAttendanceReportCsv() {
                     `"${r.day}"`,
                     `"${r.check_in ? formatTimeTo12h(r.check_in) : ''}"`,
                     `"${r.check_out ? formatTimeTo12h(r.check_out) : ''}"`,
-                    `"${r.duty_formatted || '0:00:00'}"`,
+                    `"${formatDutyHM(r.duty_formatted, r.duty_seconds)}"`,
                     `"${(r.status_label || '').replace(/"/g, '""')}"`,
                     `"${r.is_late ? 'Yes' : 'No'}"`,
                     `"${r.late_minutes || 0}"`,
@@ -3398,7 +3419,7 @@ function exportAttendanceReportCsv() {
                 `"${sum.absences + sum.incomplete}"`,
                 `"${sum.late_days || 0}"`,
                 `"${sum.late_minutes || 0}"`,
-                `"${sum.duty_formatted}"`,
+                `"${formatDutyHM(sum.duty_formatted)}"`,
                 `"${sum.expected_duty_hours} hrs"`,
                 `"${sum.hour_balance >= 0 ? '+' + sum.hour_balance : sum.hour_balance}h"`,
                 `"${sum.total_mistakes || 0}"`
@@ -3551,7 +3572,7 @@ function printAttendanceReport() {
                         : ''}
                         </td>
                         <td style="text-align: center; font-family: monospace; font-weight: 700; color: ${r.check_out ? '#2563eb' : '#94a3b8'};">${r.check_out ? formatTimeTo12h(r.check_out) : '-'}</td>
-                        <td style="text-align: center; font-family: monospace; font-weight: 700;">${r.duty_formatted || '0:00:00'}</td>
+                        <td style="text-align: center; font-weight: 700;">${formatDutyHM(r.duty_formatted, r.duty_seconds)}</td>
                         <td style="text-align: center;"><span class="status-badge ${statusClass}">${escapeHtml(cleanStatusText)}</span></td>
                     </tr>
                 `;
@@ -3661,8 +3682,8 @@ function printAttendanceReport() {
                     <td style="text-align: center; font-weight: 700; color: #ea580c;">${sum.half_leaves}</td>
                     <td style="text-align: center; font-weight: 700; color: #2563eb;">${sum.approved_leaves}</td>
                     <td style="text-align: center; font-weight: 700; color: #dc2626;">${sum.absences + sum.incomplete}</td>
-                    <td style="text-align: center; font-weight: 700; color: ${sum.late_days > 0 ? '#b91c1c' : '#64748b'};">${sum.late_days || 0} ${sum.late_minutes ? `<span style="font-size: 9px; font-weight: normal;">(${formatLateDuration(sum.late_minutes)})</span>` : ''}</td>
-                    <td style="text-align: center; font-family: monospace; font-weight: 800; color: #00b300;">${sum.duty_formatted}</td>
+                    <td style="text-align: center; font-weight: 700; color: ${sum.late_days > 0 ? '#b91c1c' : '#64748b'};">${sum.late_days || 0}</td>
+                    <td style="text-align: center; font-weight: 800; color: #00b300;">${formatDutyHM(sum.duty_formatted)}</td>
                     <td style="text-align: center; font-weight: 800; color: ${balanceColor};">
                         ${isOvertime ? '+' : ''}${sum.hour_balance}h
                     </td>

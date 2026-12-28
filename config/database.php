@@ -608,8 +608,11 @@ function migratePermissionsSchema($pdo) {
         ensureDepartmentAndTeamsSchema($pdo);
         ensureDetailedPayrollSchema($pdo);
 
-        // Employee Lifecycle: Offboarding fields, Career History Timeline & Official Letters
+        // Employee Lifecycle: Offboarding fields, Salutation/Gender, Career History Timeline & Official Letters
         $lifecycleCols = [
+            "salutation VARCHAR(15) NULL",
+            "relation_type VARCHAR(10) NULL",
+            "gender VARCHAR(15) NULL",
             "employment_status VARCHAR(30) DEFAULT 'active'",
             "exit_date DATE NULL",
             "exit_reason TEXT NULL",

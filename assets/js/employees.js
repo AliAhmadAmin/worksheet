@@ -155,6 +155,48 @@ function populateDirectoryDeptFilter() {
     }
 }
 
+let _empDirGenderFilter = '';
+
+function deriveEmpGender(emp) {
+    if (!emp) return '';
+    if (emp.gender === 'male' || emp.gender === 'female') return emp.gender;
+    const sal = (emp.salutation || '').toLowerCase().trim();
+    const rel = (emp.relation_type || '').toUpperCase().trim();
+    if (sal === 'mr.' || sal === 'mr') return 'male';
+    if (sal === 'ms.' || sal === 'ms' || sal === 'mrs.' || sal === 'mrs') return 'female';
+    if (rel === 'S/O') return 'male';
+    if (rel === 'D/O' || rel === 'W/O') return 'female';
+    return '';
+}
+
+function toggleDirectoryGenderFilter(gender) {
+    _empDirGenderFilter = (_empDirGenderFilter === gender) ? '' : gender;
+    applyDirectoryFilters();
+}
+window.toggleDirectoryGenderFilter = toggleDirectoryGenderFilter;
+
+function handleSalutationChange(mode) {
+    const salEl = document.getElementById(`${mode}-emp-salutation`);
+    const relEl = document.getElementById(`${mode}-emp-relation`);
+    if (!salEl || !relEl) return;
+    const sal = salEl.value;
+    if (sal === 'Mr.') relEl.value = 'S/O';
+    else if (sal === 'Ms.') relEl.value = 'D/O';
+    else if (sal === 'Mrs.') relEl.value = 'W/O';
+    handleRelationChange(mode);
+}
+window.handleSalutationChange = handleSalutationChange;
+
+function handleRelationChange(mode) {
+    const relEl = document.getElementById(`${mode}-emp-relation`);
+    const lblEl = document.getElementById(`${mode}-emp-father-label`);
+    if (!relEl || !lblEl) return;
+    if (relEl.value === 'W/O') lblEl.textContent = "Husband's Name";
+    else if (relEl.value === 'S/O' || relEl.value === 'D/O') lblEl.textContent = "Father's Name";
+    else lblEl.textContent = 'Father / Husband Name';
+}
+window.handleRelationChange = handleRelationChange;
+
 function resetDirectoryFilters() {
     const searchInput = document.getElementById('emp-dir-search');
     const deptSelect = document.getElementById('emp-dir-filter-dept');
@@ -165,6 +207,7 @@ function resetDirectoryFilters() {
     if (deptSelect) deptSelect.value = '';
     if (statusSelect) statusSelect.value = 'active';
     if (loginSelect) loginSelect.value = '';
+    _empDirGenderFilter = '';
 
     applyDirectoryFilters();
 }
@@ -189,7 +232,7 @@ function applyDirectoryFilters() {
     // Toggle reset button visibility
     const resetBtn = document.getElementById('emp-dir-reset-filters-btn');
     if (resetBtn) {
-        const isFiltered = !!(deptId || (statusVal && statusVal !== 'active') || loginStatus || search);
+        const isFiltered = !!(deptId || (statusVal && statusVal !== 'active') || loginStatus || search || _empDirGenderFilter);
         resetBtn.style.display = isFiltered ? 'inline-flex' : 'none';
     }
 
@@ -225,6 +268,22 @@ function applyDirectoryFilters() {
         list = list.filter(e => e.can_login != 0);
     } else if (loginStatus === 'roster_only') {
         list = list.filter(e => e.can_login == 0);
+    }
+
+    // Live Male / Female counts for the current status & department view
+    const maleCnt = list.filter(e => deriveEmpGender(e) === 'male').length;
+    const femaleCnt = list.filter(e => deriveEmpGender(e) === 'female').length;
+    const maleCntEl = document.getElementById('emp-cnt-male');
+    const femaleCntEl = document.getElementById('emp-cnt-female');
+    const maleBtn = document.getElementById('btn-emp-gender-male');
+    const femaleBtn = document.getElementById('btn-emp-gender-female');
+    if (maleCntEl) maleCntEl.textContent = maleCnt;
+    if (femaleCntEl) femaleCntEl.textContent = femaleCnt;
+    if (maleBtn) maleBtn.classList.toggle('active-male', _empDirGenderFilter === 'male');
+    if (femaleBtn) femaleBtn.classList.toggle('active-female', _empDirGenderFilter === 'female');
+
+    if (_empDirGenderFilter) {
+        list = list.filter(e => deriveEmpGender(e) === _empDirGenderFilter);
     }
 
     if (search) {
@@ -289,8 +348,8 @@ function applyDirectoryFilters() {
         updateOpt('contract', `Contractual (${contractCount})`);
         updateOpt('probation', `Probationary (${probationCount})`);
         updateOpt('ex_employees', `Ex-Employees (${exEmpCount})`);
-        updateOpt('inactive', `Deactivated (${inactiveCount})`);
-        updateOpt('deleted', `Deleted (${deletedCount})`);
+        updateOpt('inactive', `Inactive (${inactiveCount})`);
+        updateOpt('deleted', `Archived (${deletedCount})`);
         updateOpt('all', `All Staff (${allCount})`);
     }
 
@@ -375,7 +434,7 @@ function renderDirectoryTable(employees) {
         const isExEmp = !isDeleted && !isActive && empStatusKey !== 'active';
         if (isDeleted) {
             const delDate = emp.deleted_at ? emp.deleted_at.substring(0, 10) : '';
-            statusBadge = `<span class="badge" style="background: rgba(239, 68, 68, 0.14); color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.28); font-size: 10px; font-weight: 700; white-space: nowrap;" title="Archived on ${delDate}">Deleted</span>`;
+            statusBadge = `<span class="badge" style="background: rgba(100, 116, 139, 0.14); color: #475569; border: 1px solid rgba(100, 116, 139, 0.28); font-size: 10px; font-weight: 700; white-space: nowrap;" title="Archived on ${delDate}">Archived</span>`;
         } else if (isExEmp) {
             const exitLabelMap = {
                 resigned: 'Resigned',
@@ -2125,6 +2184,8 @@ async function handleAddEmployeeSubmit(e) {
 
     const empCode = document.getElementById('add-emp-code')?.value.trim();
     const phone = document.getElementById('add-emp-phone')?.value.trim();
+    const salutation = document.getElementById('add-emp-salutation')?.value || '';
+    const relationType = document.getElementById('add-emp-relation')?.value || '';
     const fatherName = document.getElementById('add-emp-father-name')?.value.trim();
     const cnic = document.getElementById('add-emp-cnic')?.value.trim();
     const bankName = document.getElementById('add-emp-bank-name')?.value || 'UBL';
@@ -2164,6 +2225,8 @@ async function handleAddEmployeeSubmit(e) {
             emp_code: empCode,
             phone: phone,
             whatsapp_number: phone,
+            salutation: salutation,
+            relation_type: relationType,
             father_husband_name: fatherName,
             cnic_no: cnic,
             can_login: canLogin,
@@ -2319,10 +2382,6 @@ function openEditEmployeeModal(empId) {
         deptSelect.disabled = isHodUser && (AppState.departments || []).length <= 1;
     }
 
-    // Populate Shared Departments Multi-Select Dropdown
-    populateEditSharedDeptsDropdown(emp.department_id, emp.shared_dept_ids || []);
-    closeEditSharedDeptsDropdown();
-
     document.getElementById('edit-emp-designation').value = emp.designation || '';
 
     const empTypeSelect = document.getElementById('edit-emp-employment-type');
@@ -2335,6 +2394,12 @@ function openEditEmployeeModal(empId) {
 
     const phoneInput = document.getElementById('edit-emp-phone');
     if (phoneInput) phoneInput.value = emp.phone || emp.whatsapp_number || emp.profile_phone || '';
+
+    const salSel = document.getElementById('edit-emp-salutation');
+    if (salSel) salSel.value = emp.salutation || '';
+    const relSel = document.getElementById('edit-emp-relation');
+    if (relSel) relSel.value = emp.relation_type || '';
+    handleRelationChange('edit');
 
     const fatherInput = document.getElementById('edit-emp-father-name');
     if (fatherInput) fatherInput.value = emp.father_husband_name || '';
@@ -2414,8 +2479,10 @@ function openEditEmployeeModal(empId) {
     }
 
     const delBtn = document.getElementById('btn-modal-delete-emp');
+    const isSelfEdit = AppState.currentUser && AppState.currentUser.id == emp.id;
+    const isExEmpEdit = !emp.deleted_at && emp.is_active == 0 && emp.employment_status && emp.employment_status !== 'active';
     if (delBtn) {
-        if (isItLimitedMode) {
+        if (isItLimitedMode || isHodUser || (isSelfEdit && !emp.deleted_at)) {
             delBtn.style.display = 'none';
         } else if (emp.deleted_at) {
             delBtn.style.display = '';
@@ -2423,18 +2490,29 @@ function openEditEmployeeModal(empId) {
             delBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg><span class="emp-modal-del-lbl">Restore Employee</span>';
             delBtn.style.color = '';
             delBtn.style.borderColor = '';
-            delBtn.title = 'Restore this employee back to Active Staff';
+            delBtn.title = 'Restore this archived employee back to Active Staff';
             delBtn.setAttribute('aria-label', 'Restore Employee');
             delBtn.onclick = () => restoreEmployee(emp.id);
-        } else {
+        } else if (isExEmpEdit) {
             delBtn.style.display = '';
-            delBtn.className = 'emp-act-btn emp-act-purge emp-modal-del-btn';
-            delBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg><span class="emp-modal-del-lbl">Delete Employee</span>';
+            delBtn.className = 'emp-act-btn emp-act-restore emp-modal-del-btn';
+            delBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg><span class="emp-modal-del-lbl">Exit &amp; Rehire</span>';
             delBtn.style.color = '';
             delBtn.style.borderColor = '';
-            delBtn.title = 'Archive / Delete employee (preserves historical worksheets & records)';
-            delBtn.setAttribute('aria-label', 'Delete Employee');
-            delBtn.onclick = () => handleDeleteEmployeeFromModal();
+            delBtn.title = 'View exit clearance or rehire employee';
+            delBtn.setAttribute('aria-label', 'Exit and Rehire');
+            delBtn.onclick = () => openLifecycleFromEditModal('offboarding');
+        } else if (isSuperAdmin || isHr) {
+            delBtn.style.display = '';
+            delBtn.className = 'emp-act-btn emp-act-purge emp-modal-del-btn';
+            delBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span class="emp-modal-del-lbl">Offboard Employee</span>';
+            delBtn.style.color = '';
+            delBtn.style.borderColor = '';
+            delBtn.title = 'Offboard employee cleanly with exit clearance & Ex-Employees archive';
+            delBtn.setAttribute('aria-label', 'Offboard Employee');
+            delBtn.onclick = () => openLifecycleFromEditModal('offboarding');
+        } else {
+            delBtn.style.display = 'none';
         }
     }
 
@@ -2473,6 +2551,8 @@ async function handleEditEmployeeSubmit(e) {
 
     const empCode = document.getElementById('edit-emp-code')?.value.trim();
     const phone = document.getElementById('edit-emp-phone')?.value.trim();
+    const salutation = document.getElementById('edit-emp-salutation')?.value || '';
+    const relationType = document.getElementById('edit-emp-relation')?.value || '';
     const fatherName = document.getElementById('edit-emp-father-name')?.value.trim();
     const cnic = document.getElementById('edit-emp-cnic')?.value.trim();
     const bankName = document.getElementById('edit-emp-bank-name')?.value || 'UBL';
@@ -2508,9 +2588,6 @@ async function handleEditEmployeeSubmit(e) {
         const isHr = !isItAdminUser && AppState.currentUser && (AppState.currentUser.role === 'hr' || (AppState.currentUser.department_name && AppState.currentUser.department_name.toLowerCase() === 'hr') || AppState.currentUser.can_manage_hr);
         const canManageSalary = (isSuperAdmin || isHr) && !isHodUser && !isItAdminUser;
 
-        const sharedDeptCheckboxes = document.querySelectorAll('.edit-emp-shared-dept-chk:checked');
-        const sharedDeptIds = Array.from(sharedDeptCheckboxes).map(c => parseInt(c.value, 10)).filter(v => v > 0);
-
         const payload = isItLimitedMode ? {
             action: 'update_employee',
             id,
@@ -2526,6 +2603,8 @@ async function handleEditEmployeeSubmit(e) {
             emp_code: empCode,
             phone: phone,
             whatsapp_number: phone,
+            salutation: salutation,
+            relation_type: relationType,
             father_husband_name: fatherName,
             cnic_no: cnic,
             can_login: canLogin,
@@ -2535,7 +2614,6 @@ async function handleEditEmployeeSubmit(e) {
             designation,
             employment_type: employmentType,
             department_id: deptId,
-            shared_department_ids: sharedDeptIds,
             team_id: teamId || null,
             shift_timing: shiftTiming,
             weekly_off: weeklyOff,
@@ -2691,13 +2769,12 @@ async function deleteEmployee(empId) {
     }
 
     const confirmed = await showConfirmDialog({
-        title: "Delete / Archive Employee",
-        message: `Move ${empName} (ID: ${empId}) to Deleted / Archive?`,
-        detail: "<strong>Enterprise Standard:</strong> In compliance with HR best practices, the employee record will be archived. All historical daily worksheets, attendance logs, tasks, and claims are completely preserved and can be restored at any time.",
-        confirmText: "🗑️ Move to Deleted Staff",
+        title: "Archive Employee Record",
+        message: `Move ${empName} (ID: ${empId}) to Archived?`,
+        detail: "All historical worksheets, attendance logs, payroll, and career records remain permanently preserved and can be restored anytime. For staff leaving the company, use <strong>Offboard Employee</strong> instead.",
+        confirmText: "Archive Record",
         cancelText: "Cancel",
-        type: "danger",
-        icon: "🗑️"
+        type: "danger"
     });
     if (!confirmed) return;
 
@@ -2715,6 +2792,7 @@ async function deleteEmployee(empId) {
         if (data.success) {
             showToast(data.message || `Employee ${empName} moved to archive.`, "success");
             closeModal('edit-employee-modal');
+            closeModal('employee-lifecycle-modal');
             await loadEmployeeDirectory();
             populateEmailSelectors();
             populateAdminEmployeeSelector();
@@ -3147,126 +3225,6 @@ async function handleSavePermissionsSubmit(e) {
     }
 }
 
-// ==========================================
-// SHARED / CROSS-DEPARTMENT MULTI-SELECT DROPDOWN
-// ==========================================
-
-function populateEditSharedDeptsDropdown(primaryDeptId, selectedIds = []) {
-    const container = document.getElementById('edit-emp-shared-depts-container');
-    const searchInput = document.getElementById('edit-emp-shared-depts-search');
-    if (searchInput) searchInput.value = '';
-    if (!container) return;
-
-    const selectedSet = new Set((selectedIds || []).map(id => parseInt(id, 10)));
-    container.innerHTML = '';
-
-    (AppState.departments || []).forEach(d => {
-        if (parseInt(d.id, 10) === parseInt(primaryDeptId, 10)) return;
-        const isChecked = selectedSet.has(parseInt(d.id, 10));
-        const lbl = document.createElement('label');
-        lbl.className = 'shared-dept-dropdown-option';
-        lbl.setAttribute('data-name', (d.name || '').toLowerCase());
-        lbl.style.cssText = 'display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: var(--radius-sm); cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--text-main); user-select: none; transition: background 0.12s ease;';
-        lbl.onmouseenter = () => { lbl.style.background = 'var(--bg-card-elevated)'; };
-        lbl.onmouseleave = () => { lbl.style.background = 'transparent'; };
-        lbl.innerHTML = `<input type="checkbox" class="edit-emp-shared-dept-chk" value="${d.id}" data-label="${escapeHtml(d.name)}" ${isChecked ? 'checked' : ''} onchange="updateEditSharedDeptsSummary()" style="cursor: pointer; accent-color: var(--primary); width: 15px; height: 15px;"> <span style="flex: 1;">${escapeHtml(d.name)}</span>`;
-        container.appendChild(lbl);
-    });
-
-    if (container.children.length === 0) {
-        container.innerHTML = '<div style="padding: 10px; text-align: center; font-size: 12px; color: var(--text-muted); font-style: italic;">No other departments available</div>';
-    }
-
-    updateEditSharedDeptsSummary();
-}
-
-function updateEditSharedDeptsSummary() {
-    const summaryEl = document.getElementById('edit-emp-shared-depts-summary');
-    const countEl = document.getElementById('edit-emp-shared-depts-count');
-    const checked = Array.from(document.querySelectorAll('.edit-emp-shared-dept-chk:checked'));
-
-    if (countEl) {
-        countEl.textContent = `${checked.length} selected`;
-    }
-    if (!summaryEl) return;
-
-    if (checked.length === 0) {
-        summaryEl.innerHTML = '<span style="color: var(--text-muted); font-size: 12.5px;">None</span>';
-        return;
-    }
-
-    const firstChk = checked[0];
-    const firstLabel = firstChk.getAttribute('data-label') || firstChk.nextElementSibling?.textContent || '';
-    let html = `<span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(16, 185, 129, 0.12); color: #047857; border: 1px solid rgba(16, 185, 129, 0.3); padding: 2px 6px; border-radius: 5px; font-size: 11px; font-weight: 700; line-height: 1.3; max-width: ${checked.length > 1 ? '115px' : '100%'}; overflow: hidden;"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(firstLabel)}</span><span onclick="removeEditSharedDept(event, ${parseInt(firstChk.value, 10)})" style="cursor: pointer; font-weight: 800; opacity: 0.75; flex-shrink: 0;" title="Remove">×</span></span>`;
-
-    if (checked.length > 1) {
-        html += `<span style="display: inline-flex; align-items: center; background: var(--bg-card-elevated); color: var(--text-muted); border: 1px solid var(--border-color); padding: 2px 6px; border-radius: 5px; font-size: 11px; font-weight: 700; flex-shrink: 0;">+${checked.length - 1}</span>`;
-    }
-
-    summaryEl.innerHTML = html;
-}
-
-function toggleEditSharedDeptsDropdown(e) {
-    if (e) e.stopPropagation();
-    const menu = document.getElementById('edit-emp-shared-depts-menu');
-    const chevron = document.getElementById('edit-emp-shared-depts-chevron');
-    if (!menu) return;
-    const isOpen = menu.style.display === 'block';
-    menu.style.display = isOpen ? 'none' : 'block';
-    if (chevron) chevron.style.transform = isOpen ? '' : 'rotate(180deg)';
-    if (!isOpen) {
-        const searchInput = document.getElementById('edit-emp-shared-depts-search');
-        if (searchInput) setTimeout(() => searchInput.focus(), 30);
-    }
-}
-
-function closeEditSharedDeptsDropdown() {
-    const menu = document.getElementById('edit-emp-shared-depts-menu');
-    const chevron = document.getElementById('edit-emp-shared-depts-chevron');
-    if (menu) menu.style.display = 'none';
-    if (chevron) chevron.style.transform = '';
-}
-
-function filterEditSharedDeptsList(query) {
-    const q = (query || '').trim().toLowerCase();
-    document.querySelectorAll('#edit-emp-shared-depts-container .shared-dept-dropdown-option').forEach(opt => {
-        const name = opt.getAttribute('data-name') || '';
-        opt.style.display = (!q || name.includes(q)) ? 'flex' : 'none';
-    });
-}
-
-function clearEditSharedDepts(e) {
-    if (e) e.stopPropagation();
-    document.querySelectorAll('.edit-emp-shared-dept-chk:checked').forEach(chk => {
-        chk.checked = false;
-    });
-    updateEditSharedDeptsSummary();
-}
-
-function removeEditSharedDept(e, deptId) {
-    if (e) e.stopPropagation();
-    const chk = document.querySelector(`.edit-emp-shared-dept-chk[value="${deptId}"]`);
-    if (chk) {
-        chk.checked = false;
-        updateEditSharedDeptsSummary();
-    }
-}
-
-document.addEventListener('click', (e) => {
-    const wrapper = document.getElementById('edit-emp-shared-depts-wrapper');
-    if (wrapper && !wrapper.contains(e.target)) {
-        closeEditSharedDeptsDropdown();
-    }
-});
-
-// Keep shared department list synced if Primary Department changes in Edit modal
-document.addEventListener('change', (e) => {
-    if (e.target && e.target.id === 'edit-emp-dept') {
-        const currentlyChecked = Array.from(document.querySelectorAll('.edit-emp-shared-dept-chk:checked')).map(c => parseInt(c.value, 10));
-        populateEditSharedDeptsDropdown(e.target.value, currentlyChecked);
-    }
-});
-
 // ============================================================================
 // EMPLOYEE LIFECYCLE: CAREER TIMELINE, OFFICIAL LETTERS & OFFBOARDING / REHIRE
 // ============================================================================
@@ -3277,11 +3235,11 @@ let _lcState = {
     conductTouched: false
 };
 
-function openLifecycleFromEditModal() {
+function openLifecycleFromEditModal(initialTab = 'timeline') {
     const empId = parseInt(document.getElementById('edit-emp-id')?.value || '0', 10);
     if (!empId) return;
     closeModal('edit-employee-modal');
-    openEmployeeLifecycleModal(empId, 'timeline');
+    openEmployeeLifecycleModal(empId, initialTab || 'timeline');
 }
 window.openLifecycleFromEditModal = openLifecycleFromEditModal;
 
@@ -3597,7 +3555,14 @@ async function handleAddHistoryMilestone(e) {
 window.handleAddHistoryMilestone = handleAddHistoryMilestone;
 
 async function deleteHistoryMilestone(histId) {
-    if (!confirm('Remove this milestone from the employee career timeline?')) return;
+    const ok = await showConfirmDialog({
+        title: 'Remove Career Milestone',
+        message: 'Remove this milestone from the employee timeline?',
+        confirmText: 'Remove',
+        cancelText: 'Cancel',
+        type: 'danger'
+    });
+    if (!ok) return;
     try {
         const res = await fetch('api/employees.php', {
             method: 'POST',
@@ -3621,14 +3586,20 @@ async function deleteHistoryMilestone(histId) {
 }
 window.deleteHistoryMilestone = deleteHistoryMilestone;
 
-function getDefaultConductRemark(letterType) {
+function getDefaultConductRemark(letterType, empObj = null) {
+    const g = deriveEmpGender(empObj || _lcState.data?.employee);
+    const subj = g === 'male' ? 'he' : (g === 'female' ? 'she' : 'they');
+    const poss = g === 'male' ? 'his' : (g === 'female' ? 'her' : 'their');
+    const obj = g === 'male' ? 'him' : (g === 'female' ? 'her' : 'them');
+    const haveVerb = (g === 'male' || g === 'female') ? 'has' : 'have';
+
     if (letterType === 'internship') {
-        return 'During the internship period, they demonstrated strong learning aptitude, teamwork, and commitment to assigned broadcast and digital tasks. We wish them great success in their future career.';
+        return `During the internship period, ${subj} demonstrated strong learning aptitude, teamwork, and commitment to assigned broadcast and digital tasks. We wish ${obj} great success in ${poss} future career.`;
     }
     if (letterType === 'relieving') {
-        return 'They have completed all handover responsibilities and obtained clearance of all company assets and dues. We appreciate their contributions to Discover Pakistan UHD TV and wish them well in future endeavors.';
+        return `${subj.charAt(0).toUpperCase() + subj.slice(1)} ${haveVerb} completed all handover responsibilities and obtained clearance of all company assets and dues. We appreciate ${poss} contributions to Discover Pakistan UHD TV and wish ${obj} well in future endeavors.`;
     }
-    return 'During their tenure with Discover Pakistan UHD TV, they performed their duties with professionalism, dedication, and integrity. We wish them continued success in all future endeavors.';
+    return `During ${poss} tenure with Discover Pakistan UHD TV, ${subj} performed ${poss} duties with professionalism, dedication, and integrity. We wish ${obj} continued success in all future endeavors.`;
 }
 
 function handleLetterTypeChange(type) {
@@ -3776,7 +3747,14 @@ function reprintIssuedLetter(letterId) {
 window.reprintIssuedLetter = reprintIssuedLetter;
 
 async function deleteIssuedLetter(letterId) {
-    if (!confirm('Delete this issued letter record from archive?')) return;
+    const ok = await showConfirmDialog({
+        title: 'Delete Issued Letter',
+        message: 'Delete this official letter record from the archive?',
+        confirmText: 'Delete Record',
+        cancelText: 'Cancel',
+        type: 'danger'
+    });
+    if (!ok) return;
     try {
         const res = await fetch('api/employees.php', {
             method: 'POST',
@@ -3811,7 +3789,15 @@ function printEmployeeLetter(letter, emp) {
     const heading = headingMap[ltType] || 'SERVICE CERTIFICATE';
 
     const empName = emp.name || 'Employee';
-    const fatherLine = emp.father_husband_name ? `S/O / D/O <strong>${esc(emp.father_husband_name)}</strong>` : '';
+    const salPrefix = emp.salutation ? `${emp.salutation} ` : '';
+    const formalName = `${salPrefix}${empName}`;
+    const relPrefix = emp.relation_type || 'S/O / D/O';
+    const relRowLabel = emp.relation_type === 'W/O' ? "Husband's Name" : ((emp.relation_type === 'S/O' || emp.relation_type === 'D/O') ? "Father's Name" : 'Father / Husband Name');
+    const g = deriveEmpGender(emp);
+    const subj = g === 'male' ? 'he' : (g === 'female' ? 'she' : 'they');
+    const poss = g === 'male' ? 'his' : (g === 'female' ? 'her' : 'their');
+
+    const fatherLine = emp.father_husband_name ? `${esc(relPrefix)} <strong>${esc(emp.father_husband_name)}</strong>` : '';
     const cnicLine = emp.cnic_no ? `bearing CNIC No. <strong>${esc(emp.cnic_no)}</strong>` : '';
     const idClause = [fatherLine, cnicLine].filter(Boolean).join(', ');
     const empCode = emp.emp_code || `DP-${String(emp.id || 0).padStart(3, '0')}`;
@@ -3821,15 +3807,15 @@ function printEmployeeLetter(letter, emp) {
     const tenureTxt = formatTenureDuration(letter.joining_date || emp.joining_date, letter.exit_date || emp.exit_date);
     const desig = letter.designation_summary || emp.designation || 'Staff Member';
     const dept = letter.department_name || emp.department_name || 'Operations';
-    const conduct = letter.conduct_remark || getDefaultConductRemark(ltType);
+    const conduct = letter.conduct_remark || getDefaultConductRemark(ltType, emp);
 
     let bodyPara1 = '';
     if (ltType === 'internship') {
-        bodyPara1 = `This is to certify that <strong>${esc(empName)}</strong>${idClause ? ', ' + idClause + ',' : ''} successfully completed an internship with <strong>Discover Pakistan UHD TV</strong> in the <strong>${esc(dept)}</strong> department as <strong>${esc(desig)}</strong> from <strong>${esc(joinFmt)}</strong> to <strong>${esc(exitFmt)}</strong>${tenureTxt ? ' (' + esc(tenureTxt) + ')' : ''}.`;
+        bodyPara1 = `This is to certify that <strong>${esc(formalName)}</strong>${idClause ? ', ' + idClause + ',' : ''} successfully completed an internship with <strong>Discover Pakistan UHD TV</strong> in the <strong>${esc(dept)}</strong> department as <strong>${esc(desig)}</strong> from <strong>${esc(joinFmt)}</strong> to <strong>${esc(exitFmt)}</strong>${tenureTxt ? ' (' + esc(tenureTxt) + ')' : ''}.`;
     } else if (ltType === 'relieving') {
-        bodyPara1 = `This is to confirm that <strong>${esc(empName)}</strong>${idClause ? ', ' + idClause + ',' : ''} (Employee ID: <strong>${esc(empCode)}</strong>), who served at <strong>Discover Pakistan UHD TV</strong> as <strong>${esc(desig)}</strong> in the <strong>${esc(dept)}</strong> department from <strong>${esc(joinFmt)}</strong>, has been formally relieved from their duties effective close of business on <strong>${esc(exitFmt)}</strong>.`;
+        bodyPara1 = `This is to confirm that <strong>${esc(formalName)}</strong>${idClause ? ', ' + idClause + ',' : ''} (Employee ID: <strong>${esc(empCode)}</strong>), who served at <strong>Discover Pakistan UHD TV</strong> as <strong>${esc(desig)}</strong> in the <strong>${esc(dept)}</strong> department from <strong>${esc(joinFmt)}</strong>, has been formally relieved from ${poss} duties effective close of business on <strong>${esc(exitFmt)}</strong>.`;
     } else {
-        bodyPara1 = `This is to certify that <strong>${esc(empName)}</strong>${idClause ? ', ' + idClause + ',' : ''} (Employee ID: <strong>${esc(empCode)}</strong>) was employed with <strong>Discover Pakistan UHD TV</strong> from <strong>${esc(joinFmt)}</strong> to <strong>${esc(exitFmt)}</strong>${tenureTxt ? ' (' + esc(tenureTxt) + ')' : ''}. During this service, they served in the <strong>${esc(dept)}</strong> department as <strong>${esc(desig)}</strong>.`;
+        bodyPara1 = `This is to certify that <strong>${esc(formalName)}</strong>${idClause ? ', ' + idClause + ',' : ''} (Employee ID: <strong>${esc(empCode)}</strong>) was employed with <strong>Discover Pakistan UHD TV</strong> from <strong>${esc(joinFmt)}</strong> to <strong>${esc(exitFmt)}</strong>${tenureTxt ? ' (' + esc(tenureTxt) + ')' : ''}. During this service, ${subj} served in the <strong>${esc(dept)}</strong> department as <strong>${esc(desig)}</strong>.`;
     }
 
     const win = window.open('', '_blank', 'width=900,height=980');
@@ -4050,8 +4036,8 @@ function printEmployeeLetter(letter, emp) {
 
         <div class="details-box">
             <table>
-                <tr><td class="k">Employee Name</td><td class="v">${esc(empName)}</td></tr>
-                ${emp.father_husband_name ? `<tr><td class="k">Father / Husband Name</td><td class="v">${esc(emp.father_husband_name)}</td></tr>` : ''}
+                <tr><td class="k">Employee Name</td><td class="v">${esc(formalName)}</td></tr>
+                ${emp.father_husband_name ? `<tr><td class="k">${esc(relRowLabel)}</td><td class="v">${esc(emp.father_husband_name)}</td></tr>` : ''}
                 ${emp.cnic_no ? `<tr><td class="k">CNIC Number</td><td class="v">${esc(emp.cnic_no)}</td></tr>` : ''}
                 <tr><td class="k">Employee Code</td><td class="v">${esc(empCode)}</td></tr>
                 <tr><td class="k">Designation / Role</td><td class="v">${esc(desig)}</td></tr>
@@ -4151,16 +4137,46 @@ function renderLifecycleOffboarding(emp, clearance) {
     if (eqEl) eqEl.checked = emp.clearance_equipment == 1;
     if (smEl) smEl.checked = emp.clearance_settlement == 1;
     if (ntEl) ntEl.value = emp.clearance_notes || '';
+
+    const archiveStrip = document.getElementById('lc-archive-strip');
+    if (archiveStrip) {
+        const isSelf = AppState.currentUser && AppState.currentUser.id == emp.id;
+        archiveStrip.style.display = (!isSelf && !emp.deleted_at) ? 'flex' : 'none';
+    }
 }
+
+async function handleArchiveEmployeeFromLifecycle() {
+    if (!_lcState.employeeId) return;
+    await deleteEmployee(_lcState.employeeId);
+}
+window.handleArchiveEmployeeFromLifecycle = handleArchiveEmployeeFromLifecycle;
 
 async function handleOffboardEmployeeSubmit(e) {
     if (e) e.preventDefault();
     const emp = _lcState.data?.employee || {};
+    const clearance = _lcState.data?.clearance || {};
     const isAlreadyOff = (emp.employment_status && emp.employment_status !== 'active') || emp.is_active == 0;
     if (!isAlreadyOff) {
-        if (!confirm(`Confirm offboarding for ${emp.name || 'this employee'}?\n\nPortal access will be disabled and they will move to Ex-Employees while keeping all history, attendance, and payroll intact.`)) {
-            return;
+        const duesWarnings = [];
+        if ((clearance.pending_loans_balance || 0) > 0) {
+            duesWarnings.push(`Pending Loan: PKR ${Number(clearance.pending_loans_balance).toLocaleString()}`);
         }
+        if ((clearance.unpaid_fines_amount || 0) > 0) {
+            duesWarnings.push(`Active Fines: PKR ${Number(clearance.unpaid_fines_amount).toLocaleString()}`);
+        }
+        const detailHtml = duesWarnings.length > 0
+            ? `<strong style="color:#dc2626;">Pending Dues Alert:</strong> ${duesWarnings.join(' • ')}<br>Portal login will be disabled and all historical records remain preserved under <strong>Ex-Employees</strong>.`
+            : 'Portal login will be disabled and this profile will move to <strong>Ex-Employees</strong>. All attendance, payroll, and worksheet records stay permanently intact.';
+
+        const ok = await showConfirmDialog({
+            title: 'Confirm Offboarding',
+            message: `Offboard ${emp.name || 'this employee'} from Active Staff?`,
+            detail: detailHtml,
+            confirmText: 'Confirm Offboarding',
+            cancelText: 'Cancel',
+            type: 'danger'
+        });
+        if (!ok) return;
     }
 
     const payload = {
@@ -4198,7 +4214,15 @@ window.handleOffboardEmployeeSubmit = handleOffboardEmployeeSubmit;
 async function handleRehireEmployeeSubmit(e) {
     if (e) e.preventDefault();
     const emp = _lcState.data?.employee || {};
-    if (!confirm(`Rehire ${emp.name || 'this ex-employee'} back into Active Staff on the same profile?`)) return;
+    const ok = await showConfirmDialog({
+        title: 'Rehire Employee',
+        message: `Restore ${emp.name || 'this ex-employee'} back into Active Staff?`,
+        detail: 'Their previous tenure, exit record, and career timeline will stay preserved on the same profile.',
+        confirmText: 'Rehire to Active Staff',
+        cancelText: 'Cancel',
+        type: 'success'
+    });
+    if (!ok) return;
 
     const payload = {
         action: 'rehire_employee',

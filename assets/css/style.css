@@ -1868,14 +1868,27 @@ body.modal-open {
 
 .form-grid-2 {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
 }
 
 .form-grid-3 {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
+}
+
+.form-grid-2 > .form-group,
+.form-grid-3 > .form-group {
+    min-width: 0;
+}
+
+.form-grid-2 .input-control,
+.form-grid-3 .input-control {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
 }
 
 .modal-overlay.active .modal-card {
@@ -8883,6 +8896,105 @@ tr.att-row-selected td {
     gap: 6px;
 }
 .lc-danger-btn:hover { background: #b91c1c; }
+
+/* Inline Salutation / Relation Prefix Input & Gender Quick Counter Pills */
+.emp-prefix-group {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+}
+
+.emp-prefix-sel {
+    width: 62px !important;
+    min-width: 62px !important;
+    max-width: 62px !important;
+    flex-shrink: 0;
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    appearance: none !important;
+    border-top-right-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+    border-right: none !important;
+    padding: 0 18px 0 9px !important;
+    background-color: var(--bg-card-elevated) !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-size: 10px 10px !important;
+    background-position: right 6px center !important;
+    font-weight: 700 !important;
+    font-size: 12.5px !important;
+    color: var(--text-main) !important;
+    text-align: left;
+    cursor: pointer;
+}
+
+.emp-prefix-inp {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-left: 10px !important;
+    border-top-left-radius: 0 !important;
+    border-bottom-left-radius: 0 !important;
+}
+
+.emp-gender-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--bg-card-elevated);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 3px;
+    height: 36px;
+    box-sizing: border-box;
+}
+
+.emp-g-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.emp-g-pill strong {
+    font-weight: 800;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums;
+}
+.emp-g-pill:hover {
+    background: var(--bg-card);
+    color: var(--text-main);
+}
+.emp-g-pill.active-male {
+    background: rgba(37, 99, 235, 0.12);
+    border-color: rgba(37, 99, 235, 0.3);
+    color: #1d4ed8;
+}
+.emp-g-pill.active-male strong { color: #1d4ed8; }
+.emp-g-pill.active-female {
+    background: rgba(219, 39, 119, 0.11);
+    border-color: rgba(219, 39, 119, 0.3);
+    color: #be185d;
+}
+.emp-g-pill.active-female strong { color: #be185d; }
+
+.emp-g-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+.emp-g-dot.is-male { background: #2563eb; }
+.emp-g-dot.is-female { background: #db2777; }
 
 @media (max-width: 680px) {
     .lc-form-grid-3,

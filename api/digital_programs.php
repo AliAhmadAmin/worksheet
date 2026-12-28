@@ -2076,20 +2076,16 @@ switch ($action) {
         break;
 
     case 'get_editors':
-        // Digital editors list
+        // Digital editors list (Digital department + staff granted Fresh Programs access)
         $sql = "
             SELECT DISTINCT e.id, e.name, e.designation, e.avatar, e.emp_code, d.name as department_name
             FROM employees e
             LEFT JOIN departments d ON e.department_id = d.id
             WHERE e.is_active = 1
+              AND e.deleted_at IS NULL
               AND (
-                  LOWER(d.name) LIKE '%digital%'
-                  OR e.id IN (
-                      SELECT ed.employee_id
-                      FROM employee_departments ed
-                      JOIN departments d2 ON ed.department_id = d2.id
-                      WHERE LOWER(d2.name) LIKE '%digital%'
-                  )
+                  LOWER(COALESCE(d.name, '')) LIKE '%digital%'
+                  OR COALESCE(e.can_access_fresh_programs, 0) = 1
               )
             ORDER BY e.name ASC
         ";
