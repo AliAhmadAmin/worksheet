@@ -2161,17 +2161,22 @@ function renderWorksheetSummary(sheet) {
     const isReadOnlyInspection = isOther && !canManage;
     const isLocked = !!(AppState.isLocked && !canManage);
 
+    const isDisabledSummary = isReadOnlyInspection || isLocked;
     if (summaryInput) {
-        summaryInput.disabled = isReadOnlyInspection || isLocked;
+        summaryInput.disabled = isDisabledSummary;
         if (isReadOnlyInspection) summaryInput.title = "Read-only inspection mode";
     }
+    const autoCalcBtn = document.getElementById('btn-auto-calc-summary');
+    if (autoCalcBtn) {
+        autoCalcBtn.style.display = isDisabledSummary ? 'none' : 'inline-flex';
+    }
     if (remarksInput) {
-        remarksInput.disabled = isReadOnlyInspection || isLocked;
+        remarksInput.disabled = isDisabledSummary;
         if (isReadOnlyInspection) remarksInput.title = "Read-only inspection mode";
     }
 }
 
-// Auto-calculate work summary counts from logged table entries
+// Auto-calculate accurate work summary counts from logged table entries (matches Matrix Reports counting)
 function autoCalculateWorkSummary() {
     const rows = document.querySelectorAll('#worksheet-table-body tr.sheet-entry-row');
     const summaryInput = document.getElementById('worksheet-work-summary');
@@ -2182,52 +2187,119 @@ function autoCalculateWorkSummary() {
         return;
     }
 
-    const deptCounts = {};
-    let totalItems = 0;
+    const isStrictBreakTitle = (txt) => {
+        const s = (txt || '').trim().toLowerCase();
+        if (!s) return false;
+        return /^(lunch|tea|coffee|namaz|prayer|dinner|short)?\s*(break|lunch|namaz|prayer)$/.test(s);
+    };
 
+    const parsedRows = [];
     rows.forEach(r => {
         if (r.dataset.entryType === 'break') return;
-        const dept = (r.querySelector('.select-dept, [data-key="department"]')?.value || '').trim();
-        const type = (r.querySelector('.select-content-type, [data-key="content_type"]')?.value || '').trim();
-        const title = (r.querySelector('.input-title, [data-key="title"]')?.value || '').trim();
-        const link = (r.querySelector('.input-link, [data-key="link"]')?.value || '').trim();
 
-        // Skip blank rows or breaks
-        if (!title && !link) return;
-        const lowerTitle = title.toLowerCase();
-        if (lowerTitle.includes('lunch') || lowerTitle.includes('break')) return;
+        let dept = '';
+        let type = '';
+        let title = '';
+        let link = '';
+        let customQty = null;
+        let firstCustomCategory = '';
+        let hasCustomWork = false;
 
-        // Check if title starts with a number (e.g. "5 postcard upload for fb", "2 postcard")
-        let count = 1;
-        const numMatch = title.match(/^(\d+)\s+/);
-        if (numMatch && parseInt(numMatch[1], 10) > 0 && parseInt(numMatch[1], 10) <= 200) {
-            count = parseInt(numMatch[1], 10);
+        const fields = r.querySelectorAll('.input-sheet-field');
+        if (fields.length > 0) {
+            fields.forEach(f => {
+                const k = (f.getAttribute('data-key') || '').trim();
+                const v = (f.value || '').trim();
+                if (k === 'time_slot') return;
+                if (k === 'department') dept = v;
+                else if (k === 'content_type') type = v;
+                else if (k === 'title') title = v;
+                else if (k === 'link') link = (v === 'upload' ? '' : v);
+                else if (v !== '') {
+                    hasCustomWork = true;
+                    const kl = k.toLowerCase();
+                    if ((kl === 'qty' || kl === 'quantity' || kl === 'count' || kl === 'count_val') && /^\d+$/.test(v)) {
+                        const qn = parseInt(v, 10);
+                        if (qn > 0 && qn <= 500) customQty = qn;
+                    } else if (!firstCustomCategory && f.tagName === 'SELECT') {
+                        firstCustomCategory = v;
+                    }
+                }
+            });
+        } else {
+            dept = (r.querySelector('.select-dept')?.value || '').trim();
+            type = (r.querySelector('.select-content-type')?.value || '').trim();
+            title = (r.querySelector('.input-title')?.value || '').trim();
+            const rawLink = (r.querySelector('.input-link')?.value || '').trim();
+            link = (rawLink === 'upload' ? '' : rawLink);
         }
 
-        const effectiveDept = dept || 'News Room';
-        const effectiveType = type || 'Posts';
+        // Skip empty rows (ignore rows that only have time_slot)
+        const hasAnyWork = !!(title || link || hasCustomWork);
+        if (!hasAnyWork) return;
 
-        if (!deptCounts[effectiveDept]) deptCounts[effectiveDept] = {};
-        deptCounts[effectiveDept][effectiveType] = (deptCounts[effectiveDept][effectiveType] || 0) + count;
-        totalItems += count;
+        // Skip pure break rows (never falsely skips "Breaking News" etc.)
+        if (!link && !hasCustomWork && isStrictBreakTitle(title)) return;
+
+        // Matches backend api/sheets.php & Matrix Reports: 1 work entry = 1 item (unless explicit qty/count column)
+        const count = customQty !== null ? customQty : 1;
+
+        parsedRows.push({
+            dept,
+            type: type || firstCustomCategory,
+            count
+        });
     });
 
-    if (totalItems === 0) {
-        showToast("No logged work items found to calculate summary.", "info");
+    if (parsedRows.length === 0) {
+        showToast("No logged work entries found to calculate summary.", "info");
         return;
     }
 
-    const sections = [];
-    for (const [dept, types] of Object.entries(deptCounts)) {
-        const typeParts = Object.entries(types).map(([t, cnt]) => `${t}=${cnt}`).join(' ');
-        sections.push(`${dept} ${typeParts}`);
-    }
-    sections.push(`Total ${totalItems}`);
+    const totalItems = parsedRows.reduce((acc, item) => acc + item.count, 0);
+    const hasAnyDept = parsedRows.some(p => p.dept !== '');
+    const hasAnyType = parsedRows.some(p => p.type !== '');
 
-    const newSummary = sections.join(' | ');
-    summaryInput.value = newSummary;
+    const sections = [];
+
+    if (hasAnyDept && hasAnyType) {
+        const deptCounts = {};
+        parsedRows.forEach(p => {
+            const dKey = p.dept || 'General';
+            const tKey = p.type || 'Other';
+            if (!deptCounts[dKey]) deptCounts[dKey] = {};
+            deptCounts[dKey][tKey] = (deptCounts[dKey][tKey] || 0) + p.count;
+        });
+        for (const [dName, typesObj] of Object.entries(deptCounts)) {
+            const parts = Object.entries(typesObj).map(([t, cnt]) => `${t}: ${cnt}`).join(', ');
+            sections.push(`${dName} (${parts})`);
+        }
+        sections.push(`Total: ${totalItems}`);
+    } else if (hasAnyType) {
+        const typeCounts = {};
+        parsedRows.forEach(p => {
+            const tKey = p.type || 'Other';
+            typeCounts[tKey] = (typeCounts[tKey] || 0) + p.count;
+        });
+        const parts = Object.entries(typeCounts).map(([t, cnt]) => `${t}: ${cnt}`).join(', ');
+        sections.push(parts);
+        sections.push(`Total: ${totalItems}`);
+    } else if (hasAnyDept) {
+        const deptCounts = {};
+        parsedRows.forEach(p => {
+            const dKey = p.dept || 'General';
+            deptCounts[dKey] = (deptCounts[dKey] || 0) + p.count;
+        });
+        const parts = Object.entries(deptCounts).map(([d, cnt]) => `${d}: ${cnt}`).join(', ');
+        sections.push(parts);
+        sections.push(`Total: ${totalItems}`);
+    } else {
+        sections.push(`Completed Activities: ${totalItems}`);
+    }
+
+    summaryInput.value = sections.join(' | ');
     triggerAutoSave(300);
-    showToast(`Work summary calculated: Total ${totalItems} items!`, "success");
+    showToast(`Summary calculated (${totalItems} ${totalItems === 1 ? 'entry' : 'entries'}).`, "success");
 }
 
 // Employee Check-In Action

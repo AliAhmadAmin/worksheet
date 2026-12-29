@@ -2602,3 +2602,129 @@ window.finishDateTransition = function(targetEl) {
         }
     });
 })();
+
+/**
+ * Global Keyboard Navigation for All Searchable Dropdown Menus
+ * Supports ArrowDown, ArrowUp (with smooth auto-scroll), Enter (select), and Escape (close).
+ */
+(function initSearchableDropdownKeyboardNav() {
+    if (window.__dpSearchDropdownKbBound) return;
+    window.__dpSearchDropdownKbBound = true;
+
+    const isMenuVisible = (el) => {
+        if (!el) return false;
+        const st = window.getComputedStyle(el);
+        return st.display !== 'none' && st.visibility !== 'hidden' && el.offsetParent !== null;
+    };
+
+    const getOpenMenu = (target) => {
+        const direct = target && target.closest ? target.closest('.searchable-dropdown-menu') : null;
+        if (direct && isMenuVisible(direct)) return direct;
+        const menus = document.querySelectorAll('.searchable-dropdown-menu');
+        for (let i = menus.length - 1; i >= 0; i--) {
+            if (isMenuVisible(menus[i])) return menus[i];
+        }
+        return null;
+    };
+
+    const getSelectableItems = (menu) => {
+        if (!menu) return [];
+        const listContainer = menu.querySelector('[id$="-dropdown-list"], .dept-menu-list') || menu;
+        const candidates = listContainer.querySelectorAll('.searchable-emp-item, .dept-option-item, button, [onclick]');
+        let items = Array.from(candidates).filter(el => {
+            if (el.tagName === 'INPUT') return false;
+            const st = window.getComputedStyle(el);
+            return st.display !== 'none' && st.visibility !== 'hidden' && el.offsetParent !== null;
+        });
+        if (items.length === 0 && listContainer !== menu) {
+            items = Array.from(listContainer.children).filter(el => {
+                const st = window.getComputedStyle(el);
+                return st.display !== 'none' && el.offsetParent !== null && (el.onclick || el.getAttribute('onclick') || el.style.cursor === 'pointer');
+            });
+        }
+        return items;
+    };
+
+    const setActiveItem = (menu, items, idx) => {
+        items.forEach(it => it.classList.remove('kb-active'));
+        if (idx >= 0 && idx < items.length) {
+            const target = items[idx];
+            target.classList.add('kb-active');
+            target.scrollIntoView({ block: 'nearest' });
+        }
+    };
+
+    document.addEventListener('keydown', (e) => {
+        if (!['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(e.key)) return;
+        const menu = getOpenMenu(e.target);
+        if (!menu) return;
+
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            menu.style.display = 'none';
+            const wrapper = menu.closest('.searchable-dropdown-wrapper') || menu.parentElement;
+            const trigger = wrapper ? wrapper.querySelector('button[id$="-dropdown-btn"], button') : null;
+            if (trigger) trigger.focus();
+            return;
+        }
+
+        const items = getSelectableItems(menu);
+        if (items.length === 0) return;
+
+        let curIdx = items.findIndex(it => it.classList.contains('kb-active'));
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (curIdx === -1) {
+                const selIdx = items.findIndex(it => it.classList.contains('selected') || it.classList.contains('is-selected'));
+                curIdx = selIdx >= 0 ? (selIdx + 1) % items.length : 0;
+            } else {
+                curIdx = (curIdx + 1) % items.length;
+            }
+            setActiveItem(menu, items, curIdx);
+            return;
+        }
+
+        if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (curIdx === -1) {
+                const selIdx = items.findIndex(it => it.classList.contains('selected') || it.classList.contains('is-selected'));
+                curIdx = selIdx > 0 ? selIdx - 1 : items.length - 1;
+            } else {
+                curIdx = (curIdx - 1 + items.length) % items.length;
+            }
+            setActiveItem(menu, items, curIdx);
+            return;
+        }
+
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            e.stopPropagation();
+            const chosen = curIdx >= 0 ? items[curIdx] : items[0];
+            if (chosen) chosen.click();
+        }
+    }, true);
+
+    // Sync keyboard highlight cleanly when hovering with mouse
+    document.addEventListener('mouseover', (e) => {
+        const menu = e.target && e.target.closest ? e.target.closest('.searchable-dropdown-menu') : null;
+        if (!menu || !isMenuVisible(menu)) return;
+        const item = e.target.closest('.searchable-emp-item, .dept-option-item');
+        if (!item) return;
+        menu.querySelectorAll('.kb-active').forEach(el => {
+            if (el !== item) el.classList.remove('kb-active');
+        });
+        item.classList.add('kb-active');
+    });
+
+    // Reset scroll position to top when filtering via search input
+    document.addEventListener('input', (e) => {
+        const menu = e.target && e.target.closest ? e.target.closest('.searchable-dropdown-menu') : null;
+        if (!menu) return;
+        const listEl = menu.querySelector('[id$="-dropdown-list"], .dept-menu-list');
+        if (listEl) listEl.scrollTop = 0;
+    });
+})();

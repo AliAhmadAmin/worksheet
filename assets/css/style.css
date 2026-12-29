@@ -8996,6 +8996,54 @@ tr.att-row-selected td {
 .emp-g-dot.is-male { background: #2563eb; }
 .emp-g-dot.is-female { background: #db2777; }
 
+/* Keyboard navigation active highlight for all searchable dropdown menus */
+.searchable-dropdown-menu .searchable-emp-item.kb-active,
+.searchable-dropdown-menu .dept-option-item.kb-active,
+.searchable-dropdown-menu [onclick].kb-active {
+    background: rgba(0, 179, 0, 0.11) !important;
+    outline: 1px solid rgba(0, 179, 0, 0.28);
+    outline-offset: -1px;
+}
+
+/* Compact text-based Auto Calculate trigger beside Work Summary label */
+.ws-summary-split {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border-color);
+}
+
+.ws-summary-label-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    line-height: normal;
+}
+
+.ws-auto-calc-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 4px;
+    margin: 0;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+.ws-auto-calc-link:hover {
+    background: rgba(0, 179, 0, 0.09);
+    color: #008a00;
+}
+.ws-auto-calc-link:active {
+    background: rgba(0, 179, 0, 0.15);
+}
+
 @media (max-width: 680px) {
     .lc-form-grid-3,
     .lc-form-grid-2,
