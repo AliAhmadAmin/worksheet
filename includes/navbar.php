@@ -158,7 +158,7 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
             <div class="sidebar-nav-title">EXECUTIVE &amp; HR</div>
             <a href="hr.php" class="nav-btn <?= ($activeNavPage === 'hr') ? 'active' : '' ?>" data-tab="tab-hr" data-route="hr">
                 <span class="nav-icon">📊</span>
-                <span class="nav-label">HR Dashboard</span>
+                <span class="nav-label">Dashboard</span>
             </a>
             <a href="attendance.php" class="nav-btn <?= ($activeNavPage === 'attendance') ? 'active' : '' ?>" data-tab="tab-attendance" data-route="attendance">
                 <span class="nav-icon">👥</span>
@@ -679,7 +679,7 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
             <div class="sidebar-nav-title">EXECUTIVE</div>
             <a href="hr.php" class="nav-btn <?= ($activeNavPage === 'hr') ? 'active' : '' ?>" data-tab="tab-hr" data-route="hr">
                 <span class="nav-icon">📊</span>
-                <span class="nav-label">HR Dashboard</span>
+                <span class="nav-label">Dashboard</span>
             </a>
             <a href="roster.php" class="nav-btn <?= ($activeNavPage === 'roster') ? 'active' : '' ?>" data-tab="tab-roster" data-route="roster">
                 <span class="nav-icon">📅</span>

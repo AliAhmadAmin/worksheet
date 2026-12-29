@@ -143,10 +143,14 @@ async function fetchHrOverview(force = false) {
             HrState.overview = data.overview;
             const ov = data.overview;
 
-            // 1. Executive Top KPI Cards
+            // 1. Executive Top KPI Cards (5 Non-Repetitive Metrics)
             const totalStaffEl = document.getElementById('hr-dash-total-staff');
             const todayPresentEl = document.getElementById('hr-dash-today-present');
             const presentPctEl = document.getElementById('hr-dash-present-pct');
+            const todayLatePillEl = document.getElementById('hr-dash-today-late-pill');
+            const pendingApprovalsEl = document.getElementById('hr-dash-pending-approvals');
+            const mediaQueueEl = document.getElementById('hr-dash-media-queue');
+            const openTasksEl = document.getElementById('hr-dash-open-tasks');
             const todayLateEl = document.getElementById('hr-dash-today-late');
             const todayOnLeaveEl = document.getElementById('hr-dash-today-on-leave');
             const pendingLeavesEl = document.getElementById('hr-dash-pending-leaves');
@@ -154,12 +158,27 @@ async function fetchHrOverview(force = false) {
 
             const activeStaffNum = parseInt(ov.active_staff) || 0;
             const presentNum = parseInt(ov.today_present_count) || 0;
+            const lateNum = parseInt(ov.today_late_count) || 0;
             const presentPct = activeStaffNum > 0 ? Math.round((presentNum / activeStaffNum) * 100) : 0;
+            const totalPendingApprovals = (ov.pending_approvals_total !== undefined)
+                ? (parseInt(ov.pending_approvals_total) || 0)
+                : ((parseInt(ov.pending_leaves) || 0) + (parseInt(ov.pending_loans) || 0) + (parseInt(ov.pending_claims) || 0) + (parseInt(ov.pending_punch_corrections) || 0));
+            const opsPulse = ov.ops_pulse || {};
+            const mediaQueueTotal = (opsPulse.media_queue_total !== undefined)
+                ? (parseInt(opsPulse.media_queue_total) || 0)
+                : ((parseInt(opsPulse.newsroom_pending) || 0) + (parseInt(opsPulse.programming_pending) || 0));
 
             if (totalStaffEl) totalStaffEl.textContent = activeStaffNum;
             if (todayPresentEl) todayPresentEl.textContent = presentNum;
             if (presentPctEl) presentPctEl.textContent = `${presentPct}%`;
-            if (todayLateEl) todayLateEl.textContent = ov.today_late_count || 0;
+            if (todayLatePillEl) {
+                todayLatePillEl.textContent = `${lateNum} Late`;
+                todayLatePillEl.style.display = lateNum > 0 ? 'inline-block' : 'none';
+            }
+            if (pendingApprovalsEl) pendingApprovalsEl.textContent = totalPendingApprovals;
+            if (mediaQueueEl) mediaQueueEl.textContent = mediaQueueTotal;
+            if (openTasksEl) openTasksEl.textContent = parseInt(opsPulse.open_tasks) || 0;
+            if (todayLateEl) todayLateEl.textContent = lateNum;
             if (todayOnLeaveEl) todayOnLeaveEl.textContent = ov.today_on_leave_count || 0;
             if (pendingLeavesEl) pendingLeavesEl.textContent = ov.pending_leaves || 0;
             if (pendingLoansEl) pendingLoansEl.textContent = ov.pending_loans || 0;
@@ -227,8 +246,9 @@ async function fetchHrOverview(force = false) {
             if (compTotal) compTotal.textContent = `${compLeaves.total_days || 0}d`;
             if (monthLabel && ov.current_month_name) monthLabel.textContent = ov.current_month_name;
 
-            // 2b. Render Visual Charts & Proportion Bars
+            // 2b. Render Visual Charts, Operations Pulse & Proportion Bars
             renderHr7DayTrendChart(ov.attendance_trend_7d || [], activeStaffNum);
+            renderHrOperationsPulse(ov.ops_pulse || {});
             renderHrWorkforceDonut(ov);
             renderHrFooterVisuals(ov);
 
@@ -316,10 +336,10 @@ function formatLeaveDaysBadge(daysCount, leaveType) {
 function switchHrInboxTab(tabKey) {
     const tabs = ['leaves', 'loans', 'claims', 'punches'];
     const paneMap = {
-        leaves:  { elId: 'hr-dash-pending-list', href: 'leaves.php', label: 'View All Leaves →' },
-        loans:   { elId: 'hr-dash-pending-loans-list', href: 'loans.php', label: 'View All Loans →' },
-        claims:  { elId: 'hr-dash-pending-claims-list', href: 'claims.php', label: 'View All Claims →' },
-        punches: { elId: 'hr-dash-pending-punches-list', href: 'punch_corrections.php', label: 'View All Corrections →' }
+        leaves:  { elId: 'hr-dash-pending-list', href: 'leaves.php', label: 'View All Leaves →', cols: ['Employee', 'Leave Type', 'Date & Duration', 'Reason', 'Action'] },
+        loans:   { elId: 'hr-dash-pending-loans-list', href: 'loans.php', label: 'View All Loans →', cols: ['Employee', 'Request Type', 'Amount & Plan', 'Reason', 'Action'] },
+        claims:  { elId: 'hr-dash-pending-claims-list', href: 'claims.php', label: 'View All Claims →', cols: ['Employee', 'Category', 'Amount & Date', 'Details', 'Action'] },
+        punches: { elId: 'hr-dash-pending-punches-list', href: 'punch_corrections.php', label: 'View All Corrections →', cols: ['Employee', 'Correction Type', 'Date & Time', 'Reason', 'Action'] }
     };
 
     tabs.forEach(t => {
@@ -329,10 +349,18 @@ function switchHrInboxTab(tabKey) {
         if (pane) pane.style.display = (t === tabKey) ? 'flex' : 'none';
     });
 
+    const cfg = paneMap[tabKey];
+    if (cfg && cfg.cols) {
+        cfg.cols.forEach((colName, idx) => {
+            const thEl = document.getElementById(`hr-inbox-th-${idx + 1}`);
+            if (thEl) thEl.textContent = colName;
+        });
+    }
+
     const viewAllLink = document.getElementById('hr-inbox-view-all-link');
-    if (viewAllLink && paneMap[tabKey]) {
-        viewAllLink.href = paneMap[tabKey].href;
-        viewAllLink.textContent = paneMap[tabKey].label;
+    if (viewAllLink && cfg) {
+        viewAllLink.href = cfg.href;
+        viewAllLink.textContent = cfg.label;
     }
 }
 window.switchHrInboxTab = switchHrInboxTab;
@@ -387,6 +415,10 @@ function renderDashboardPendingQueue(pendingList) {
         }
 
         const lvMeta = getHrLeaveTypeMeta(l.leave_type);
+        const dateRangeTxt = `${escapeHtml(l.start_date)}${l.end_date !== l.start_date ? ' → ' + escapeHtml(l.end_date) : ''}`;
+        const subMetaParts = [];
+        if (l.leave_session) subMetaParts.push(`<span style="color: #d97706; font-weight: 600;">${escapeHtml(l.leave_session)}</span>`);
+        if (l.reference_date) subMetaParts.push(`<span style="color: #7c3aed; font-weight: 600;">${l.leave_type === 'swapped_off' ? 'With ' : 'Against '}${escapeHtml(l.reference_date)}</span>`);
         html += `
             <div class="hr-inbox-row">
                 <div class="hr-inbox-person">
@@ -397,23 +429,23 @@ function renderDashboardPendingQueue(pendingList) {
                     </div>
                 </div>
 
-                <div class="hr-inbox-details">
-                    <div style="font-size: 11.5px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                        <span style="padding: 2px 7px; border-radius: 6px; background: ${lvMeta.bg}; color: ${lvMeta.color}; border: 1px solid ${lvMeta.border};">${lvMeta.fullLabel}</span>
-                        <span style="font-size: 11px; font-weight: 700; color: var(--text-muted);">${formatLeaveDaysBadge(l.days_count, l.leave_type)}</span>
-                        <span class="hr-inbox-meta-sep" style="color: var(--text-muted); opacity: 0.5;">·</span>
-                        <span style="font-size: 11px; color: var(--text-muted); font-weight: 600; font-variant-numeric: tabular-nums;">${escapeHtml(l.start_date)}${l.end_date !== l.start_date ? ' → ' + escapeHtml(l.end_date) : ''}</span>
-                    </div>
-                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px; line-height: 1.4;">
-                        ${l.leave_session ? `<span style="color: #d97706; font-weight: 600;">${escapeHtml(l.leave_session)} · </span>` : ''}${l.reference_date ? `<span style="color: #7c3aed; font-weight: 600;">${l.leave_type === 'swapped_off' ? 'With ' : 'Against '}${escapeHtml(l.reference_date)} · </span>` : ''}"${escapeHtml(l.reason)}"
-                    </div>
-                    ${l.hod_name 
-                        ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 4px; font-weight: 700;" title="Endorsed by ${escapeHtml(l.hod_name)}">✓ Endorsed by HOD</div>` 
-                        : ''
-                    }
+                <div class="hr-inbox-cell">
+                    <span style="display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: ${lvMeta.bg}; color: ${lvMeta.color}; border: 1px solid ${lvMeta.border};">${lvMeta.fullLabel}</span>
+                    ${l.hod_name ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 3px; font-weight: 700;" title="Endorsed by ${escapeHtml(l.hod_name)}">✓ Endorsed by HOD</div>` : ''}
                 </div>
 
-                ${actionBtnHtml}
+                <div class="hr-inbox-cell">
+                    <div style="font-size: 12px; font-weight: 700; color: var(--text-main); font-variant-numeric: tabular-nums;">${dateRangeTxt}</div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px; font-weight: 600;">${formatLeaveDaysBadge(l.days_count, l.leave_type)}${subMetaParts.length ? ' · ' + subMetaParts.join(' · ') : ''}</div>
+                </div>
+
+                <div class="hr-inbox-cell" style="font-size: 12px; color: var(--text-muted); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;" title="${escapeHtml(l.reason || '')}">
+                    ${escapeHtml(l.reason || '—')}
+                </div>
+
+                <div class="hr-inbox-cell" style="display: flex; justify-content: flex-end;">
+                    ${actionBtnHtml}
+                </div>
             </div>
         `;
     });
@@ -481,19 +513,23 @@ function renderDashboardPendingLoansQueue(loanList) {
                     </div>
                 </div>
 
-                <div class="hr-inbox-details">
-                    <div style="font-size: 12.5px; font-weight: 800; color: #7c3aed; font-variant-numeric: tabular-nums;">
-                        PKR ${Math.round(parseFloat(l.amount || 0)).toLocaleString('en-US')} <span style="font-size: 11px; font-weight: 600; color: var(--text-muted);">(${l.repayment_months} mo @ PKR ${Math.round(parseFloat(l.monthly_deduction || 0)).toLocaleString('en-US')}/mo)</span>
-                    </div>
-                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 3px; line-height: 1.4;">
-                        ${typeTitle} · "${escapeHtml(l.reason)}"
-                    </div>
-                    ${l.hod_name 
-                        ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 4px; font-weight: 700;" title="Endorsed by ${escapeHtml(l.hod_name)}">✓ Endorsed by HOD</div>` 
-                        : ''}
+                <div class="hr-inbox-cell">
+                    <span style="display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: rgba(139, 92, 246, 0.1); color: #7c3aed; border: 1px solid rgba(139, 92, 246, 0.28);">${typeTitle}</span>
+                    ${l.hod_name ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 3px; font-weight: 700;" title="Endorsed by ${escapeHtml(l.hod_name)}">✓ Endorsed by HOD</div>` : ''}
                 </div>
 
-                ${actionBtnHtml}
+                <div class="hr-inbox-cell">
+                    <div style="font-size: 12.5px; font-weight: 800; color: #7c3aed; font-variant-numeric: tabular-nums;">PKR ${Math.round(parseFloat(l.amount || 0)).toLocaleString('en-US')}</div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px; font-variant-numeric: tabular-nums;">${l.repayment_months} mo @ PKR ${Math.round(parseFloat(l.monthly_deduction || 0)).toLocaleString('en-US')}/mo</div>
+                </div>
+
+                <div class="hr-inbox-cell" style="font-size: 12px; color: var(--text-muted); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;" title="${escapeHtml(l.reason || '')}">
+                    ${escapeHtml(l.reason || '—')}
+                </div>
+
+                <div class="hr-inbox-cell" style="display: flex; justify-content: flex-end;">
+                    ${actionBtnHtml}
+                </div>
             </div>
         `;
     });
@@ -552,15 +588,23 @@ function renderDashboardPendingClaimsQueue(claimsList) {
                         <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(c.designation || 'Staff')} · ${escapeHtml(c.department_name || 'General')}</div>
                     </div>
                 </div>
-                <div class="hr-inbox-details">
-                    <div style="font-size: 12.5px; font-weight: 800; color: #059669; font-variant-numeric: tabular-nums;">
-                        PKR ${Math.round(parseFloat(c.amount || 0)).toLocaleString('en-US')} <span style="font-size: 11px; font-weight: 700; color: var(--text-main); margin-left: 4px;">${typeLabel}</span>
-                    </div>
-                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 3px; line-height: 1.4;">
-                        ${escapeHtml(c.claim_date || '')} · "${escapeHtml(c.reason || '')}"
-                    </div>
+
+                <div class="hr-inbox-cell">
+                    <span style="display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: rgba(16, 185, 129, 0.1); color: #059669; border: 1px solid rgba(16, 185, 129, 0.28);">${typeLabel}</span>
                 </div>
-                ${actionBtnHtml}
+
+                <div class="hr-inbox-cell">
+                    <div style="font-size: 12.5px; font-weight: 800; color: #059669; font-variant-numeric: tabular-nums;">PKR ${Math.round(parseFloat(c.amount || 0)).toLocaleString('en-US')}</div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px; font-variant-numeric: tabular-nums;">${escapeHtml(c.claim_date || '')}</div>
+                </div>
+
+                <div class="hr-inbox-cell" style="font-size: 12px; color: var(--text-muted); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;" title="${escapeHtml(c.reason || '')}">
+                    ${escapeHtml(c.reason || '—')}
+                </div>
+
+                <div class="hr-inbox-cell" style="display: flex; justify-content: flex-end;">
+                    ${actionBtnHtml}
+                </div>
             </div>
         `;
     });
@@ -798,6 +842,81 @@ function hideHrTrendTooltip() {
     if (tip) tip.style.opacity = '0';
 }
 window.hideHrTrendTooltip = hideHrTrendTooltip;
+
+function renderHrOperationsPulse(ops) {
+    const container = document.getElementById('hr-ops-pulse-list');
+    if (!container) return;
+
+    const items = [
+        {
+            href: 'newsroom.php',
+            label: 'Newsroom Handovers',
+            sub: 'Pending digital queue',
+            count: parseInt(ops.newsroom_pending) || 0,
+            iconBg: 'rgba(239, 68, 68, 0.12)',
+            iconColor: '#dc2626',
+            badgeBg: 'rgba(239, 68, 68, 0.12)',
+            badgeColor: '#dc2626',
+            svg: '<rect x="2" y="7" width="20" height="15" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/>'
+        },
+        {
+            href: 'programming.php',
+            label: 'Programming Handovers',
+            sub: 'Pending show uploads',
+            count: parseInt(ops.programming_pending) || 0,
+            iconBg: 'rgba(245, 158, 11, 0.14)',
+            iconColor: '#d97706',
+            badgeBg: 'rgba(245, 158, 11, 0.14)',
+            badgeColor: '#b45309',
+            svg: '<polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>'
+        },
+        {
+            href: 'fresh_programs.php',
+            label: 'Fresh Programs',
+            sub: 'Active in production',
+            count: parseInt(ops.fresh_programs_active) || 0,
+            iconBg: 'rgba(16, 185, 129, 0.12)',
+            iconColor: '#059669',
+            badgeBg: 'rgba(16, 185, 129, 0.12)',
+            badgeColor: '#059669',
+            svg: '<rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/>'
+        },
+        {
+            href: 'tasks.php',
+            label: 'Open Tasks',
+            sub: 'Pending & in progress',
+            count: parseInt(ops.open_tasks) || 0,
+            iconBg: 'rgba(139, 92, 246, 0.12)',
+            iconColor: '#7c3aed',
+            badgeBg: 'rgba(139, 92, 246, 0.12)',
+            badgeColor: '#7c3aed',
+            svg: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'
+        }
+    ];
+
+    container.innerHTML = items.map(item => {
+        const badgeStyle = item.count > 0
+            ? `background: ${item.badgeBg}; color: ${item.badgeColor};`
+            : `background: rgba(148, 163, 184, 0.14); color: var(--text-muted);`;
+        return `
+            <a href="${item.href}" class="hr-ops-pulse-row">
+                <div style="display: flex; align-items: center; gap: 11px; min-width: 0;">
+                    <span class="hr-ops-pulse-icon" style="background: ${item.iconBg}; color: ${item.iconColor};">
+                        <svg viewBox="0 0 24 24">${item.svg}</svg>
+                    </span>
+                    <div style="min-width: 0;">
+                        <div style="font-size: 13px; font-weight: 700; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.label}</div>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 1px;">${item.sub}</div>
+                    </div>
+                </div>
+                <div style="display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;">
+                    <span class="hr-ops-pulse-badge" style="${badgeStyle}">${item.count}</span>
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted); opacity: 0.65;"><polyline points="9 18 15 12 9 6"/></svg>
+                </div>
+            </a>
+        `;
+    }).join('');
+}
 
 function renderHrWorkforceDonut(ov) {
     const container = document.getElementById('hr-chart-workforce-donut');
@@ -6282,18 +6401,24 @@ function renderDashboardPendingPunchesQueue(punchesList) {
                         <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(p.designation || 'Staff')} · ${escapeHtml(p.department_name || 'General')}</div>
                     </div>
                 </div>
-                <div class="hr-inbox-details">
-                    <div style="font-size: 11.5px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                        <span style="padding: 2px 7px; border-radius: 6px; background: ${tMeta.bg}; color: ${tMeta.color}; border: 1px solid ${tMeta.border};">${tMeta.label}</span>
-                        <span class="hr-inbox-meta-sep" style="color: var(--text-muted); opacity: 0.5;">·</span>
-                        <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">${escapeHtml(p.correction_date)}</span>
-                        <span class="hr-inbox-meta-sep" style="color: var(--text-muted); opacity: 0.5;">·</span>
-                        <span style="font-size: 11px; color: var(--primary); font-weight: 700;">${timeParts.join(' | ')}</span>
-                    </div>
-                    <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px; line-height: 1.4;">"${escapeHtml(p.reason)}"</div>
-                    ${p.hod_name ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 4px; font-weight: 700;" title="Endorsed by ${escapeHtml(p.hod_name)}">✓ Endorsed by HOD</div>` : ''}
+
+                <div class="hr-inbox-cell">
+                    <span style="display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: ${tMeta.bg}; color: ${tMeta.color}; border: 1px solid ${tMeta.border};">${tMeta.label}</span>
+                    ${p.hod_name ? `<div style="font-size: 10.5px; color: #0284c7; margin-top: 3px; font-weight: 700;" title="Endorsed by ${escapeHtml(p.hod_name)}">✓ Endorsed by HOD</div>` : ''}
                 </div>
-                ${actionBtnHtml}
+
+                <div class="hr-inbox-cell">
+                    <div style="font-size: 12px; font-weight: 700; color: var(--text-main); font-variant-numeric: tabular-nums;">${escapeHtml(p.correction_date)}</div>
+                    <div style="font-size: 11px; color: var(--primary); margin-top: 2px; font-weight: 700;">${timeParts.join(' | ')}</div>
+                </div>
+
+                <div class="hr-inbox-cell" style="font-size: 12px; color: var(--text-muted); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;" title="${escapeHtml(p.reason || '')}">
+                    ${escapeHtml(p.reason || '—')}
+                </div>
+
+                <div class="hr-inbox-cell" style="display: flex; justify-content: flex-end;">
+                    ${actionBtnHtml}
+                </div>
             </div>
         `;
     });

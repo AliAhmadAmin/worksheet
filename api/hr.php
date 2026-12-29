@@ -824,6 +824,102 @@ switch ($action) {
             $pendingPunchesList = [];
         }
 
+        // 5b. Operations & Media Pulse (TV handovers, active productions, and open tasks)
+        $opsPulse = [
+            'newsroom_pending' => 0,
+            'programming_pending' => 0,
+            'fresh_programs_active' => 0,
+            'open_tasks' => 0,
+            'media_queue_total' => 0
+        ];
+        try {
+            $isSuperAdminOps = in_array($currentUserRole, ['super_admin', 'admin'], true);
+            $isHodRoleOps = in_array($currentUserRole, ['hod', 'deputy_hod'], true);
+            $isDigitalDeptOps = (stripos($currDeptNameLower, 'digital') !== false);
+            $canViewAllHandoversOps = $isSuperAdminOps || $isHodRoleOps || $isDigitalDeptOps || $canManageHr || in_array($currentUserRole, ['manager', 'shift_supervisor', 'team_lead'], true);
+
+            $countPendingDispatches = function (string $table) use ($pdo, $canViewAllHandoversOps, $currentUserId) {
+                $whereScope = $canViewAllHandoversOps ? '' : ' AND sender_id = ?';
+                $sql = "
+                    SELECT COALESCE(SUM(CASE
+                        WHEN (
+                            ((channel != 'Pakistan Today' AND (moved_to_pt = 0 OR moved_to_pt IS NULL))
+                             AND (dp_status IS NULL OR dp_status = '' OR dp_status = 'Pending')
+                             AND COALESCE(dp_status, '') NOT IN ('In Progress', 'Scheduled', 'Published', 'Published on PT', 'Move to PT', 'Correction', 'Violation', 'Expire', 'Rejected'))
+                            OR
+                            ((channel = 'Pakistan Today' OR channel = 'All Channels' OR channel = 'Both' OR moved_to_pt = 1)
+                             AND (pt_status IS NULL OR pt_status = '' OR pt_status = 'Pending')
+                             AND COALESCE(pt_status, '') NOT IN ('In Progress', 'Scheduled', 'Published', 'Move to PT', 'Correction', 'Violation', 'Expire', 'Rejected'))
+                        )
+                        AND COALESCE(dp_status, '') != 'Published'
+                        AND COALESCE(pt_status, '') != 'Published'
+                        AND COALESCE(dp_status, '') != 'Published on PT'
+                        THEN 1 ELSE 0 END), 0)
+                    FROM {$table}
+                    WHERE 1=1{$whereScope}
+                ";
+                if ($canViewAllHandoversOps) {
+                    return (int)$pdo->query($sql)->fetchColumn();
+                }
+                $st = $pdo->prepare($sql);
+                $st->execute([$currentUserId]);
+                return (int)$st->fetchColumn();
+            };
+
+            try { $opsPulse['newsroom_pending'] = $countPendingDispatches('newsroom_dispatches'); } catch (Throwable $e) {}
+            try { $opsPulse['programming_pending'] = $countPendingDispatches('programming_dispatches'); } catch (Throwable $e) {}
+            $opsPulse['media_queue_total'] = $opsPulse['newsroom_pending'] + $opsPulse['programming_pending'];
+
+            try {
+                $fpWhere = [
+                    "COALESCE(p.is_locked, 0) = 0",
+                    "COALESCE(p.status, 'pending') != 'completed'",
+                    "(SELECT COUNT(*) FROM program_stage_progress s WHERE s.program_id = p.id AND s.status IN ('done', 'approved')) < 13"
+                ];
+                $fpParams = [];
+                if (!$isSuperAdminOps && !$isHodRoleOps && !$canManageHr) {
+                    $fpWhere[] = "(p.anchor_id = ? OR p.producer_id = ? OR p.cameraman_id = ? OR p.id IN (SELECT program_id FROM digital_program_editors WHERE employee_id = ?))";
+                    array_push($fpParams, $currentUserId, $currentUserId, $currentUserId, $currentUserId);
+                }
+                $stmtFp = $pdo->prepare("SELECT COUNT(*) FROM digital_fresh_programs p WHERE " . implode(' AND ', $fpWhere));
+                $stmtFp->execute($fpParams);
+                $opsPulse['fresh_programs_active'] = (int)$stmtFp->fetchColumn();
+            } catch (Throwable $e) {}
+
+            try {
+                $canAssignOps = $isSuperAdminOps || $isHodRoleOps || !empty($currentUserObj['can_assign_tasks']);
+                $canEditOps = $isSuperAdminOps || $isHodRoleOps || !empty($currentUserObj['can_edit_tasks']);
+                $tWhere = "COALESCE(t.status, 'pending') != 'completed'";
+                $tParams = [];
+                if ($canAssignOps || $canEditOps) {
+                    if (!$isSuperAdminOps) {
+                        $directDeptIds = [];
+                        if ($userDeptId > 0) $directDeptIds[] = $userDeptId;
+                        if (function_exists('getHodManagedDepartmentIds')) {
+                            $managed = getHodManagedDepartmentIds($pdo, $currentUserId, $userDeptId);
+                            if (!empty($managed)) $directDeptIds = $managed;
+                        }
+                        $directDeptIds = array_values(array_unique(array_filter(array_map('intval', $directDeptIds))));
+                        if (!empty($directDeptIds)) {
+                            $ph = implode(',', array_fill(0, count($directDeptIds), '?'));
+                            $tWhere .= " AND (e.department_id IN ($ph) OR (t.department_id IN ($ph) AND (t.assigned_to = 0 OR t.assigned_to IS NULL)) OR t.assigned_by = ?)";
+                            foreach ($directDeptIds as $dId) $tParams[] = $dId;
+                            foreach ($directDeptIds as $dId) $tParams[] = $dId;
+                            $tParams[] = $currentUserId;
+                        }
+                    }
+                } else {
+                    $tWhere .= " AND t.assigned_to = ?";
+                    $tParams[] = $currentUserId;
+                }
+                $stmtTasks = $pdo->prepare("SELECT COUNT(*) FROM tasks t LEFT JOIN employees e ON t.assigned_to = e.id WHERE {$tWhere}");
+                $stmtTasks->execute($tParams);
+                $opsPulse['open_tasks'] = (int)$stmtTasks->fetchColumn();
+            } catch (Throwable $e) {}
+        } catch (Throwable $e) {}
+
+        $pendingApprovalsTotal = $pendingLeavesCount + $pendingLoansCount + $pendingClaimsCount + $pendingPunchesCount;
+
         echo json_encode([
             'success' => true,
             'overview' => [
@@ -832,6 +928,8 @@ switch ($action) {
                 'pending_loans' => $pendingLoansCount,
                 'pending_claims' => $pendingClaimsCount,
                 'pending_punch_corrections' => $pendingPunchesCount,
+                'pending_approvals_total' => $pendingApprovalsTotal,
+                'ops_pulse' => $opsPulse,
                 'active_loans_count' => (int)$activeLoanRow['COUNT(*)'],
                 'active_loans_balance' => (float)$activeLoanRow['total_balance'],
                 'month_fines_count' => $monthFinesCount,
