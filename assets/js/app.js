@@ -2202,7 +2202,7 @@ async function handleMyProfileSubmit(e) {
 
     if (newPassword) {
         if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
-            showToast("Password must be at least 8 characters with letters and numbers (or click Generate).", "error");
+            showToast("Password needs 8+ chars with letters & numbers.", "error");
             document.getElementById('my-profile-new-password')?.focus();
             return;
         }

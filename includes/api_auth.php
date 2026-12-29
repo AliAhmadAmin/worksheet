@@ -99,11 +99,8 @@ if (!function_exists('dpValidateStrongPassword')) {
      * Returns null when valid, or an error message string when weak.
      */
     function dpValidateStrongPassword(string $password): ?string {
-        if (strlen($password) < 8) {
-            return 'Password must be at least 8 characters long.';
-        }
-        if (!preg_match('/[A-Za-z]/', $password) || !preg_match('/[0-9]/', $password)) {
-            return 'Password must include at least one letter and one number.';
+        if (strlen($password) < 8 || !preg_match('/[A-Za-z]/', $password) || !preg_match('/[0-9]/', $password)) {
+            return 'Password needs 8+ chars with letters & numbers.';
         }
         return null;
     }

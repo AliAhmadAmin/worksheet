@@ -1045,163 +1045,139 @@ $canManageClaims = !empty($authUser) && (
 <section id="tab-hr-claims" class="tab-section active">
     <div class="worksheet-container">
 
-        <div class="worksheet-card" style="margin-bottom: 16px; padding: 16px 20px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-                <div style="flex: 1 1 280px; min-width: 0;">
-                    <h2 style="font-size: 17px; font-weight: 800; color: var(--text-main); margin: 0 0 2px; display: flex; align-items: center; gap: 8px; letter-spacing: -0.2px;">
-                        <span>⛽</span>
-                        <span class="admin-only" style="<?= $canManageClaims ? '' : 'display: none;' ?>">Fuel, Travel, CTS Food &amp; Allowances</span>
-                        <span class="employee-only" style="<?= $canManageClaims ? 'display: none;' : '' ?>">My Allowances, Claims &amp; CTS Food Bills</span>
+        <div class="worksheet-card" style="margin-bottom: 14px; padding: 16px 20px;">
+            <div class="disc-header-row">
+                <div class="disc-title-wrap">
+                    <span class="disc-title-ico" style="background: rgba(0, 179, 0, 0.1); border-color: rgba(0, 179, 0, 0.24); color: #008a00;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                    </span>
+                    <h2 style="font-size: 17px; font-weight: 800; color: var(--text-main); margin: 0; letter-spacing: -0.01em;">
+                        <span class="admin-only" style="<?= $canManageClaims ? '' : 'display: none;' ?>">Allowances &amp; Claims</span>
+                        <span class="employee-only" style="<?= $canManageClaims ? 'display: none;' : '' ?>">My Allowances &amp; Claims</span>
                     </h2>
-                    <p class="admin-only" style="color: var(--text-muted); font-size: 12px; margin: 0; <?= $canManageClaims ? '' : 'display: none;' ?>">
-                        Approved allowances add automatically to Payroll; Food Bills (CTS) deduct automatically from salary.
-                    </p>
-                    <p class="employee-only" style="color: var(--text-muted); font-size: 12px; margin: 0; <?= $canManageClaims ? 'display: none;' : '' ?>">
-                        Submit fuel/travel claims and view your CTS food deductions synced with monthly payroll.
-                    </p>
                 </div>
 
-                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0;">
-                    <button type="button" class="btn btn-primary" onclick="openAddClaimModal()" style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; font-size: 12.5px; font-weight: 700;">
-                        <span class="admin-only" style="<?= $canManageClaims ? '' : 'display: none;' ?>">+ Add Allowance / CTS Bill</span>
-                        <span class="employee-only" style="<?= $canManageClaims ? 'display: none;' : '' ?>">+ Submit Expense Claim</span>
-                    </button>
-                    <button type="button" class="btn btn-outline" onclick="loadHrClaims()" style="padding: 7px 12px; font-size: 12.5px; font-weight: 600;" title="Reload claims">
-                        🔄 Refresh
+                <div class="disc-actions-row">
+                    <button type="button" class="disc-btn-fine" onclick="openAddClaimModal()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <span class="admin-only" style="<?= $canManageClaims ? '' : 'display: none;' ?>">Add Allowance / CTS</span>
+                        <span class="employee-only" style="<?= $canManageClaims ? 'display: none;' : '' ?>">Submit Claim</span>
                     </button>
                 </div>
             </div>
 
-            <!-- Executive Light-Tinted KPI Strip -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-top: 14px;">
-                <div style="padding: 12px 15px; background: linear-gradient(180deg, rgba(14, 165, 233, 0.08) 0%, rgba(255, 255, 255, 0.65) 100%); border-radius: var(--radius-md); border: 1px solid rgba(14, 165, 233, 0.22); border-top: 3px solid #0284c7;">
-                    <div style="display: flex; align-items: center; justify-content: space-between;">
-                        <span style="font-size: 10.5px; font-weight: 800; color: #0369a1; text-transform: uppercase; letter-spacing: 0.4px;">Fuel &amp; Travel (+ Add)</span>
-                        <span style="font-size: 14px;">⛽</span>
+            <!-- Executive KPI Grid -->
+            <div class="disc-kpi-grid">
+                <div class="disc-kpi-card">
+                    <div style="min-width: 0;">
+                        <div class="disc-kpi-lbl">Fuel &amp; Travel</div>
+                        <div id="hr-claims-total-fuel" class="disc-kpi-val" style="color: #0284c7;"><span class="ws-skel-bar" style="display:inline-block;width:78px;height:22px;border-radius:6px;"></span></div>
                     </div>
-                    <div id="hr-claims-total-fuel" style="font-size: 20px; font-weight: 800; color: #0284c7; margin-top: 3px; font-variant-numeric: tabular-nums;">PKR 0</div>
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Added to monthly payroll</div>
+                    <span class="disc-kpi-ico" style="background: rgba(14, 165, 233, 0.12); color: #0284c7;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 22V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M3 10h12"/><path d="M15 8h2a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V9.8a2 2 0 0 0-.6-1.4L20 6"/><path d="M2 22h14"/></svg>
+                    </span>
                 </div>
 
-                <div style="padding: 12px 15px; background: linear-gradient(180deg, rgba(239, 68, 68, 0.07) 0%, rgba(255, 255, 255, 0.65) 100%); border-radius: var(--radius-md); border: 1px solid rgba(239, 68, 68, 0.22); border-top: 3px solid #dc2626;">
-                    <div style="display: flex; align-items: center; justify-content: space-between;">
-                        <span style="font-size: 10.5px; font-weight: 800; color: #b91c1c; text-transform: uppercase; letter-spacing: 0.4px;">Food Bills — CTS (- Deduct)</span>
-                        <span style="font-size: 14px;">🍽️</span>
+                <div class="disc-kpi-card">
+                    <div style="min-width: 0;">
+                        <div class="disc-kpi-lbl">Food Bills (CTS)</div>
+                        <div id="hr-claims-total-food" class="disc-kpi-val" style="color: #dc2626;"><span class="ws-skel-bar" style="display:inline-block;width:78px;height:22px;border-radius:6px;"></span></div>
                     </div>
-                    <div id="hr-claims-total-food" style="font-size: 20px; font-weight: 800; color: #dc2626; margin-top: 3px; font-variant-numeric: tabular-nums;">PKR 0</div>
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Charge to Salary deductions</div>
+                    <span class="disc-kpi-ico" style="background: rgba(239, 68, 68, 0.1); color: #dc2626;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+                    </span>
                 </div>
 
-                <div style="padding: 12px 15px; background: linear-gradient(180deg, rgba(139, 92, 246, 0.08) 0%, rgba(255, 255, 255, 0.65) 100%); border-radius: var(--radius-md); border: 1px solid rgba(139, 92, 246, 0.22); border-top: 3px solid #7c3aed;">
-                    <div style="display: flex; align-items: center; justify-content: space-between;">
-                        <span style="font-size: 10.5px; font-weight: 800; color: #6d28d9; text-transform: uppercase; letter-spacing: 0.4px;">Incentives &amp; Bonus (+ Add)</span>
-                        <span style="font-size: 14px;">🏆</span>
+                <div class="disc-kpi-card">
+                    <div style="min-width: 0;">
+                        <div class="disc-kpi-lbl">Incentives &amp; Bonus</div>
+                        <div id="hr-claims-total-incentive" class="disc-kpi-val" style="color: #7c3aed;"><span class="ws-skel-bar" style="display:inline-block;width:78px;height:22px;border-radius:6px;"></span></div>
                     </div>
-                    <div id="hr-claims-total-incentive" style="font-size: 20px; font-weight: 800; color: #7c3aed; margin-top: 3px; font-variant-numeric: tabular-nums;">PKR 0</div>
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Performance rewards added</div>
+                    <span class="disc-kpi-ico" style="background: rgba(139, 92, 246, 0.12); color: #7c3aed;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>
+                    </span>
                 </div>
 
-                <div style="padding: 12px 15px; background: linear-gradient(180deg, rgba(245, 158, 11, 0.08) 0%, rgba(255, 255, 255, 0.65) 100%); border-radius: var(--radius-md); border: 1px solid rgba(245, 158, 11, 0.24); border-top: 3px solid #d97706;">
-                    <div style="display: flex; align-items: center; justify-content: space-between;">
-                        <span style="font-size: 10.5px; font-weight: 800; color: #b45309; text-transform: uppercase; letter-spacing: 0.4px;">Pending Review</span>
-                        <span style="font-size: 14px;">⏳</span>
+                <div class="disc-kpi-card">
+                    <div style="min-width: 0;">
+                        <div class="disc-kpi-lbl">Pending Review</div>
+                        <div id="hr-claims-total-pending" class="disc-kpi-val" style="color: #d97706;"><span class="ws-skel-bar" style="display:inline-block;width:48px;height:22px;border-radius:6px;"></span></div>
                     </div>
-                    <div id="hr-claims-total-pending" style="font-size: 20px; font-weight: 800; color: #d97706; margin-top: 3px; font-variant-numeric: tabular-nums;">0 Claims</div>
-                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Awaiting HR approval</div>
+                    <span class="disc-kpi-ico" style="background: rgba(245, 158, 11, 0.12); color: #d97706;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    </span>
                 </div>
             </div>
         </div>
 
-        <div class="worksheet-card">
-            <!-- Modern Responsive Filter Toolbar -->
-            <div class="modern-filter-toolbar">
-                <!-- Row 1: Search, Month/Date Range & Actions -->
-                <div class="filter-row-primary">
-                    <div class="filter-search-wrap">
-                        <span class="search-icon">🔍</span>
-                        <input type="text" id="hr-claims-search" placeholder="<?= $canManageClaims ? 'Search employee, category, receipt, route, notes...' : 'Search category, receipt, route, notes...' ?>" oninput="applyClaimsClientFilters()">
-                    </div>
-
-                    <div class="filter-date-group">
-                        <span class="date-label">📅 Salary Month:</span>
-                        <input type="month" id="hr-claims-month-filter" value="<?php echo date('Y-m'); ?>" onchange="loadHrClaims()" style="background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 4px 7px; font-size: 12px; font-weight: 600; color: var(--text-main); cursor: pointer; width: 145px;">
-                    </div>
-
-                    <div class="filter-date-group">
-                        <span class="date-label">🗓️ Dates:</span>
-                        <input type="date" id="hr-claims-date-from" title="From Date" onchange="loadHrClaims()" oninput="applyClaimsClientFilters()">
-                        <span class="date-sep">to</span>
-                        <input type="date" id="hr-claims-date-to" title="To Date" onchange="loadHrClaims()" oninput="applyClaimsClientFilters()">
-                        <button type="button" id="hr-claims-date-clear-btn" class="date-clear-btn" style="display: none;" onclick="clearClaimsDates()" title="Clear dates">✕</button>
-                    </div>
-
-                    <div class="filter-toolbar-actions">
-                        <button type="button" id="hr-claims-reset-filters-btn" class="btn btn-outline" style="padding: 5px 10px; font-size: 11.5px; font-weight: 700; border-radius: var(--radius-md); display: none; color: #ef4444; border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.05);" onclick="resetClaimsFilters()" title="Reset all filters">
-                            ↺ Reset
-                        </button>
-                        <span id="hr-claims-count-label" class="filter-count-chip">
-                            Showing 0 claim(s)
-                        </span>
-                    </div>
+        <div class="worksheet-card" style="padding: 16px 20px;">
+            <!-- Unified Single-Row Filter Toolbar -->
+            <div class="disc-toolbar">
+                <div class="att-date-stepper">
+                    <button type="button" class="att-step-btn" onclick="stepClaimsMonth(-1)" title="Previous Month" aria-label="Previous Month">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                    </button>
+                    <input type="month" id="hr-claims-month-filter" class="att-date-input" value="<?php echo date('Y-m'); ?>" onchange="loadHrClaims()" style="width: 136px;" title="Salary Month">
+                    <button type="button" class="att-step-btn" onclick="stepClaimsMonth(1)" title="Next Month" aria-label="Next Month">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
                 </div>
 
-                <!-- Row 2: Secondary Dropdown Filters -->
-                <div class="filter-row-secondary">
-                    <select id="hr-claims-dept-filter" class="admin-only" style="<?= $canManageClaims ? '' : 'display: none;' ?>" onchange="applyClaimsClientFilters()">
-                        <option value="">🏢 All Departments</option>
-                    </select>
-
-                    <select id="hr-claims-type-filter" onchange="loadHrClaims()">
-                        <option value="all">⛽ All Types</option>
-                        <option value="fuel">⛽ Fuel &amp; Mileage (+)</option>
-                        <option value="travel">✈️ Travel / Trip (+)</option>
-                        <option value="mobile">📱 Mobile / Internet (+)</option>
-                        <option value="food_bills">🍽️ Food Bill — CTS (-)</option>
-                        <option value="incentive" class="admin-only">🏆 Incentive (+)</option>
-                        <option value="bonus" class="admin-only">🎁 Special Bonus (+)</option>
-                        <option value="other">📝 Other Allowance (+)</option>
-                    </select>
-
-                    <select id="hr-claims-status-filter" onchange="loadHrClaims()">
-                        <option value="all" selected>All Statuses</option>
-                        <option value="pending">⏳ Pending Review</option>
-                        <option value="approved">✅ Approved</option>
-                        <option value="paid">✅ Settled in Payroll</option>
-                        <option value="waived">🎁 Waived Off</option>
-                        <option value="rejected">❌ Rejected</option>
-                    </select>
-
-                    <select id="hr-claims-emp-filter" class="admin-only" onchange="loadHrClaims()">
-                        <option value="">👤 All Employees</option>
-                    </select>
+                <div class="disc-search-wrap">
+                    <svg class="disc-search-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" id="hr-claims-search" class="disc-search-input" placeholder="Search..." oninput="applyClaimsClientFilters()" autocomplete="off">
+                    <button type="button" id="hr-claims-search-clear" class="att-search-clear" onclick="clearClaimsSearch()" style="display: none;" title="Clear search" aria-label="Clear search">✕</button>
                 </div>
+
+                <select id="hr-claims-dept-filter" class="disc-select admin-only" style="<?= $canManageClaims ? '' : 'display: none;' ?>" onchange="applyClaimsClientFilters()">
+                    <option value="">Departments</option>
+                </select>
+
+                <select id="hr-claims-type-filter" class="disc-select" onchange="loadHrClaims()">
+                    <option value="all">Category</option>
+                    <option value="fuel">Fuel &amp; Mileage (+)</option>
+                    <option value="travel">Travel / Trip (+)</option>
+                    <option value="mobile">Mobile / Net (+)</option>
+                    <option value="food_bills">Food Bill — CTS (−)</option>
+                    <option value="incentive" class="admin-only">Incentive (+)</option>
+                    <option value="bonus" class="admin-only">Special Bonus (+)</option>
+                    <option value="other">Other Allowance (+)</option>
+                </select>
+
+                <select id="hr-claims-status-filter" class="disc-select" onchange="loadHrClaims()">
+                    <option value="all" selected>Status</option>
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="paid">Settled</option>
+                    <option value="waived">Waived</option>
+                    <option value="rejected">Rejected</option>
+                </select>
             </div>
 
             <!-- Claims Table -->
-            <div class="table-responsive">
+            <div class="table-responsive" id="hr-claims-table-wrap">
                 <table class="interactive-table">
                     <thead>
                         <tr>
                             <th style="width: 22%; min-width: 170px;">Employee</th>
-                            <th style="width: 15%; min-width: 135px;">Category</th>
-                            <th style="width: 13%; min-width: 110px; font-weight: 800;">Payroll Impact</th>
-                            <th style="width: 13%; min-width: 115px;">Date &amp; Salary Month</th>
-                            <th style="width: 19%; min-width: 155px;">Details / Receipt</th>
+                            <th style="width: 15%; min-width: 130px;">Category</th>
+                            <th style="width: 13%; min-width: 110px; font-weight: 800;">Amount</th>
+                            <th style="width: 13%; min-width: 115px;">Payroll Month</th>
+                            <th style="width: 19%; min-width: 155px;">Details</th>
                             <th style="width: 9%; min-width: 95px; text-align: center;">Status</th>
                             <th style="width: 9%; min-width: 95px; text-align: center;">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="hr-claims-table-body">
-                        <tr>
-                            <td colspan="7" style="text-align: center; padding: 30px; color: var(--text-muted);">
-                                Loading allowance and claim records...
-                            </td>
-                        </tr>
+                        <tr class="ws-skel-row"><td colspan="7"><div class="ws-skel-bar"></div></td></tr>
+                        <tr class="ws-skel-row"><td colspan="7"><div class="ws-skel-bar" style="width: 90%;"></div></td></tr>
+                        <tr class="ws-skel-row"><td colspan="7"><div class="ws-skel-bar" style="width: 82%;"></div></td></tr>
+                        <tr class="ws-skel-row"><td colspan="7"><div class="ws-skel-bar" style="width: 88%;"></div></td></tr>
                     </tbody>
                 </table>
             </div>
             <!-- Claims Table Pagination Footer -->
-            <div id="hr-claims-pagination" class="table-pagination-footer" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-top: 1px solid var(--border-color); flex-wrap: wrap; gap: 10px; background: var(--bg-card-elevated, #fafafa); border-radius: 0 0 var(--radius-md, 8px) var(--radius-md, 8px);"></div>
+            <div id="hr-claims-pagination" class="table-pagination-footer" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 4px 2px; border-top: 1px solid var(--border-color); flex-wrap: wrap; gap: 10px; margin-top: 6px;"></div>
         </div>
 
     </div>
@@ -1423,10 +1399,6 @@ $canManageClaims = !empty($authUser) && (
                         <option value="misconduct">Misconduct</option>
                         <option value="other">Other</option>
                     </select>
-
-                    <button type="button" id="hr-sc-reset-filters-btn" class="att-today-btn" style="display: none; height: 36px; color: #dc2626; border-color: rgba(239, 68, 68, 0.35);" onclick="resetShowCauseFilters()" title="Reset filters">
-                        ↺ Reset
-                    </button>
                 </div>
 
                 <div class="table-responsive" id="hr-sc-table-wrap">
@@ -1490,10 +1462,6 @@ $canManageClaims = !empty($authUser) && (
                         <option value="misconduct">Misconduct</option>
                         <option value="other">Other</option>
                     </select>
-
-                    <button type="button" id="hr-fines-reset-filters-btn" class="att-today-btn" style="display: none; height: 36px; color: #dc2626; border-color: rgba(239, 68, 68, 0.35);" onclick="resetFinesFilters()" title="Reset filters">
-                        ↺ Reset
-                    </button>
                 </div>
 
                 <div class="table-responsive" id="hr-fines-table-wrap">
@@ -2339,27 +2307,32 @@ $canManageClaims = !empty($authUser) && (
 
 <!-- 6. Add Fuel, Travel, CTS Food & Allowance Modal -->
 <div id="hr-add-claim-modal" class="modal-overlay">
-    <div class="modal-card" style="max-width: 520px;">
-        <div class="modal-header">
-            <h3 class="modal-title" id="hr-claim-modal-title">⛽ Add Allowance / CTS Food Bill</h3>
-            <button type="button" class="modal-close" onclick="closeModal('hr-add-claim-modal')">&times;</button>
+    <div class="modal-card disc-modal-card" style="max-width: 520px;">
+        <div class="disc-modal-header">
+            <div class="disc-modal-title-wrap">
+                <span class="disc-modal-ico" style="background: rgba(0, 179, 0, 0.1); border-color: rgba(0, 179, 0, 0.25); color: #008a00;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                </span>
+                <h3 class="disc-modal-title" id="hr-claim-modal-title">Add Allowance / CTS Bill</h3>
+            </div>
+            <button type="button" class="disc-modal-close" onclick="closeModal('hr-add-claim-modal')" aria-label="Close">✕</button>
         </div>
         <form id="hr-add-claim-form" onsubmit="handleSaveClaimSubmit(event)">
-            <div class="modal-body" style="max-height: 78vh; overflow-y: auto;">
-                <div class="form-group" id="hr-claim-form-emp-wrapper" style="margin-bottom: 12px;">
-                    <label class="form-label" style="font-weight: 700;">Employee</label>
+            <div class="disc-modal-body">
+                <div id="hr-claim-form-emp-wrapper">
+                    <label class="disc-field-lbl">Employee</label>
                     <div style="display: flex; align-items: center; gap: 10px;">
-                        <div id="hr-claim-emp-avatar" class="admin-inspector-avatar" style="width: 38px; height: 38px; font-size: 15px; flex-shrink: 0;">👤</div>
-                        <div class="searchable-dropdown-wrapper" id="hr-claim-emp-search-wrapper" style="position: relative; flex: 1;">
-                            <button type="button" id="hr-claim-emp-dropdown-btn" class="input-control" style="font-weight: 700; font-size: 13px; padding: 8px 12px; width: 100%; background: var(--bg-card); cursor: pointer; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleHrClaimEmpDropdown()">
-                                <span id="hr-claim-emp-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">-- Select Employee --</span>
-                                <span style="font-size: 10px; color: var(--text-muted); flex-shrink: 0;">▼</span>
+                        <div id="hr-claim-emp-avatar" class="admin-inspector-avatar" style="width: 38px; height: 38px; font-size: 14px; flex-shrink: 0;">U</div>
+                        <div class="searchable-dropdown-wrapper" id="hr-claim-emp-search-wrapper" style="position: relative; flex: 1; min-width: 0;">
+                            <button type="button" id="hr-claim-emp-dropdown-btn" class="disc-input" style="cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;" onclick="toggleHrClaimEmpDropdown()">
+                                <span id="hr-claim-emp-selected-name" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Select employee...</span>
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted); flex-shrink: 0;"><polyline points="6 9 12 15 18 9"/></svg>
                             </button>
                             <input type="hidden" id="hr-claim-form-emp-id" value="">
 
-                            <div id="hr-claim-emp-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated, var(--bg-card)); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 1060; padding: 8px; text-align: left;">
+                            <div id="hr-claim-emp-dropdown-menu" class="searchable-dropdown-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--bg-card-elevated, var(--bg-card)); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: var(--shadow-lg); z-index: 1060; padding: 8px; text-align: left;">
                                 <div style="padding-bottom: 6px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px;">
-                                    <input type="text" id="hr-claim-emp-search-input" class="input-control" placeholder="🔍 Search by Name, Code (DP-025), Dept..." style="width: 100%; padding: 6px 10px; font-size: 12.5px;" oninput="filterHrClaimEmpDropdown(this.value)" autocomplete="off">
+                                    <input type="text" id="hr-claim-emp-search-input" class="disc-input" placeholder="Search name, code, dept..." style="height: 34px; font-size: 12.5px; font-weight: 500;" oninput="filterHrClaimEmpDropdown(this.value)" autocomplete="off">
                                 </div>
                                 <div id="hr-claim-emp-dropdown-list" style="max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;"></div>
                             </div>
@@ -2367,60 +2340,62 @@ $canManageClaims = !empty($authUser) && (
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px;">
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label" style="font-weight: 700;">Category</label>
-                        <select id="hr-claim-form-type" class="input-control" style="width: 100%; font-weight: 600;" required onchange="updateClaimPayrollImpactHint()">
-                            <option value="fuel" selected>⛽ Fuel / Mileage</option>
-                            <option value="travel">✈️ Travel / Trip</option>
-                            <option value="mobile">📱 Mobile / Internet</option>
-                            <option value="food_bills">🍽️ Food Bill (CTS)</option>
-                            <option value="incentive" class="admin-only">🏆 Performance Incentive</option>
-                            <option value="bonus" class="admin-only">🎁 Special Bonus</option>
-                            <option value="other">📝 Other Allowance</option>
+                <div class="disc-field-grid">
+                    <div>
+                        <label class="disc-field-lbl" for="hr-claim-form-type">Category</label>
+                        <select id="hr-claim-form-type" class="disc-input" required onchange="updateClaimPayrollImpactHint()">
+                            <option value="fuel" selected>Fuel / Mileage</option>
+                            <option value="travel">Travel / Trip</option>
+                            <option value="mobile">Mobile / Internet</option>
+                            <option value="food_bills">Food Bill (CTS)</option>
+                            <option value="incentive" class="admin-only">Performance Incentive</option>
+                            <option value="bonus" class="admin-only">Special Bonus</option>
+                            <option value="other">Other Allowance</option>
                         </select>
                     </div>
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label" style="font-weight: 700;">Amount (PKR)</label>
-                        <input type="number" step="any" min="0" id="hr-claim-form-amount" class="input-control" placeholder="e.g. 5000" style="width: 100%; font-weight: 700; color: #059669;" required>
+                    <div>
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px;">
+                            <label class="disc-field-lbl" for="hr-claim-form-amount" style="margin: 0;">Amount</label>
+                            <span id="hr-claim-payroll-impact-hint" style="font-size: 10px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: rgba(0, 179, 0, 0.1); color: #008a00; border: 1px solid rgba(0, 179, 0, 0.25); white-space: nowrap;">+ Salary Add</span>
+                        </div>
+                        <div class="disc-amount-wrap">
+                            <span class="disc-amount-prefix">PKR</span>
+                            <input type="number" step="any" min="0" id="hr-claim-form-amount" class="disc-input" placeholder="5000" required>
+                        </div>
                     </div>
                 </div>
 
-                <div id="hr-claim-payroll-impact-hint" style="padding: 8px 12px; border-radius: var(--radius-sm); background: rgba(16, 185, 129, 0.07); border: 1px solid rgba(16, 185, 129, 0.22); font-size: 11.5px; font-weight: 600; color: #047857; margin-bottom: 12px;">
-                    ➕ <b>Payroll Addition:</b> Once approved, this amount adds automatically to the selected month's salary.
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label" style="font-weight: 700;">Expense / Bill Date</label>
-                        <input type="date" id="hr-claim-form-date" class="input-control" style="width: 100%;" required onchange="updateClaimFormSalaryMonth()">
+                <div class="disc-field-grid">
+                    <div>
+                        <label class="disc-field-lbl" id="hr-claim-form-date-lbl" for="hr-claim-form-date">Expense Date</label>
+                        <input type="date" id="hr-claim-form-date" class="disc-input" required onchange="updateClaimFormSalaryMonth()">
                     </div>
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label class="form-label" style="font-weight: 700;">Salary Month</label>
-                        <input type="month" id="hr-claim-form-month" class="input-control" style="width: 100%; font-weight: 700;" required>
+                    <div>
+                        <label class="disc-field-lbl" for="hr-claim-form-month">Payroll Month</label>
+                        <input type="month" id="hr-claim-form-month" class="disc-input" required>
                     </div>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 12px;">
-                    <label class="form-label" style="font-weight: 700;">Receipt / Bill # / Route (Optional)</label>
-                    <input type="text" id="hr-claim-form-receipt" class="input-control" placeholder="e.g. Slip #9821 / Canteen CTS / Lahore-Isb route" style="width: 100%;">
+                <div id="hr-claim-form-receipt-wrap">
+                    <label class="disc-field-lbl" id="hr-claim-form-receipt-lbl" for="hr-claim-form-receipt">Route / Fuel Slip # <span style="font-weight: 500; text-transform: none; opacity: 0.75;">(Optional)</span></label>
+                    <input type="text" id="hr-claim-form-receipt" class="disc-input" placeholder="e.g. Office to Studio / Slip #9821">
                 </div>
 
-                <div class="form-group" style="margin-bottom: 10px;">
-                    <label class="form-label" style="font-weight: 700;">Details / Remarks</label>
-                    <textarea id="hr-claim-form-reason" class="input-control" rows="2" placeholder="Briefly describe the bill, trip, or allowance..." style="width: 100%; resize: vertical;" required></textarea>
+                <div>
+                    <label class="disc-field-lbl" id="hr-claim-form-reason-lbl" for="hr-claim-form-reason">Details</label>
+                    <textarea id="hr-claim-form-reason" class="disc-textarea" rows="2" placeholder="Trip purpose, vehicle, or mileage details..." required></textarea>
                 </div>
 
-                <div class="admin-only" id="hr-claim-form-auto-approve-wrapper" style="margin-bottom: 4px;">
-                    <label style="font-size: 12.5px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text-main);">
-                        <input type="checkbox" id="hr-claim-form-auto-approve" value="1" checked>
-                        <b>Directly approve &amp; sync to Payroll</b>
+                <div class="admin-only" id="hr-claim-form-auto-approve-wrapper">
+                    <label style="font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text-main);">
+                        <input type="checkbox" id="hr-claim-form-auto-approve" value="1" checked style="width: 15px; height: 15px; accent-color: var(--primary);">
+                        <span>Approve &amp; sync directly to payroll</span>
                     </label>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline" onclick="closeModal('hr-add-claim-modal')">Cancel</button>
-                <button type="submit" id="hr-claim-modal-submit-btn" class="btn btn-primary">💾 Save &amp; Sync</button>
+            <div class="disc-modal-footer">
+                <button type="button" class="btn btn-outline" style="height: 36px; padding: 0 14px; border-radius: 9px; font-weight: 600;" onclick="closeModal('hr-add-claim-modal')">Cancel</button>
+                <button type="submit" id="hr-claim-modal-submit-btn" class="disc-btn-fine">Save &amp; Sync</button>
             </div>
         </form>
     </div>

@@ -2204,7 +2204,7 @@ async function handleAddEmployeeSubmit(e) {
 
     if (canLogin) {
         if (!password || password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
-            showToast("Password must be at least 8 characters with letters and numbers (or click Generate).", "error");
+            showToast("Password needs 8+ chars with letters & numbers.", "error");
             document.getElementById('add-emp-password')?.focus();
             return;
         }
@@ -2586,7 +2586,7 @@ async function handleEditEmployeeSubmit(e) {
 
     const editNewPwdVal = document.getElementById('edit-emp-password')?.value.trim() || '';
     if (editNewPwdVal && (editNewPwdVal.length < 8 || !/[A-Za-z]/.test(editNewPwdVal) || !/[0-9]/.test(editNewPwdVal))) {
-        showToast("New password must be at least 8 characters with letters and numbers (or click Generate).", "error");
+        showToast("Password needs 8+ chars with letters & numbers.", "error");
         document.getElementById('edit-emp-password')?.focus();
         return;
     }
@@ -2695,7 +2695,7 @@ async function handlePasswordSubmit(e) {
         return;
     }
     if (password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
-        showToast("Password must be at least 8 characters with letters and numbers (or click Generate).", "error");
+        showToast("Password needs 8+ chars with letters & numbers.", "error");
         document.getElementById('pwd-new-password')?.focus();
         return;
     }

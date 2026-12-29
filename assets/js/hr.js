@@ -1692,10 +1692,9 @@ function selectHrLeaveEmployee(empId, closeMenu = true) {
     if (hiddenInput) hiddenInput.value = emp ? emp.id : (empId || '');
     if (selectedLabel) {
         if (emp) {
-            const codePart = emp.emp_code ? `[${emp.emp_code}] ` : '';
-            selectedLabel.textContent = `${codePart}${emp.name} (${emp.designation || 'Staff'})`;
+            selectedLabel.textContent = `${emp.name}${emp.designation ? ' — ' + emp.designation : ''}`;
         } else {
-            selectedLabel.textContent = '-- Select Employee --';
+            selectedLabel.textContent = 'Select employee...';
         }
     }
     if (avatarEl) {
@@ -2461,10 +2460,9 @@ function selectHrLoanEmployee(empId, closeMenu = true) {
     if (hiddenInput) hiddenInput.value = emp ? emp.id : (empId || '');
     if (selectedLabel) {
         if (emp) {
-            const codePart = emp.emp_code ? `[${emp.emp_code}] ` : '';
-            selectedLabel.textContent = `${codePart}${emp.name} (${emp.designation || 'Staff'})`;
+            selectedLabel.textContent = `${emp.name}${emp.designation ? ' — ' + emp.designation : ''}`;
         } else {
-            selectedLabel.textContent = '-- Select Employee --';
+            selectedLabel.textContent = 'Select employee...';
         }
     }
     if (avatarEl) {
@@ -2745,10 +2743,32 @@ async function handleDeleteLoan(loanId) {
 
 // ================= 3. FUEL, TRAVEL, FOOD & INCENTIVE CLAIMS =================
 
+function stepClaimsMonth(delta) {
+    const inp = document.getElementById('hr-claims-month-filter');
+    if (!inp) return;
+    const val = inp.value || new Date().toISOString().slice(0, 7);
+    const parts = val.split('-');
+    const dt = new Date(parseInt(parts[0], 10), (parseInt(parts[1], 10) - 1) + delta, 1);
+    const nextYm = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+    inp.value = nextYm;
+    loadHrClaims();
+}
+window.stepClaimsMonth = stepClaimsMonth;
+
+function clearClaimsSearch() {
+    const inp = document.getElementById('hr-claims-search');
+    if (inp) inp.value = '';
+    applyClaimsClientFilters();
+}
+window.clearClaimsSearch = clearClaimsSearch;
+
 async function loadHrClaims() {
     const tbody = document.getElementById('hr-claims-table-body');
+    const tableWrap = document.getElementById('hr-claims-table-wrap');
     if (!tbody) return;
     populateHrEmployeeDropdowns();
+
+    if (tableWrap) tableWrap.classList.add('dp-date-loading');
 
     const typeFilter = document.getElementById('hr-claims-type-filter')?.value || 'all';
     const monthFilter = document.getElementById('hr-claims-month-filter')?.value || '';
@@ -2756,11 +2776,6 @@ async function loadHrClaims() {
     const dateTo = document.getElementById('hr-claims-date-to')?.value || '';
     const statusFilter = document.getElementById('hr-claims-status-filter')?.value || 'all';
     const empFilter = document.getElementById('hr-claims-emp-filter')?.value || '';
-
-    const dateClearBtn = document.getElementById('hr-claims-date-clear-btn');
-    if (dateClearBtn) {
-        dateClearBtn.style.display = (dateFrom || dateTo) ? 'inline-block' : 'none';
-    }
 
     let url = `api/hr.php?action=get_claims&claim_type=${encodeURIComponent(typeFilter)}&status=${encodeURIComponent(statusFilter)}`;
     if (monthFilter) url += `&month=${encodeURIComponent(monthFilter)}`;
@@ -2774,8 +2789,7 @@ async function loadHrClaims() {
 
         if (data.success) {
             HrState.claims = data.claims || [];
-            
-            // Update stats
+
             const stats = data.stats || {};
             const fuelEl = document.getElementById('hr-claims-total-fuel');
             const foodEl = document.getElementById('hr-claims-total-food');
@@ -2785,7 +2799,7 @@ async function loadHrClaims() {
             if (fuelEl) fuelEl.textContent = `PKR ${Math.round(stats.total_fuel_amount || 0).toLocaleString('en-US')}`;
             if (foodEl) foodEl.textContent = `PKR ${Math.round(stats.total_food_amount || 0).toLocaleString('en-US')}`;
             if (incEl) incEl.textContent = `PKR ${Math.round(stats.total_incentive_amount || 0).toLocaleString('en-US')}`;
-            if (pendEl) pendEl.textContent = `${stats.pending_count || 0} Claim(s)`;
+            if (pendEl) pendEl.textContent = String(stats.pending_count || 0);
 
             applyClaimsClientFilters();
         } else {
@@ -2793,14 +2807,14 @@ async function loadHrClaims() {
         }
     } catch (err) {
         tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #ef4444; padding: 25px;">Network error loading claims.</td></tr>`;
+    } finally {
+        if (tableWrap) tableWrap.classList.remove('dp-date-loading');
     }
 }
 
 function clearClaimsDates() {
     if (document.getElementById('hr-claims-date-from')) document.getElementById('hr-claims-date-from').value = '';
     if (document.getElementById('hr-claims-date-to')) document.getElementById('hr-claims-date-to').value = '';
-    const dateClearBtn = document.getElementById('hr-claims-date-clear-btn');
-    if (dateClearBtn) dateClearBtn.style.display = 'none';
     loadHrClaims();
 }
 
@@ -2814,16 +2828,14 @@ function applyClaimsClientFilters() {
     const dateTo = document.getElementById('hr-claims-date-to')?.value || '';
     const empId = document.getElementById('hr-claims-emp-filter')?.value || '';
 
+    const clrSearchBtn = document.getElementById('hr-claims-search-clear');
+    if (clrSearchBtn) clrSearchBtn.style.display = search ? 'inline-flex' : 'none';
+
     const currentMonth = new Date().toISOString().slice(0, 7);
     const resetBtn = document.getElementById('hr-claims-reset-filters-btn');
     if (resetBtn) {
-        const isFiltered = !!(search || dept || empId || dateFrom || dateTo || type !== 'all' || status !== 'approved' || (month && month !== currentMonth));
+        const isFiltered = !!(search || dept || empId || dateFrom || dateTo || type !== 'all' || status !== 'all' || (month && month !== currentMonth));
         resetBtn.style.display = isFiltered ? 'inline-flex' : 'none';
-    }
-
-    const dateClearBtn = document.getElementById('hr-claims-date-clear-btn');
-    if (dateClearBtn) {
-        dateClearBtn.style.display = (dateFrom || dateTo) ? 'inline-block' : 'none';
     }
 
     let list = HrState.claims || [];
@@ -2869,13 +2881,11 @@ function resetClaimsFilters() {
     if (document.getElementById('hr-claims-search')) document.getElementById('hr-claims-search').value = '';
     if (document.getElementById('hr-claims-dept-filter')) document.getElementById('hr-claims-dept-filter').value = '';
     if (document.getElementById('hr-claims-type-filter')) document.getElementById('hr-claims-type-filter').value = 'all';
-    if (document.getElementById('hr-claims-status-filter')) document.getElementById('hr-claims-status-filter').value = 'approved';
+    if (document.getElementById('hr-claims-status-filter')) document.getElementById('hr-claims-status-filter').value = 'all';
     if (document.getElementById('hr-claims-month-filter')) document.getElementById('hr-claims-month-filter').value = currentMonth;
     if (document.getElementById('hr-claims-date-from')) document.getElementById('hr-claims-date-from').value = '';
     if (document.getElementById('hr-claims-date-to')) document.getElementById('hr-claims-date-to').value = '';
     if (document.getElementById('hr-claims-emp-filter')) document.getElementById('hr-claims-emp-filter').value = '';
-    const dateClearBtn = document.getElementById('hr-claims-date-clear-btn');
-    if (dateClearBtn) dateClearBtn.style.display = 'none';
     loadHrClaims();
 }
 
@@ -2912,14 +2922,11 @@ function renderHrClaimsTable(claims, resetPage = false) {
         });
         tbody.innerHTML = `
             <tr>
-                <td colspan="7" style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
-                    <div style="font-size: 32px; margin-bottom: 8px;">⛽</div>
-                    <div style="font-weight: 700; font-size: 14px;">No claims or allowances found</div>
-                    <div style="font-size: 12px; margin-top: 4px;">
-                        ${isManager 
-                            ? 'Click "+ Add Allowance / Claim" above to record a new entry.' 
-                            : 'Click "+ Submit Expense Claim" above to submit a new reimbursement claim.'}
+                <td colspan="7" style="text-align: center; padding: 42px 20px; color: var(--text-muted);">
+                    <div style="width: 44px; height: 44px; margin: 0 auto 10px; border-radius: 50%; background: var(--bg-card-elevated); border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; color: var(--text-muted);">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
                     </div>
+                    <div style="font-weight: 700; font-size: 13.5px; color: var(--text-main);">No allowances or claims found</div>
                 </td>
             </tr>
         `;
@@ -2946,21 +2953,21 @@ function renderHrClaimsTable(claims, resetPage = false) {
     const isAdmin = AppState.currentUser && (AppState.currentUser.role === 'admin' || AppState.currentUser.role === 'super_admin' || AppState.currentUser.role === 'hr' || (AppState.currentUser.can_manage_hr && AppState.currentUser.role !== 'hod'));
 
     const typeBadges = {
-        fuel: { label: '⛽ Fuel / Mileage', bg: 'rgba(14, 165, 233, 0.1)', color: '#0284c7', border: 'rgba(14, 165, 233, 0.25)', isDeduction: false },
-        travel: { label: '✈️ Travel / Trip', bg: 'rgba(59, 130, 246, 0.1)', color: '#2563eb', border: 'rgba(59, 130, 246, 0.25)', isDeduction: false },
-        mobile: { label: '📱 Mobile / Net', bg: 'rgba(100, 116, 139, 0.1)', color: '#475569', border: 'rgba(100, 116, 139, 0.25)', isDeduction: false },
-        food_bills: { label: '🍽️ Food Bill (CTS)', bg: 'rgba(239, 68, 68, 0.1)', color: '#dc2626', border: 'rgba(239, 68, 68, 0.28)', isDeduction: true },
-        incentive: { label: '🏆 Incentive', bg: 'rgba(139, 92, 246, 0.1)', color: '#7c3aed', border: 'rgba(139, 92, 246, 0.25)', isDeduction: false },
-        bonus: { label: '🎁 Special Bonus', bg: 'rgba(236, 72, 153, 0.1)', color: '#db2777', border: 'rgba(236, 72, 153, 0.25)', isDeduction: false },
-        other: { label: '📝 Other Allowance', bg: 'rgba(100, 116, 139, 0.1)', color: '#475569', border: 'rgba(100, 116, 139, 0.25)', isDeduction: false }
+        fuel: { label: 'Fuel / Mileage', bg: 'rgba(14, 165, 233, 0.1)', color: '#0284c7', border: 'rgba(14, 165, 233, 0.25)', isDeduction: false },
+        travel: { label: 'Travel / Trip', bg: 'rgba(59, 130, 246, 0.1)', color: '#2563eb', border: 'rgba(59, 130, 246, 0.25)', isDeduction: false },
+        mobile: { label: 'Mobile / Net', bg: 'rgba(100, 116, 139, 0.1)', color: '#475569', border: 'rgba(100, 116, 139, 0.25)', isDeduction: false },
+        food_bills: { label: 'Food Bill (CTS)', bg: 'rgba(239, 68, 68, 0.1)', color: '#dc2626', border: 'rgba(239, 68, 68, 0.28)', isDeduction: true },
+        incentive: { label: 'Incentive', bg: 'rgba(139, 92, 246, 0.1)', color: '#7c3aed', border: 'rgba(139, 92, 246, 0.25)', isDeduction: false },
+        bonus: { label: 'Special Bonus', bg: 'rgba(236, 72, 153, 0.1)', color: '#db2777', border: 'rgba(236, 72, 153, 0.25)', isDeduction: false },
+        other: { label: 'Other Allowance', bg: 'rgba(100, 116, 139, 0.1)', color: '#475569', border: 'rgba(100, 116, 139, 0.25)', isDeduction: false }
     };
 
     const statusBadges = {
-        pending: { label: '⏳ Pending', bg: 'rgba(245, 158, 11, 0.12)', color: '#b45309', border: 'rgba(245, 158, 11, 0.3)' },
-        approved: { label: '✅ Approved', bg: 'rgba(16, 185, 129, 0.12)', color: '#047857', border: 'rgba(16, 185, 129, 0.3)' },
-        paid: { label: '✅ Approved', bg: 'rgba(16, 185, 129, 0.12)', color: '#047857', border: 'rgba(16, 185, 129, 0.3)' },
-        waived: { label: '🎁 Waived Off', bg: 'rgba(139, 92, 246, 0.1)', color: '#7c3aed', border: 'rgba(139, 92, 246, 0.28)' },
-        rejected: { label: '❌ Rejected', bg: 'rgba(239, 68, 68, 0.1)', color: '#dc2626', border: 'rgba(239, 68, 68, 0.28)' }
+        pending: { label: 'Pending', bg: 'rgba(245, 158, 11, 0.12)', color: '#b45309', border: 'rgba(245, 158, 11, 0.3)' },
+        approved: { label: 'Approved', bg: 'rgba(0, 179, 0, 0.1)', color: '#008a00', border: 'rgba(0, 179, 0, 0.28)' },
+        paid: { label: 'Settled', bg: 'rgba(0, 179, 0, 0.1)', color: '#008a00', border: 'rgba(0, 179, 0, 0.28)' },
+        waived: { label: 'Waived', bg: 'rgba(139, 92, 246, 0.1)', color: '#7c3aed', border: 'rgba(139, 92, 246, 0.28)' },
+        rejected: { label: 'Rejected', bg: 'rgba(239, 68, 68, 0.1)', color: '#dc2626', border: 'rgba(239, 68, 68, 0.28)' }
     };
 
     let html = '';
@@ -2990,7 +2997,7 @@ function renderHrClaimsTable(claims, resetPage = false) {
                     </button>
                 `;
             } else if (c.status === 'paid' || c.status === 'waived') {
-                actionHtml = `<span style="color: var(--text-muted); font-size: 11px; font-weight: 600; white-space: nowrap;" title="Protected payroll audit record">🔒 Locked</span>`;
+                actionHtml = `<span style="color: var(--text-muted); font-size: 11px; font-weight: 600; white-space: nowrap;" title="Protected payroll audit record">Locked</span>`;
             } else {
                 actionHtml = `
                     <button type="button" class="btn-icon-del" style="padding: 3px 6px;" onclick="handleDeleteClaim(${c.id})" title="Delete rejected claim">🗑️</button>
@@ -3097,21 +3104,104 @@ function updateClaimPayrollImpactHint() {
     const typeVal = document.getElementById('hr-claim-form-type')?.value || 'fuel';
     const hintEl = document.getElementById('hr-claim-payroll-impact-hint');
     const amountEl = document.getElementById('hr-claim-form-amount');
-    if (!hintEl) return;
+    const dateLbl = document.getElementById('hr-claim-form-date-lbl');
+    const receiptWrap = document.getElementById('hr-claim-form-receipt-wrap');
+    const receiptLbl = document.getElementById('hr-claim-form-receipt-lbl');
+    const receiptInp = document.getElementById('hr-claim-form-receipt');
+    const reasonLbl = document.getElementById('hr-claim-form-reason-lbl');
+    const reasonInp = document.getElementById('hr-claim-form-reason');
 
-    if (typeVal === 'food_bills') {
-        hintEl.style.background = 'rgba(239, 68, 68, 0.07)';
-        hintEl.style.borderColor = 'rgba(239, 68, 68, 0.25)';
-        hintEl.style.color = '#b91c1c';
-        hintEl.innerHTML = '➖ <b>CTS (Charge to Salary):</b> Once approved, this food bill automatically <b>deducts</b> from the selected month\'s salary.';
-        if (amountEl) amountEl.style.color = '#dc2626';
-    } else {
-        hintEl.style.background = 'rgba(16, 185, 129, 0.07)';
-        hintEl.style.borderColor = 'rgba(16, 185, 129, 0.22)';
-        hintEl.style.color = '#047857';
-        hintEl.innerHTML = '➕ <b>Payroll Addition:</b> Once approved, this amount automatically <b>adds</b> to the selected month\'s salary.';
-        if (amountEl) amountEl.style.color = '#059669';
+    const cfgMap = {
+        fuel: {
+            isDeduct: false,
+            dateLbl: 'Expense Date',
+            showReceipt: true,
+            receiptLbl: 'Route / Fuel Slip #',
+            receiptPh: 'e.g. Office to Studio / Slip #9821',
+            reasonLbl: 'Trip / Fuel Details',
+            reasonPh: 'Trip purpose, vehicle, or mileage details...'
+        },
+        travel: {
+            isDeduct: false,
+            dateLbl: 'Travel Date',
+            showReceipt: true,
+            receiptLbl: 'Destination / Ticket #',
+            receiptPh: 'e.g. Lahore – Islamabad / Ticket #412',
+            reasonLbl: 'Travel Purpose',
+            reasonPh: 'Assignment, city coverage, or travel notes...'
+        },
+        mobile: {
+            isDeduct: false,
+            dateLbl: 'Billing Date',
+            showReceipt: true,
+            receiptLbl: 'Bill / Invoice #',
+            receiptPh: 'e.g. Jazz / PTCL Bill #...',
+            reasonLbl: 'Package Details',
+            reasonPh: 'Monthly mobile package or internet note...'
+        },
+        food_bills: {
+            isDeduct: true,
+            dateLbl: 'Bill Date',
+            showReceipt: true,
+            receiptLbl: 'Canteen Slip #',
+            receiptPh: 'e.g. CTS Slip #204',
+            reasonLbl: 'CTS Bill Notes',
+            reasonPh: 'Canteen meal / tea bill details...'
+        },
+        incentive: {
+            isDeduct: false,
+            dateLbl: 'Award Date',
+            showReceipt: false,
+            reasonLbl: 'Reason / Achievement',
+            reasonPh: 'e.g. Outstanding ratings / monthly performance award...'
+        },
+        bonus: {
+            isDeduct: false,
+            dateLbl: 'Award Date',
+            showReceipt: false,
+            reasonLbl: 'Bonus Reason',
+            reasonPh: 'e.g. Special project completion / management bonus...'
+        },
+        other: {
+            isDeduct: false,
+            dateLbl: 'Date',
+            showReceipt: true,
+            receiptLbl: 'Reference #',
+            receiptPh: 'Slip or reference number...',
+            reasonLbl: 'Details',
+            reasonPh: 'Brief note for this allowance...'
+        }
+    };
+
+    const cfg = cfgMap[typeVal] || cfgMap.other;
+
+    if (hintEl) {
+        if (cfg.isDeduct) {
+            hintEl.style.background = 'rgba(239, 68, 68, 0.1)';
+            hintEl.style.borderColor = 'rgba(239, 68, 68, 0.28)';
+            hintEl.style.color = '#dc2626';
+            hintEl.textContent = '− CTS Deduct';
+        } else {
+            hintEl.style.background = 'rgba(0, 179, 0, 0.1)';
+            hintEl.style.borderColor = 'rgba(0, 179, 0, 0.25)';
+            hintEl.style.color = '#008a00';
+            hintEl.textContent = '+ Salary Add';
+        }
     }
+    if (amountEl) {
+        amountEl.style.color = cfg.isDeduct ? '#dc2626' : '#008a00';
+    }
+    if (dateLbl) dateLbl.textContent = cfg.dateLbl;
+    if (receiptWrap) {
+        receiptWrap.style.display = cfg.showReceipt ? '' : 'none';
+        if (!cfg.showReceipt && receiptInp) receiptInp.value = '';
+    }
+    if (cfg.showReceipt && receiptLbl) {
+        receiptLbl.innerHTML = `${cfg.receiptLbl} <span style="font-weight: 500; text-transform: none; opacity: 0.75;">(Optional)</span>`;
+    }
+    if (cfg.showReceipt && receiptInp) receiptInp.placeholder = cfg.receiptPh;
+    if (reasonLbl) reasonLbl.textContent = cfg.reasonLbl;
+    if (reasonInp) reasonInp.placeholder = cfg.reasonPh;
 }
 window.updateClaimPayrollImpactHint = updateClaimPayrollImpactHint;
 
@@ -3145,10 +3235,10 @@ async function openAddClaimModal() {
         autoApproveInput.checked = isManager;
     }
     if (modalTitle) {
-        modalTitle.textContent = isManager ? "⛽ Add Allowance / CTS Food Bill" : "⛽ Submit Expense Claim";
+        modalTitle.textContent = isManager ? "Add Allowance / CTS Bill" : "Submit Expense Claim";
     }
     if (submitBtn) {
-        submitBtn.textContent = isManager ? "💾 Save & Sync" : "📤 Submit Claim";
+        submitBtn.textContent = isManager ? "Save & Sync" : "Submit Claim";
     }
 
     if (typeSelect) {
@@ -3723,10 +3813,9 @@ function _selectDisciplinaryEmp(prefix, hiddenId, empId, closeMenu = true) {
     if (hiddenInput) hiddenInput.value = emp ? emp.id : (empId || '');
     if (selectedLabel) {
         if (emp) {
-            const codePart = emp.emp_code ? `[${emp.emp_code}] ` : '';
-            selectedLabel.textContent = `${codePart}${emp.name} (${emp.designation || 'Staff'})`;
+            selectedLabel.textContent = `${emp.name}${emp.designation ? ' — ' + emp.designation : ''}`;
         } else {
-            selectedLabel.textContent = '-- Select Employee --';
+            selectedLabel.textContent = 'Select employee...';
         }
     }
     if (avatarEl) {
