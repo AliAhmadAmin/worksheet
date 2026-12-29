@@ -38,19 +38,19 @@ if (!$dpIsLocal) {
     @ini_set('log_errors', '1');
 }
 
-// Configure hardened persistent session lifetime with reverse-proxy & HTTPS support
+// Configure hardened persistent session lifetime (7 days) with reverse-proxy & HTTPS support
 if (session_status() === PHP_SESSION_NONE) {
     @ini_set('session.use_strict_mode', '1');
     @ini_set('session.use_only_cookies', '1');
-    @ini_set('session.gc_maxlifetime', 2592000); // 30 days
-    @ini_set('session.cookie_lifetime', 2592000); // 30 days
+    @ini_set('session.gc_maxlifetime', 604800); // 7 days
+    @ini_set('session.cookie_lifetime', 604800); // 7 days
     
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') 
             || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https')
             || (!empty($_SERVER['HTTP_FRONT_END_HTTPS']) && $_SERVER['HTTP_FRONT_END_HTTPS'] !== 'off');
 
     session_set_cookie_params([
-        'lifetime' => 2592000,
+        'lifetime' => 604800,
         'path' => '/',
         'httponly' => true,
         'secure' => $isHttps,
@@ -669,6 +669,14 @@ function migratePermissionsSchema($pdo) {
             locked_until INT NOT NULL DEFAULT 0,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        // Ensure session_version column exists on employees for instant cross-device session revocation
+        try {
+            $chkSessVer = $pdo->query("SHOW COLUMNS FROM employees LIKE 'session_version'")->fetch();
+            if (!$chkSessVer) {
+                $pdo->exec("ALTER TABLE employees ADD COLUMN session_version INT NOT NULL DEFAULT 1");
+            }
+        } catch (Throwable $e) {}
 
         $pdo->exec("
         CREATE TABLE IF NOT EXISTS security_audit_logs (

@@ -2058,6 +2058,13 @@ switch ($action) {
                 exit;
             }
 
+            $mimeErr = dpValidateUploadedFileMime($file['tmp_name'], $ext);
+            if ($mimeErr !== null) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => $mimeErr]);
+                exit;
+            }
+
             $uploadDir = __DIR__ . '/../uploads/notices/';
             if (!is_dir($uploadDir)) {
                 mkdir($uploadDir, 0755, true);
@@ -2408,6 +2415,13 @@ switch ($action) {
 
             if ($file['size'] > 20 * 1024 * 1024) {
                 echo json_encode(['success' => false, 'message' => 'Attachment exceeds 20MB limit.']);
+                exit;
+            }
+
+            $mimeErr = dpValidateUploadedFileMime($file['tmp_name'], $ext);
+            if ($mimeErr !== null) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => $mimeErr]);
                 exit;
             }
 

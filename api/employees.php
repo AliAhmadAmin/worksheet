@@ -215,10 +215,12 @@ switch ($action) {
         $stmt->execute($params);
         $employees = $stmt->fetchAll();
 
-        // Strip password hashes & protect confidential salary/bank disbursal data
+        // Strip password hashes & protect confidential salary/bank/PII data
         $canAccessSalary = $canManageSalary;
+        $canAccessPii = ($isSuperAdmin || $isHr);
         foreach ($employees as &$emp) {
             unset($emp['password_hash']);
+            $isSelfRow = ((int)($emp['id'] ?? 0) === (int)$currentUserId);
             if (!$canAccessSalary) {
                 // Strictly protect Salary, Allowances & Bank Disbursal (HR / Main Admin only)
                 unset($emp['basic_salary']);
@@ -230,6 +232,18 @@ switch ($action) {
                 unset($emp['clearance_notes']);
                 if ($isItAdmin) {
                     unset($emp['joining_date']);
+                }
+            }
+            if (!$canAccessPii && !$isSelfRow) {
+                // Protect personal CNIC, family info & contact PII from regular staff / peers
+                unset($emp['cnic_no']);
+                unset($emp['father_husband_name']);
+                unset($emp['emergency_contact']);
+                unset($emp['emergency_phone']);
+                unset($emp['address']);
+                if (!$isItAdmin && !$isHod) {
+                    unset($emp['phone']);
+                    unset($emp['whatsapp_phone']);
                 }
             }
         }
@@ -384,7 +398,7 @@ switch ($action) {
             exit;
         }
 
-        // HODs cannot promote anyone to super_admin, hr, or it_admin
+        // HODs cannot promote anyone to super_admin, hr, or it_admin, nor grant cross-dept employee management
         if (!$isSuperAdmin && in_array($role, ['super_admin', 'admin', 'hr', 'it_admin'], true)) {
             $role = 'employee';
         }
@@ -398,6 +412,11 @@ switch ($action) {
         $canViewReports = !empty($data['can_view_reports']) ? 1 : 0;
         $canViewAttendance = !empty($data['can_view_attendance']) ? 1 : 0;
         $canManageEmployees = !empty($data['can_manage_employees']) ? 1 : 0;
+        if (!$isSuperAdmin && !$isHr) {
+            $stmtCurManage = $pdo->prepare("SELECT COALESCE(can_manage_employees, 0) FROM employees WHERE id = ?");
+            $stmtCurManage->execute([$targetId]);
+            $canManageEmployees = (int)$stmtCurManage->fetchColumn();
+        }
         $canDispatchProgramming = !empty($data['can_dispatch_programming']) ? 1 : 0;
         $canDispatchNewsroom = !empty($data['can_dispatch_newsroom']) ? 1 : 0;
         $canManageDocumentaries = !empty($data['can_manage_documentaries']) ? 1 : 0;
@@ -753,10 +772,13 @@ switch ($action) {
             $passwordHash = password_hash($password, PASSWORD_DEFAULT);
             $stmt = $pdo->prepare("
                 UPDATE employees 
-                SET name = ?, email = ?, designation = ?, avatar = ?, password_hash = ?
+                SET name = ?, email = ?, designation = ?, avatar = ?, password_hash = ?,
+                    session_version = COALESCE(session_version, 1) + 1
                 WHERE id = ?
             ");
             $stmt->execute([$name, $email, $designation, $finalAvatar, $passwordHash, $userId]);
+            $newVer = (int)$pdo->query("SELECT COALESCE(session_version, 1) FROM employees WHERE id = " . (int)$userId)->fetchColumn();
+            $_SESSION['session_version'] = $newVer;
             dpLogSecurityAudit($pdo, (int)$userId, 'password_changed', 'employee', (int)$userId, 'Self profile password update');
         } else {
             $stmt = $pdo->prepare("
@@ -854,8 +876,11 @@ switch ($action) {
 
             if (!empty($data['password'])) {
                 $newPwdHash = password_hash(trim($data['password']), PASSWORD_DEFAULT);
-                $stmtPwd = $pdo->prepare("UPDATE employees SET password_hash = ? WHERE id = ?");
+                $stmtPwd = $pdo->prepare("UPDATE employees SET password_hash = ?, session_version = COALESCE(session_version, 1) + 1 WHERE id = ?");
                 $stmtPwd->execute([$newPwdHash, $id]);
+                if ((int)$id === (int)$currentUserId) {
+                    $_SESSION['session_version'] = (int)$pdo->query("SELECT COALESCE(session_version, 1) FROM employees WHERE id = " . (int)$id)->fetchColumn();
+                }
             }
 
             // Safely sync ONLY emp_code & phone/whatsapp in hr_employee_profiles without touching salary/bank/CNIC
@@ -1096,8 +1121,11 @@ switch ($action) {
         // Update password if specified
         if (!empty($data['password'])) {
             $newPwdHash = password_hash(trim($data['password']), PASSWORD_DEFAULT);
-            $stmtPwd = $pdo->prepare("UPDATE employees SET password_hash = ? WHERE id = ?");
+            $stmtPwd = $pdo->prepare("UPDATE employees SET password_hash = ?, session_version = COALESCE(session_version, 1) + 1 WHERE id = ?");
             $stmtPwd->execute([$newPwdHash, $id]);
+            if ((int)$id === (int)$currentUserId) {
+                $_SESSION['session_version'] = (int)$pdo->query("SELECT COALESCE(session_version, 1) FROM employees WHERE id = " . (int)$id)->fetchColumn();
+            }
         }
 
         // Auto-sync into active monthly duty roster
@@ -1604,8 +1632,11 @@ switch ($action) {
         }
 
         $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
-        $stmt = $pdo->prepare("UPDATE employees SET password_hash = ? WHERE id = ?");
+        $stmt = $pdo->prepare("UPDATE employees SET password_hash = ?, session_version = COALESCE(session_version, 1) + 1 WHERE id = ?");
         $stmt->execute([$passwordHash, $id]);
+        if ((int)$id === (int)$currentUserId) {
+            $_SESSION['session_version'] = (int)$pdo->query("SELECT COALESCE(session_version, 1) FROM employees WHERE id = " . (int)$id)->fetchColumn();
+        }
 
         dpLogSecurityAudit($pdo, $currentUserId, 'password_changed', 'employee', $id, 'Admin/HR/IT password reset');
 
@@ -1636,7 +1667,7 @@ switch ($action) {
             exit;
         }
 
-        $stmt = $pdo->prepare("UPDATE employees SET is_active = ? WHERE id = ?");
+        $stmt = $pdo->prepare("UPDATE employees SET is_active = ?, session_version = COALESCE(session_version, 1) + 1 WHERE id = ?");
         $stmt->execute([$newStatus, $id]);
 
         $msg = $newStatus === 1 ? 'Employee account reactivated successfully.' : 'Employee account deactivated successfully.';

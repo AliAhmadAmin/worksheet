@@ -5635,17 +5635,25 @@ body.dark-theme .login-card-fresh {
    COMPACT SIDEBAR ACCOUNT ROW & FLOATING ACCOUNT POPOVER
    ============================================================ */
 .sidebar-footer.sb-footer-compact {
-    padding: 8px 10px 10px !important;
+    padding: 9px 10px 11px !important;
     gap: 0 !important;
 }
 
-.sb-account-trigger {
-    width: 100%;
+.sb-footer-row {
     display: flex;
     align-items: center;
-    gap: 9px;
-    padding: 7px 9px;
-    border-radius: 10px;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+}
+
+.sb-account-trigger {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    padding: 6px 8px;
+    border-radius: 9px;
     border: 1px solid transparent;
     background: transparent;
     color: var(--text-main);
@@ -5661,6 +5669,38 @@ body.dark-theme .login-card-fresh {
 [data-theme="dark"] .sb-account-trigger:hover,
 [data-theme="dark"] .sb-account-trigger.is-open {
     background: rgba(255, 255, 255, 0.06);
+}
+
+.sb-footer-logout {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 9px;
+    border-radius: 8px;
+    border: 1px solid rgba(239, 68, 68, 0.22);
+    background: rgba(239, 68, 68, 0.07);
+    color: #dc2626;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.sb-footer-logout:hover {
+    background: #ef4444;
+    border-color: #ef4444;
+    color: #ffffff;
+}
+[data-theme="dark"] .sb-footer-logout {
+    color: #f87171;
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.28);
+}
+[data-theme="dark"] .sb-footer-logout:hover {
+    background: #ef4444;
+    border-color: #ef4444;
+    color: #ffffff;
 }
 
 .sb-account-avatar {

@@ -10,6 +10,7 @@ require_once __DIR__ . '/../includes/api_auth.php';
 dpVerifySameOrigin();
 
 $currentUserId = (int)($_SESSION['user_id'] ?? 0);
+$sessionVersion = isset($_SESSION['session_version']) ? (int)$_SESSION['session_version'] : null;
 if (!$currentUserId) {
     http_response_code(401);
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
@@ -25,6 +26,20 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/notifications_helper.php';
 
 $pdo = getDbConnection();
+$stmtActive = $pdo->prepare("SELECT is_active, deleted_at, COALESCE(can_login, 1) AS can_login, COALESCE(session_version, 1) AS session_version FROM employees WHERE id = ? LIMIT 1");
+$stmtActive->execute([$currentUserId]);
+$uActive = $stmtActive->fetch(PDO::FETCH_ASSOC);
+if (
+    !$uActive ||
+    (int)$uActive['is_active'] !== 1 ||
+    !empty($uActive['deleted_at']) ||
+    (int)$uActive['can_login'] !== 1 ||
+    ($sessionVersion !== null && (int)$uActive['session_version'] !== $sessionVersion)
+) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'code' => 'SESSION_REVOKED', 'message' => 'Session expired or access disabled']);
+    exit;
+}
 dpEnsureNotificationsSchema($pdo);
 
 $action = $_GET['action'] ?? $_POST['action'] ?? 'list';

@@ -1,9 +1,13 @@
 <?php
 /**
- * Database Seed / Reset Utility
+ * Database Seed / Reset Utility (CLI-only for security)
  * Usage CLI: php seed_db.php
- * Usage Browser: http://localhost/worksheet/seed_db.php
  */
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    header('Content-Type: text/plain');
+    exit("Forbidden: CLI access only.\n");
+}
 
 require_once __DIR__ . '/config/database.php';
 

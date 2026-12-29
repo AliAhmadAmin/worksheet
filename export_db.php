@@ -1,9 +1,13 @@
 <?php
 /**
- * Database Exporter Utility
+ * Database Exporter Utility (CLI-only for security)
  * Usage CLI: php export_db.php
- * Usage Browser: http://localhost/worksheet/export_db.php
  */
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    header('Content-Type: text/plain');
+    exit("Forbidden: CLI access only.\n");
+}
 
 require_once __DIR__ . '/config/database.php';
 

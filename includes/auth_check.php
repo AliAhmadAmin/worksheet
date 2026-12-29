@@ -15,22 +15,37 @@ if (empty($_SESSION['user_id'])) {
 $currentUserId = (int)$_SESSION['user_id'];
 $pdo = getDbConnection();
 $authStmt = $pdo->prepare("
-    SELECT e.*, d.name as department_name, d.parent_id, p.name as parent_dept_name, t.name as team_name 
+    SELECT e.*, COALESCE(e.session_version, 1) as session_version,
+           d.name as department_name, d.parent_id, p.name as parent_dept_name, t.name as team_name 
     FROM employees e 
     LEFT JOIN departments d ON e.department_id = d.id 
     LEFT JOIN departments p ON d.parent_id = p.id
     LEFT JOIN teams t ON e.team_id = t.id 
-    WHERE e.id = ? AND e.is_active = 1
+    WHERE e.id = ? AND e.is_active = 1 AND e.deleted_at IS NULL AND COALESCE(e.can_login, 1) = 1
 ");
 $authStmt->execute([$currentUserId]);
 $authUser = $authStmt->fetch();
 
-if (!$authUser) {
-    // Account deactivated or removed: destroy session and redirect to login
+$dbSessionVersion = $authUser ? (int)($authUser['session_version'] ?? 1) : 0;
+if ($authUser && !isset($_SESSION['session_version'])) {
+    $_SESSION['session_version'] = $dbSessionVersion;
+}
+
+if (!$authUser || (int)($_SESSION['session_version'] ?? 0) !== $dbSessionVersion) {
+    // Account deactivated, removed, login disabled, or password/session revoked: destroy session
+    $_SESSION = [];
     session_unset();
     session_destroy();
     header('Location: login.php?error=account_deactivated');
     exit;
+}
+
+// Never expose password hash to client-side templates or window.__INITIAL_USER__
+unset($authUser['password_hash']);
+
+// Ensure per-session CSRF token is initialized for all authenticated pages
+if (empty($_SESSION['csrf_token']) || !is_string($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
 // Ensure non-admin users (especially HODs) cannot be hijacked by an old HR active_portal session

@@ -739,26 +739,24 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
     <?php endif; ?>
     </nav>
 
-    <!-- Sidebar Footer: Single Slim Account Trigger (Opens Account Popover) -->
+    <!-- Sidebar Footer: Clean Account Row + Direct Logout -->
     <div class="sidebar-footer sb-footer-compact">
-        <button type="button" class="sb-account-trigger" id="nav-user-badge" onclick="toggleAccountMenu(event)" title="Account, Settings & Theme" aria-haspopup="true" aria-expanded="false">
-            <div id="nav-user-avatar" class="user-avatar sb-account-avatar">
-                <?php if ($navAvatar): ?>
-                    <img src="<?= htmlspecialchars($navAvatar) ?>" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;" alt="<?= $navUserName ?>" onerror="this.outerHTML='<?= $navInitial ?>'">
-                <?php else: ?>
-                    <?= $navInitial ?>
-                <?php endif; ?>
-            </div>
-            <div class="user-info sb-account-info">
-                <span id="nav-user-name" class="user-name" title="<?= $navUserName ?>"><?= $navUserName ?></span>
-                <span id="nav-user-role" class="user-role-tag <?= $navRoleClass ?>"><?= $navRoleTag ?></span>
-            </div>
-            <svg class="sb-account-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 15 12 20 17 15"/><polyline points="7 9 12 4 17 9"/></svg>
-        </button>
+        <div class="sb-footer-row">
+            <button type="button" class="sb-account-trigger" id="nav-user-badge" onclick="toggleAccountMenu(event)" title="Profile, Settings & Theme" aria-haspopup="true" aria-expanded="false">
+                <div class="user-info sb-account-info">
+                    <span id="nav-user-name" class="user-name" title="<?= $navUserName ?>"><?= $navUserName ?></span>
+                    <span id="nav-user-role" class="user-role-tag <?= $navRoleClass ?>"><?= $navRoleTag ?></span>
+                </div>
+            </button>
+            <a href="logout.php" class="sb-footer-logout" onclick="return handleLogout(event);" title="Sign out of portal" aria-label="Logout">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                <span>Logout</span>
+            </a>
+        </div>
     </div>
 </aside>
 
-<!-- Floating Account Popover Menu (Profile & Settings, Theme, Sign Out) -->
+<!-- Floating Account Popover Menu (Profile & Settings, Theme) -->
 <div id="sb-account-popover" class="sb-account-popover" style="display: none;" role="menu">
     <button type="button" class="sb-acct-item" onclick="closeAccountMenu(); openMyProfileModal();" role="menuitem">
         <span class="sb-acct-ico sb-acct-ico-profile">
@@ -774,15 +772,6 @@ $brandHomeUrl = ($isGlobalAdminNav || $isHrNav) ? 'hr.php' : (($isHodNav || $isI
         <span class="sb-acct-label theme-label">Dark Mode</span>
         <span id="sb-theme-pill" class="sb-theme-pill">Off</span>
     </button>
-
-    <div class="sb-acct-divider"></div>
-
-    <a href="logout.php" class="sb-acct-item sb-acct-logout" onclick="closeAccountMenu(); return handleLogout(event);" role="menuitem">
-        <span class="sb-acct-ico sb-acct-ico-logout">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-        </span>
-        <span class="sb-acct-label">Logout</span>
-    </a>
 </div>
 
 <!-- Global In-App Notification Center + PWA Install & Web Push Controls -->

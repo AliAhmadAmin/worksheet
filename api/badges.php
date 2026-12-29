@@ -10,6 +10,7 @@ if (session_status() === PHP_SESSION_NONE) {
 header('Content-Type: application/json; charset=utf-8');
 
 $currentUserId = (int)($_SESSION['user_id'] ?? 0);
+$sessionVersion = isset($_SESSION['session_version']) ? (int)$_SESSION['session_version'] : null;
 if (!$currentUserId) {
     http_response_code(401);
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
@@ -35,9 +36,11 @@ try {
         return $wantSet === null || isset($wantSet[$key]);
     };
 
-    // Fetch minimal user context once
+    // Fetch minimal user context once & enforce active account + session version
     $stmtU = $pdo->prepare("
         SELECT e.id, e.role, e.department_id, e.can_assign_tasks, e.can_edit_tasks, e.can_manage_hr,
+               e.is_active, e.deleted_at, COALESCE(e.can_login, 1) AS can_login,
+               COALESCE(e.session_version, 1) AS session_version,
                d.name AS department_name
         FROM employees e
         LEFT JOIN departments d ON e.department_id = d.id
@@ -45,6 +48,18 @@ try {
     ");
     $stmtU->execute([$currentUserId]);
     $u = $stmtU->fetch(PDO::FETCH_ASSOC) ?: [];
+
+    if (
+        empty($u) ||
+        (int)$u['is_active'] !== 1 ||
+        !empty($u['deleted_at']) ||
+        (int)$u['can_login'] !== 1 ||
+        ($sessionVersion !== null && (int)$u['session_version'] !== $sessionVersion)
+    ) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'code' => 'SESSION_REVOKED', 'message' => 'Session expired or access disabled']);
+        exit;
+    }
 
     $userRole = strtolower($u['role'] ?? 'employee');
     $deptName = strtolower($u['department_name'] ?? '');

@@ -1523,6 +1523,13 @@ switch ($action) {
                 exit;
             }
 
+            $mimeErr = dpValidateUploadedFileMime($file['tmp_name'], $ext);
+            if ($mimeErr !== null) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => $mimeErr]);
+                exit;
+            }
+
             $uploadDir = __DIR__ . '/../uploads/program_media';
             if (!is_dir($uploadDir)) {
                 mkdir($uploadDir, 0755, true);

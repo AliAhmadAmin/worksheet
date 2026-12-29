@@ -40,7 +40,13 @@ $stmtUser->execute([$currentUserId]);
 $user = $stmtUser->fetch() ?: [];
 
 $userRole = strtolower($user['role'] ?? '');
-$isAdmin = in_array($userRole, ['admin', 'super_admin', 'it_admin'], true) || !empty($user['can_manage_employees']) || !empty($user['can_manage_hr']);
+$isAdmin = in_array($userRole, ['admin', 'super_admin', 'it_admin', 'hr'], true) || !empty($user['can_manage_employees']) || !empty($user['can_manage_hr']);
+
+if (!$isAdmin) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Access denied: Admin, IT Support, or HR privileges required.']);
+    exit;
+}
 
 // Release PHP session lock on read/sync endpoints so background biometric sync never blocks other requests
 if (in_array($action, ['get_devices', 'get_logs', 'get_settings', 'check_sync_status', 'trigger_auto_sync'], true)) {
@@ -172,6 +178,7 @@ switch ($action) {
         ];
 
         $result = $service->recordPunch('SIMULATOR-01', $punchData);
+        dpLogSecurityAudit($pdo, (int)$currentUserId, 'zkteco_simulate_punch', 'attendance', null, "PIN={$pin}, Time={$punchData['punch_time']}");
         echo json_encode([
             'success' => true,
             'result' => $result,
@@ -312,6 +319,11 @@ switch ($action) {
             break;
         }
         $file = $_FILES['mdb_file'];
+        if (($file['size'] ?? 0) > 100 * 1024 * 1024) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'MDB file exceeds 100MB upload limit.']);
+            break;
+        }
         $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
         if ($ext !== 'mdb' && $ext !== 'accdb') {
             echo json_encode(['success' => false, 'message' => 'Invalid file extension. Only .mdb (Microsoft Access) files are supported.']);

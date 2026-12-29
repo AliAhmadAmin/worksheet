@@ -143,6 +143,42 @@ class ZKTecoAttendanceService {
     }
 
     /**
+     * Validate that an incoming ADMS request comes from an allowed office IP (if configured)
+     * and a pre-registered device serial number in production.
+     */
+    private function checkAdmsDeviceAuth(string $sn): ?array {
+        if ($sn === '' || !preg_match('/^[A-Za-z0-9_\-\.]{3,64}$/', $sn)) {
+            return ['code' => 400, 'body' => "ERROR: INVALID SN\n"];
+        }
+
+        // 1. Optional Office IP Allowlist (comma-separated IPs in .env: ZKTECO_ALLOWED_IPS=203.0.113.10,192.168.1.201)
+        $allowedIpsRaw = trim((string)(getenv('ZKTECO_ALLOWED_IPS') ?: ''));
+        if ($allowedIpsRaw !== '') {
+            $remoteIp = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+            $allowedIps = array_values(array_filter(array_map('trim', explode(',', $allowedIpsRaw))));
+            if (!empty($allowedIps) && !in_array($remoteIp, $allowedIps, true)) {
+                return ['code' => 403, 'body' => "ERROR: UNAUTHORIZED IP\n"];
+            }
+        }
+
+        // 2. Strict Device SN Allowlist: enabled by default on non-localhost live domains (override via ZKTECO_STRICT_SN=false)
+        $strictEnv = strtolower(trim((string)(getenv('ZKTECO_STRICT_SN') ?: '')));
+        $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
+        $isLocal = (strpos($host, 'localhost') === 0 || strpos($host, '127.0.0.1') === 0 || PHP_SAPI === 'cli');
+        $strictSn = ($strictEnv === 'true' || $strictEnv === '1') || ($strictEnv === '' && !$isLocal);
+
+        if ($strictSn) {
+            $chkDev = $this->pdo->prepare("SELECT id FROM zkteco_devices WHERE serial_number = ? LIMIT 1");
+            $chkDev->execute([$sn]);
+            if (!$chkDev->fetch()) {
+                return ['code' => 403, 'body' => "ERROR: UNREGISTERED DEVICE\n"];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Handle ADMS Handshake / Heartbeat (GET /iclock/cdata)
      */
     public function handleAdmsHandshake($params, $headers = []) {
@@ -150,13 +186,17 @@ class ZKTecoAttendanceService {
         $options = $params['options'] ?? '';
         $pushver = $params['pushver'] ?? '';
 
-        if (!empty($sn)) {
-            $this->updateDeviceStatus($sn, [
-                'firmware_version' => $pushver ?: null,
-                'status' => 'online',
-                'last_activity' => date('Y-m-d H:i:s')
-            ]);
+        $authErr = $this->checkAdmsDeviceAuth($sn);
+        if ($authErr !== null) {
+            http_response_code($authErr['code']);
+            return $authErr['body'];
         }
+
+        $this->updateDeviceStatus($sn, [
+            'firmware_version' => $pushver ?: null,
+            'status' => 'online',
+            'last_activity' => date('Y-m-d H:i:s')
+        ]);
 
         $settings = $this->getSettings();
         $tz = $settings['timezone_offset'];
@@ -185,12 +225,16 @@ class ZKTecoAttendanceService {
      */
     public function handleAdmsGetRequest($params) {
         $sn = trim($params['SN'] ?? ($params['sn'] ?? ''));
-        if (!empty($sn)) {
-            $this->updateDeviceStatus($sn, [
-                'status' => 'online',
-                'last_activity' => date('Y-m-d H:i:s')
-            ]);
+        $authErr = $this->checkAdmsDeviceAuth($sn);
+        if ($authErr !== null) {
+            http_response_code($authErr['code']);
+            return $authErr['body'];
         }
+
+        $this->updateDeviceStatus($sn, [
+            'status' => 'online',
+            'last_activity' => date('Y-m-d H:i:s')
+        ]);
 
         // Return OK (no pending remote commands)
         return "OK\n";
@@ -203,20 +247,10 @@ class ZKTecoAttendanceService {
         $sn = trim($params['SN'] ?? ($params['sn'] ?? ''));
         $table = strtoupper(trim($params['table'] ?? ($params['TableName'] ?? 'ATTLOG')));
 
-        // Reject anonymous/spoofed requests missing a valid device serial number
-        if ($sn === '' || !preg_match('/^[A-Za-z0-9_\-\.]{3,64}$/', $sn)) {
-            http_response_code(400);
-            return "ERROR: INVALID SN\n";
-        }
-
-        // If strict device allowlist is enabled (ZKTECO_STRICT_SN=true), only accept pre-registered devices
-        if (strtolower((string)(getenv('ZKTECO_STRICT_SN') ?: '')) === 'true') {
-            $chkDev = $this->pdo->prepare("SELECT id FROM zkteco_devices WHERE serial_number = ? LIMIT 1");
-            $chkDev->execute([$sn]);
-            if (!$chkDev->fetch()) {
-                http_response_code(403);
-                return "ERROR: UNREGISTERED DEVICE\n";
-            }
+        $authErr = $this->checkAdmsDeviceAuth($sn);
+        if ($authErr !== null) {
+            http_response_code($authErr['code']);
+            return $authErr['body'];
         }
 
         $this->updateDeviceStatus($sn, [

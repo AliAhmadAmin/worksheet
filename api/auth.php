@@ -33,10 +33,10 @@ function dpGetLoginRateState(PDO $pdo, string $key): array {
     return ['count' => 0, 'locked_until' => 0];
 }
 
-function dpRecordFailedLogin(PDO $pdo, string $key, int $prevCount): int {
+function dpRecordFailedLogin(PDO $pdo, string $key, int $prevCount, int $maxAttempts = 5): int {
     $nextCount = $prevCount + 1;
     $lockedUntil = 0;
-    if ($nextCount >= 5) {
+    if ($nextCount >= $maxAttempts) {
         $lockedUntil = time() + (15 * 60); // 15-minute lockout
         $nextCount = 0;
     }
@@ -73,27 +73,31 @@ switch ($action) {
             exit;
         }
 
-        // DB-backed brute-force rate limit (works even when attacker ignores cookies)
-        $clientIp = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1')))[0]);
-        $rateLimitKey = hash('sha256', $clientIp . '|' . strtolower($email));
+        // DB-backed brute-force rate limit using unspoofable REMOTE_ADDR + secondary email-wide bucket
+        $clientIp = trim((string)($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'));
+        $emailLower = strtolower($email);
+        $rateLimitKey = hash('sha256', $clientIp . '|' . $emailLower);
+        $emailRateKey = hash('sha256', 'email|' . $emailLower);
         $attempts = dpGetLoginRateState($pdo, $rateLimitKey);
+        $emailAttempts = dpGetLoginRateState($pdo, $emailRateKey);
+        $activeLockedUntil = max($attempts['locked_until'], $emailAttempts['locked_until']);
 
-        if ($attempts['locked_until'] > time()) {
-            $retryAfter = max(1, $attempts['locked_until'] - time());
+        if ($activeLockedUntil > time()) {
+            $retryAfter = max(1, $activeLockedUntil - time());
             $remaining = (int)ceil($retryAfter / 60);
             http_response_code(429);
             echo json_encode([
                 'success' => false,
                 'locked' => true,
                 'retry_after' => $retryAfter,
-                'locked_until' => $attempts['locked_until'],
+                'locked_until' => $activeLockedUntil,
                 'message' => "Too many failed login attempts. Please wait {$remaining} minute(s) before trying again."
             ]);
             exit;
         }
 
         $stmt = $pdo->prepare("
-            SELECT e.*, d.name as department_name, t.name as team_name 
+            SELECT e.*, COALESCE(e.session_version, 1) as session_version, d.name as department_name, t.name as team_name 
             FROM employees e 
             LEFT JOIN departments d ON e.department_id = d.id 
             LEFT JOIN teams t ON e.team_id = t.id 
@@ -107,7 +111,9 @@ switch ($action) {
         $isValid = ($user && !empty($user['password_hash']) && password_verify($password, $user['password_hash']));
 
         if (!$isValid) {
-            $newLockedUntil = dpRecordFailedLogin($pdo, $rateLimitKey, $attempts['count']);
+            $ipLockedUntil = dpRecordFailedLogin($pdo, $rateLimitKey, $attempts['count'], 5);
+            $emailLockedUntil = dpRecordFailedLogin($pdo, $emailRateKey, $emailAttempts['count'], 10);
+            $newLockedUntil = max($ipLockedUntil, $emailLockedUntil);
             if ($newLockedUntil > time()) {
                 dpLogSecurityAudit($pdo, null, 'login_locked', 'auth', null, "Email={$email}");
                 $retryAfter = max(1, $newLockedUntil - time());
@@ -135,6 +141,7 @@ switch ($action) {
 
         // Reset rate-limiting on success
         dpClearFailedLogin($pdo, $rateLimitKey);
+        dpClearFailedLogin($pdo, $emailRateKey);
 
         // Regenerate Session ID to prevent Session Fixation Attacks
         session_regenerate_id(true);
@@ -142,12 +149,14 @@ switch ($action) {
         // Reset any stale portal state from previous sessions
         unset($_SESSION['active_portal']);
 
-        // Login success - populate session
+        // Login success - populate session + session_version + fresh CSRF token
         $_SESSION['user_id'] = $user['id'];
         $_SESSION['user_name'] = $user['name'];
         $_SESSION['role'] = $user['role'];
         $_SESSION['email'] = $user['email'];
         $_SESSION['department_id'] = $user['department_id'] ?? 0;
+        $_SESSION['session_version'] = (int)($user['session_version'] ?? 1);
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
         $userRole = strtolower($user['role'] ?? '');
         $deptLower = strtolower($user['department_name'] ?? '');
@@ -194,7 +203,7 @@ switch ($action) {
         }
 
         $stmt = $pdo->prepare("
-            SELECT e.*, d.name as department_name, t.name as team_name 
+            SELECT e.*, COALESCE(e.session_version, 1) as session_version, d.name as department_name, t.name as team_name 
             FROM employees e 
             LEFT JOIN departments d ON e.department_id = d.id 
             LEFT JOIN teams t ON e.team_id = t.id 
@@ -203,7 +212,11 @@ switch ($action) {
         $stmt->execute([$userId]);
         $user = $stmt->fetch();
 
-        if ($user) {
+        $sessVer = isset($_SESSION['session_version']) ? (int)$_SESSION['session_version'] : null;
+        if ($user && ($sessVer === null || (int)$user['session_version'] === $sessVer)) {
+            if ($sessVer === null) {
+                $_SESSION['session_version'] = (int)$user['session_version'];
+            }
             unset($user['password_hash']);
             echo json_encode(['success' => true, 'logged_in' => true, 'user' => $user]);
         } else {

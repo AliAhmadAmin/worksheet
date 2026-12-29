@@ -33,8 +33,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     exit;
 }
 
-// Verify configured webhook secret token if set in DB settings or .env
+// Verify configured webhook secret token (fail closed on live domains if unset)
 $expectedSecret = trim((string)($settings['webhook_token'] ?? (getenv('ORBITSEND_WEBHOOK_SECRET') ?: (getenv('WAPILOGIC_WEBHOOK_SECRET') ?: ''))));
+$whHost = strtolower((string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
+$whIsLocal = (strpos($whHost, 'localhost') === 0 || strpos($whHost, '127.0.0.1') === 0 || PHP_SAPI === 'cli');
+if ($expectedSecret === '' && !$whIsLocal) {
+    http_response_code(503);
+    echo json_encode(['success' => false, 'message' => 'Webhook secret is not configured.']);
+    exit;
+}
 if ($expectedSecret !== '') {
     $providedSecret = trim((string)(
         $_SERVER['HTTP_X_WEBHOOK_SECRET']
