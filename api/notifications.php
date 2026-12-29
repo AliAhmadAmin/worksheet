@@ -6,6 +6,8 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 header('Content-Type: application/json');
+require_once __DIR__ . '/../includes/api_auth.php';
+dpVerifySameOrigin();
 
 $currentUserId = (int)($_SESSION['user_id'] ?? 0);
 if (!$currentUserId) {

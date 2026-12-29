@@ -9,6 +9,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 header('Content-Type: application/json');
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/api_auth.php';
 require_once __DIR__ . '/../includes/HodWhatsAppService.php';
 
 $pdo = getDbConnection();
@@ -22,32 +23,31 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $action = $data['action'] ?? $action;
 }
 
-$currentUserId = (int)($_SESSION['user_id'] ?? ($data['user_id'] ?? 1));
+// Handle Incoming Webhook (public access strictly authenticated by configured webhook_token)
+if ($action === 'webhook' || !empty($_GET['webhook'])) {
+    $hodId = (int)($_GET['hod_id'] ?? ($data['hod_id'] ?? 0));
+    $token = trim($_GET['token'] ?? ($data['token'] ?? ($_SERVER['HTTP_X_WEBHOOK_SECRET'] ?? '')));
+
+    $settings = $hodId > 0 ? $service->getSettings($hodId) : [];
+    $expectedToken = trim((string)($settings['webhook_token'] ?? ''));
+    if ($expectedToken === '' || !hash_equals($expectedToken, $token)) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'Invalid or unconfigured webhook token.']);
+        exit;
+    }
+
+    echo json_encode(['success' => true, 'message' => 'Webhook received']);
+    exit;
+}
+
+$dpAuthUser = dpRequireApiAuth($pdo);
+$currentUserId = (int)$dpAuthUser['id'];
 $stmtUser = $pdo->prepare("SELECT * FROM employees WHERE id = ?");
 $stmtUser->execute([$currentUserId]);
 $currentUser = $stmtUser->fetch(PDO::FETCH_ASSOC) ?: [];
 
 $role = $currentUser['role'] ?? ($_SESSION['role'] ?? 'employee');
 $isHodOrAdmin = in_array($role, ['super_admin', 'admin', 'hod']) || !empty($currentUser['can_assign_tasks']);
-
-// Handle Incoming Webhook (public access authenticated by token or hod_id)
-if ($action === 'webhook' || !empty($_GET['webhook'])) {
-    $hodId = (int)($_GET['hod_id'] ?? ($data['hod_id'] ?? 1));
-    $token = trim($_GET['token'] ?? ($data['token'] ?? ''));
-
-    $settings = $service->getSettings($hodId);
-    if (!empty($settings['webhook_token']) && $settings['webhook_token'] !== $token) {
-        http_response_code(403);
-        echo json_encode(['success' => false, 'message' => 'Invalid webhook token.']);
-        exit;
-    }
-
-    // Process incoming webhook payload
-    $payload = !empty($data) ? $data : (json_decode(file_get_contents('php://input'), true) ?: []);
-    // Future expansion for 2-way WhatsApp task conversation
-    echo json_encode(['success' => true, 'message' => 'Webhook received']);
-    exit;
-}
 
 // Protected actions require HOD or Admin permissions
 if (!$isHodOrAdmin) {

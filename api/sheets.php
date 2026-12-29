@@ -10,9 +10,11 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 header('Content-Type: application/json');
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/api_auth.php';
 require_once __DIR__ . '/../includes/shift_late_helper.php';
 
 $pdo = getDbConnection();
+$dpAuthUser = dpRequireApiAuth($pdo);
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 
 $data = [];

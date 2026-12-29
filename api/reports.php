@@ -10,14 +10,16 @@ if (!headers_sent()) {
     header('Content-Type: application/json');
 }
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/api_auth.php';
 
 $pdo = getDbConnection();
+$dpAuthUser = dpRequireApiAuth($pdo);
 $action = $_GET['action'] ?? 'matrix';
 
 $startDate = $_GET['start_date'] ?? date('Y-m-d', strtotime('-7 days'));
 $endDate = $_GET['end_date'] ?? date('Y-m-d');
 
-$currentUserId = $_SESSION['user_id'] ?? 0;
+$currentUserId = (int)$dpAuthUser['id'];
 $sessionRole = $_SESSION['role'] ?? 'employee';
 if (session_status() === PHP_SESSION_ACTIVE) {
     session_write_close();

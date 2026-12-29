@@ -9044,6 +9044,83 @@ tr.att-row-selected td {
     background: rgba(0, 179, 0, 0.15);
 }
 
+/* Inline Password Generator & Live 4-Segment Strength Meter */
+.pwd-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.pwd-label-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.pwd-inline-link {
+    padding: 0 4px;
+    margin: 0;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--primary);
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+.pwd-inline-link:hover {
+    background: rgba(0, 179, 0, 0.1);
+    color: #008a00;
+}
+.pwd-copy-link {
+    color: #2563eb;
+}
+.pwd-copy-link:hover {
+    background: rgba(37, 99, 235, 0.1);
+    color: #1d4ed8;
+}
+
+.pwd-strength-wrap {
+    margin-top: 2px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.pwd-strength-bars {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    flex: 1;
+}
+
+.pwd-strength-bar {
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.25);
+    transition: background 0.2s ease;
+}
+
+.pwd-strength-lbl {
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    min-width: 44px;
+    text-align: right;
+}
+
+.pwd-lvl-1 .pwd-strength-bar:nth-child(-n+1) { background: #ef4444; }
+.pwd-lvl-1 .pwd-strength-lbl { color: #dc2626; }
+.pwd-lvl-2 .pwd-strength-bar:nth-child(-n+2) { background: #f59e0b; }
+.pwd-lvl-2 .pwd-strength-lbl { color: #d97706; }
+.pwd-lvl-3 .pwd-strength-bar:nth-child(-n+3) { background: #3b82f6; }
+.pwd-lvl-3 .pwd-strength-lbl { color: #2563eb; }
+.pwd-lvl-4 .pwd-strength-bar:nth-child(-n+4) { background: #00b300; }
+.pwd-lvl-4 .pwd-strength-lbl { color: #008a00; }
+
 @media (max-width: 680px) {
     .lc-form-grid-3,
     .lc-form-grid-2,

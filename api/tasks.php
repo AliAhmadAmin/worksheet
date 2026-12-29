@@ -7,10 +7,12 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 header('Content-Type: application/json');
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/api_auth.php';
 require_once __DIR__ . '/../includes/notifications_helper.php';
 require_once __DIR__ . '/../includes/HodWhatsAppService.php';
 
 $pdo = getDbConnection();
+$dpAuthUser = dpRequireApiAuth($pdo);
 
 function parseTaskStartDateTime($raw, $fallbackNow = true) {
     $raw = trim((string)$raw);

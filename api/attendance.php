@@ -8,9 +8,11 @@ if (session_status() === PHP_SESSION_NONE) {
 ob_start();
 header('Content-Type: application/json');
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/api_auth.php';
 require_once __DIR__ . '/../includes/shift_late_helper.php';
 
 $pdo = getDbConnection();
+$dpAuthUser = dpRequireApiAuth($pdo);
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
@@ -19,7 +21,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $action = $data['action'] ?? $action;
 }
 
-$currentUserId = $_SESSION['user_id'] ?? ($data['employee_id'] ?? 1);
+$currentUserId = (int)$dpAuthUser['id'];
 $stmtUserCheck = $pdo->prepare("SELECT * FROM employees WHERE id = ?");
 $stmtUserCheck->execute([$currentUserId]);
 $currentUserObj = $stmtUserCheck->fetch() ?: [];

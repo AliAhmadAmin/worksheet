@@ -2058,9 +2058,13 @@ function openMyProfileModal() {
     if (deptTeamEl) deptTeamEl.value = `${user.department_name || 'General'} • ${user.team_name || 'Unassigned'}`;
 
     const newPwd = document.getElementById('my-profile-new-password');
-    const confPwd = document.getElementById('my-profile-confirm-password');
-    if (newPwd) newPwd.value = '';
-    if (confPwd) confPwd.value = '';
+    if (newPwd) {
+        newPwd.value = '';
+        newPwd.type = 'password';
+        const eyeBtn = newPwd.parentElement?.querySelector('.btn-eye-toggle');
+        if (eyeBtn) eyeBtn.innerHTML = DP_EYE_SHOW_SVG;
+    }
+    updatePasswordStrengthUI('my-profile-new-password', 'my-profile-pwd-strength');
 
     const hiddenBase64 = document.getElementById('my-profile-avatar-base64');
     const avatarAction = document.getElementById('my-profile-avatar-action');
@@ -2189,21 +2193,17 @@ async function handleMyProfileSubmit(e) {
     const designation = document.getElementById('my-profile-designation')?.value.trim();
     const avatar = document.getElementById('my-profile-avatar-base64')?.value || '';
     const avatarAction = document.getElementById('my-profile-avatar-action')?.value || 'keep';
-    const newPassword = document.getElementById('my-profile-new-password')?.value.trim();
-    const confirmPassword = document.getElementById('my-profile-confirm-password')?.value.trim();
+    const newPassword = document.getElementById('my-profile-new-password')?.value.trim() || '';
 
     if (!name || !email) {
         showToast("Full name and email address are required.", "error");
         return;
     }
 
-    if (newPassword || confirmPassword) {
-        if (newPassword !== confirmPassword) {
-            showToast("Passwords do not match! Please check your new password.", "error");
-            return;
-        }
-        if (newPassword.length < 6) {
-            showToast("Password must be at least 6 characters.", "error");
+    if (newPassword) {
+        if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+            showToast("Password must be at least 8 characters with letters and numbers (or click Generate).", "error");
+            document.getElementById('my-profile-new-password')?.focus();
             return;
         }
     }
@@ -2728,3 +2728,181 @@ window.finishDateTransition = function(targetEl) {
         if (listEl) listEl.scrollTop = 0;
     });
 })();
+
+// ============================================================================
+// GLOBAL PASSWORD AUTO-GENERATOR, COPY & LIVE STRENGTH METER (ALL PAGES)
+// ============================================================================
+const DP_EYE_SHOW_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+const DP_EYE_HIDE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
+function togglePasswordInputVisibility(inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    if (input.type === 'password') {
+        input.type = 'text';
+        if (btn) btn.innerHTML = DP_EYE_HIDE_SVG;
+    } else {
+        input.type = 'password';
+        if (btn) btn.innerHTML = DP_EYE_SHOW_SVG;
+    }
+}
+window.togglePasswordInputVisibility = togglePasswordInputVisibility;
+
+function evaluatePasswordStrength(pwd) {
+    if (!pwd) return { level: 0, label: '' };
+    const hasLetter = /[A-Za-z]/.test(pwd);
+    const hasUpper = /[A-Z]/.test(pwd);
+    const hasLower = /[a-z]/.test(pwd);
+    const hasNum = /[0-9]/.test(pwd);
+    const hasSym = /[^A-Za-z0-9]/.test(pwd);
+
+    if (pwd.length < 8 || !hasLetter || !hasNum) {
+        return { level: 1, label: 'Weak' };
+    }
+    if ((pwd.length >= 10 && hasUpper && hasLower && hasNum && hasSym) || (pwd.length >= 12 && hasUpper && hasLower && hasNum)) {
+        return { level: 4, label: 'Strong' };
+    }
+    if (hasUpper && hasLower && hasNum) {
+        return { level: 3, label: 'Good' };
+    }
+    return { level: 2, label: 'Fair' };
+}
+
+function updatePasswordStrengthUI(inputId, meterId) {
+    const inp = document.getElementById(inputId);
+    const meter = document.getElementById(meterId);
+    const copyBtn = document.getElementById(`${inputId}-copy-btn`);
+    const val = inp ? inp.value : '';
+
+    if (copyBtn) copyBtn.style.display = val.length > 0 ? 'inline-block' : 'none';
+    if (!meter) return;
+
+    if (!val) {
+        meter.style.display = 'none';
+        meter.innerHTML = '';
+        meter.className = 'pwd-strength-wrap';
+        return;
+    }
+
+    const { level, label } = evaluatePasswordStrength(val);
+    meter.style.display = 'flex';
+    meter.className = `pwd-strength-wrap pwd-lvl-${level}`;
+    meter.innerHTML = `
+        <div class="pwd-strength-bars">
+            <span class="pwd-strength-bar"></span>
+            <span class="pwd-strength-bar"></span>
+            <span class="pwd-strength-bar"></span>
+            <span class="pwd-strength-bar"></span>
+        </div>
+        <span class="pwd-strength-lbl">${label}</span>
+    `;
+}
+window.updatePasswordStrengthUI = updatePasswordStrengthUI;
+
+function updateMyProfilePwdMatch() {
+    const p1 = document.getElementById('my-profile-new-password')?.value || '';
+    const p2 = document.getElementById('my-profile-confirm-password')?.value || '';
+    const matchEl = document.getElementById('my-profile-pwd-match');
+    if (!matchEl) return;
+
+    if (!p1 && !p2) {
+        matchEl.style.display = 'none';
+        matchEl.textContent = '';
+        return;
+    }
+    if (!p2) {
+        matchEl.style.display = 'none';
+        return;
+    }
+    matchEl.style.display = 'block';
+    if (p1 === p2) {
+        matchEl.style.color = '#008a00';
+        matchEl.textContent = '✓ Passwords match';
+    } else {
+        matchEl.style.color = '#dc2626';
+        matchEl.textContent = '✕ Passwords do not match';
+    }
+}
+window.updateMyProfilePwdMatch = updateMyProfilePwdMatch;
+
+function autoGenerateEmployeePassword(inputId, meterId, confirmInputId) {
+    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const lower = 'abcdefghijkmnpqrstuvwxyz';
+    const digits = '23456789';
+    const syms = '@#$%&*!';
+    const all = upper + lower + digits + syms;
+
+    const randInt = (max) => {
+        if (window.crypto && window.crypto.getRandomValues) {
+            const arr = new Uint32Array(1);
+            window.crypto.getRandomValues(arr);
+            return arr[0] % max;
+        }
+        return Math.floor(Math.random() * max);
+    };
+
+    const chars = [
+        upper[randInt(upper.length)],
+        upper[randInt(upper.length)],
+        lower[randInt(lower.length)],
+        lower[randInt(lower.length)],
+        digits[randInt(digits.length)],
+        digits[randInt(digits.length)],
+        syms[randInt(syms.length)]
+    ];
+    while (chars.length < 12) {
+        chars.push(all[randInt(all.length)]);
+    }
+    for (let i = chars.length - 1; i > 0; i--) {
+        const j = randInt(i + 1);
+        [chars[i], chars[j]] = [chars[j], chars[i]];
+    }
+    const generated = chars.join('');
+
+    const revealField = (el) => {
+        if (!el) return;
+        el.value = generated;
+        if (el.type === 'password') {
+            el.type = 'text';
+            const eyeBtn = el.parentElement?.querySelector('.btn-eye-toggle');
+            if (eyeBtn) eyeBtn.innerHTML = DP_EYE_HIDE_SVG;
+        }
+    };
+
+    const inp = document.getElementById(inputId);
+    revealField(inp);
+    if (confirmInputId) {
+        revealField(document.getElementById(confirmInputId));
+    }
+    if (inp) inp.focus();
+    updatePasswordStrengthUI(inputId, meterId);
+    showToast('Strong password generated — click Copy to save.', 'success');
+}
+window.autoGenerateEmployeePassword = autoGenerateEmployeePassword;
+
+function copyEmployeePassword(inputId, btnEl) {
+    const inp = document.getElementById(inputId);
+    const val = inp ? inp.value : '';
+    if (!val) return;
+    const markCopied = () => {
+        showToast('Password copied to clipboard.', 'success');
+        const targetBtn = btnEl || document.getElementById(`${inputId}-copy-btn`);
+        if (targetBtn) {
+            const orig = targetBtn.textContent;
+            targetBtn.textContent = '✓ Copied';
+            setTimeout(() => { targetBtn.textContent = orig; }, 1800);
+        }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(val).then(markCopied).catch(() => {
+            inp.select();
+            document.execCommand('copy');
+            markCopied();
+        });
+    } else {
+        inp.select();
+        document.execCommand('copy');
+        markCopied();
+    }
+}
+window.copyEmployeePassword = copyEmployeePassword;

@@ -8,6 +8,19 @@ require_once __DIR__ . '/config/database.php';
 
 $pdo = getDbConnection();
 
+// Require an authenticated, active session before rendering any employee's printable sheet
+if (empty($_SESSION['user_id'])) {
+    header('Location: login.php');
+    exit;
+}
+$stmtPrintAuth = $pdo->prepare("SELECT id, is_active, deleted_at, COALESCE(can_login, 1) as can_login FROM employees WHERE id = ? LIMIT 1");
+$stmtPrintAuth->execute([(int)$_SESSION['user_id']]);
+$printAuthRow = $stmtPrintAuth->fetch(PDO::FETCH_ASSOC);
+if (!$printAuthRow || (int)$printAuthRow['is_active'] !== 1 || !empty($printAuthRow['deleted_at']) || (int)$printAuthRow['can_login'] !== 1) {
+    header('Location: login.php');
+    exit;
+}
+
 // Parse date (supports POST or GET)
 $date = $_REQUEST['date'] ?? date('Y-m-d');
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
@@ -42,34 +55,45 @@ if (empty($requestedEmpIds)) {
     die("No employees specified for printing.");
 }
 
-// Session user & permissions
+// Session user & live DB role/permissions (never trust stale session values alone)
 $sessionUserId = (int)($_SESSION['user_id'] ?? 0);
-$sessionUserRole = strtolower($_SESSION['role'] ?? 'employee');
-$sessionUserDeptId = (int)($_SESSION['department_id'] ?? 0);
-
+$sessionUserRole = 'employee';
+$sessionUserDeptId = 0;
 $canPrintUnverified = false;
+$canInspectSheets = false;
+$canManageHrPrint = false;
+
 if ($sessionUserId > 0) {
     try {
-        $uStmt = $pdo->prepare("SELECT can_print_unverified_sheets, department_id FROM employees WHERE id = ?");
+        $uStmt = $pdo->prepare("
+            SELECT role, department_id, can_print_unverified_sheets, can_inspect_sheets, can_manage_hr
+            FROM employees WHERE id = ? LIMIT 1
+        ");
         $uStmt->execute([$sessionUserId]);
         $uRow = $uStmt->fetch(PDO::FETCH_ASSOC);
         if ($uRow) {
+            $sessionUserRole = strtolower($uRow['role'] ?? 'employee');
+            $sessionUserDeptId = (int)($uRow['department_id'] ?? 0);
             $canPrintUnverified = !empty($uRow['can_print_unverified_sheets']);
-            if (!$sessionUserDeptId && !empty($uRow['department_id'])) {
-                $sessionUserDeptId = (int)$uRow['department_id'];
-            }
+            $canInspectSheets = !empty($uRow['can_inspect_sheets']);
+            $canManageHrPrint = !empty($uRow['can_manage_hr']);
         }
     } catch (Exception $e) {}
 }
 
-$isGlobalAdminPrint = in_array($sessionUserRole, ['super_admin', 'admin', 'hr']);
-$isHodPrint = ($sessionUserRole === 'hod');
-$isPrivilegedUser = in_array($sessionUserRole, ['super_admin', 'admin', 'hod']) || $canPrintUnverified;
+$isGlobalAdminPrint = in_array($sessionUserRole, ['super_admin', 'admin', 'hr'], true) || $canManageHrPrint;
+$isHodPrint = in_array($sessionUserRole, ['hod', 'deputy_hod'], true);
+$isDeptInspectorPrint = $isHodPrint || $canInspectSheets;
+$isPrivilegedUser = in_array($sessionUserRole, ['super_admin', 'admin', 'hod'], true) || $canPrintUnverified;
 
-// Enforce HOD department scope in bulk mode
+// Preload managed department IDs for HODs / department inspectors (enforced for BOTH single & bulk requests!)
 $managedDeptIdsPrint = [];
-if ($isBulkRequest && $isHodPrint && !$isGlobalAdminPrint && function_exists('getHodManagedDepartmentIds')) {
-    $managedDeptIdsPrint = getHodManagedDepartmentIds($pdo, $sessionUserId, $sessionUserDeptId);
+if ($isDeptInspectorPrint && !$isGlobalAdminPrint) {
+    if (function_exists('getHodManagedDepartmentIds')) {
+        $managedDeptIdsPrint = getHodManagedDepartmentIds($pdo, $sessionUserId, $sessionUserDeptId);
+    } elseif ($sessionUserDeptId > 0) {
+        $managedDeptIdsPrint = [$sessionUserDeptId];
+    }
 }
 
 // Prepared statements reused across all selected employees
@@ -110,9 +134,24 @@ foreach ($requestedEmpIds as $targetEmpId) {
     $empRow = $empStmt->fetch(PDO::FETCH_ASSOC);
     if (!$empRow) continue;
 
-    // Enforce department scope for HOD in bulk mode
-    if ($isBulkRequest && $isHodPrint && !$isGlobalAdminPrint && !empty($managedDeptIdsPrint)) {
-        if (!in_array((int)($empRow['department_id'] ?? 0), $managedDeptIdsPrint, true)) {
+    // Strict IDOR protection for BOTH single & bulk print requests:
+    // - Super Admin / HR: any employee
+    // - HOD / Inspector: own sheet or managed department(s) only
+    // - Regular staff: strictly own sheet only
+    if (!$isGlobalAdminPrint && (int)$targetEmpId !== $sessionUserId) {
+        if ($isDeptInspectorPrint) {
+            if (empty($managedDeptIdsPrint) || !in_array((int)($empRow['department_id'] ?? 0), $managedDeptIdsPrint, true)) {
+                if (!$isBulkRequest) {
+                    http_response_code(403);
+                    die('Access denied: You are not authorized to print sheets outside your department.');
+                }
+                continue;
+            }
+        } else {
+            if (!$isBulkRequest) {
+                http_response_code(403);
+                die('Access denied: You can only print your own daily worksheet.');
+            }
             continue;
         }
     }

@@ -12,10 +12,12 @@ ini_set('memory_limit', '512M');
 header('Content-Type: application/json');
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/api_auth.php';
 require_once __DIR__ . '/../includes/ZKTecoAttendanceService.php';
 require_once __DIR__ . '/../includes/ZKTecoMdbService.php';
 
 $pdo = getDbConnection();
+$dpAuthUser = dpRequireApiAuth($pdo);
 $service = new ZKTecoAttendanceService($pdo);
 $mdbService = new ZKTecoMdbService($pdo);
 

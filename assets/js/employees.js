@@ -1799,18 +1799,7 @@ function toggleLoginCredentialsSection(prefix, isEnabled) {
 }
 
 // Global Password Visibility Toggle
-function togglePasswordInputVisibility(inputId, btn) {
-    const input = document.getElementById(inputId);
-    if (!input) return;
-    if (input.type === 'password') {
-        input.type = 'text';
-        if (btn) btn.innerHTML = '🙈';
-    } else {
-        input.type = 'password';
-        if (btn) btn.innerHTML = '👁️';
-    }
-}
-window.togglePasswordInputVisibility = togglePasswordInputVisibility;
+// Password visibility toggle is defined globally in app.js (togglePasswordInputVisibility)
 
 
 // ==========================================
@@ -2096,11 +2085,12 @@ function openAddEmployeeModal() {
 
     const addPwdInput = document.getElementById('add-emp-password');
     if (addPwdInput) {
-        addPwdInput.value = 'DiscoverPakistan123';
+        addPwdInput.value = '';
         addPwdInput.type = 'password';
     }
+    updatePasswordStrengthUI('add-emp-password', 'add-emp-pwd-strength');
     const addEyeBtn = document.querySelector("#add-employee-modal .btn-eye-toggle");
-    if (addEyeBtn) addEyeBtn.innerHTML = '👁️';
+    if (addEyeBtn && typeof DP_EYE_SHOW_SVG !== 'undefined') addEyeBtn.innerHTML = DP_EYE_SHOW_SVG;
 
     const desigInput = document.getElementById('add-emp-designation');
     if (desigInput) desigInput.value = '';
@@ -2167,7 +2157,7 @@ async function handleAddEmployeeSubmit(e) {
     const canLogin = document.getElementById('add-emp-can-login')?.checked ? 1 : 0;
     const requiresWorksheet = canLogin ? (document.getElementById('add-emp-requires-worksheet')?.checked ? 1 : 0) : 0;
     const email = document.getElementById('add-emp-email')?.value.trim();
-    const password = document.getElementById('add-emp-password')?.value.trim() || 'DiscoverPakistan123';
+    const password = document.getElementById('add-emp-password')?.value.trim() || '';
     let role = document.getElementById('add-emp-role')?.value || 'employee';
     const designation = document.getElementById('add-emp-designation')?.value.trim() || '';
     let deptId = document.getElementById('add-emp-dept')?.value;
@@ -2210,6 +2200,14 @@ async function handleAddEmployeeSubmit(e) {
     if (canLogin && !email) {
         showToast("Official email address is required when portal login access is enabled.", "error");
         return;
+    }
+
+    if (canLogin) {
+        if (!password || password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+            showToast("Password must be at least 8 characters with letters and numbers (or click Generate).", "error");
+            document.getElementById('add-emp-password')?.focus();
+            return;
+        }
     }
 
     try {
@@ -2522,6 +2520,13 @@ function openEditEmployeeModal(empId) {
         lcBtn.style.display = canOpenLifecycle ? 'inline-flex' : 'none';
     }
 
+    const editPwdEl = document.getElementById('edit-emp-password');
+    if (editPwdEl) {
+        editPwdEl.value = '';
+        editPwdEl.type = 'password';
+    }
+    updatePasswordStrengthUI('edit-emp-password', 'edit-emp-pwd-strength');
+
     openModal('edit-employee-modal');
 }
 
@@ -2576,6 +2581,13 @@ async function handleEditEmployeeSubmit(e) {
 
     if (canLogin && !email) {
         showToast("Official email address is required when portal login access is enabled.", "error");
+        return;
+    }
+
+    const editNewPwdVal = document.getElementById('edit-emp-password')?.value.trim() || '';
+    if (editNewPwdVal && (editNewPwdVal.length < 8 || !/[A-Za-z]/.test(editNewPwdVal) || !/[0-9]/.test(editNewPwdVal))) {
+        showToast("New password must be at least 8 characters with letters and numbers (or click Generate).", "error");
+        document.getElementById('edit-emp-password')?.focus();
         return;
     }
 
@@ -2668,6 +2680,7 @@ function openPasswordModal(empId) {
     document.getElementById('pwd-emp-id').value = empId;
     document.getElementById('pwd-emp-name-label').textContent = empName;
     document.getElementById('pwd-new-password').value = '';
+    updatePasswordStrengthUI('pwd-new-password', 'pwd-modal-strength');
     openModal('password-modal');
 }
 
@@ -2679,6 +2692,11 @@ async function handlePasswordSubmit(e) {
 
     if (!id || !password) {
         showToast("Please enter a new password.", "error");
+        return;
+    }
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+        showToast("Password must be at least 8 characters with letters and numbers (or click Generate).", "error");
+        document.getElementById('pwd-new-password')?.focus();
         return;
     }
 

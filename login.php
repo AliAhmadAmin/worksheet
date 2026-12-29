@@ -329,6 +329,81 @@ if (!empty($_SESSION['user_id'])) {
             font-size: 12px;
             color: var(--login-text-muted);
         }
+
+        .login-lockout-panel {
+            display: none;
+            text-align: center;
+            padding: 18px 14px 8px;
+        }
+        .login-lockout-icon {
+            width: 54px;
+            height: 54px;
+            margin: 0 auto 14px;
+            border-radius: 50%;
+            background: rgba(239, 68, 68, 0.12);
+            border: 1.5px solid rgba(239, 68, 68, 0.28);
+            color: #dc2626;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .login-lockout-title {
+            margin: 0 0 6px;
+            font-size: 17px;
+            font-weight: 800;
+            color: var(--login-text);
+        }
+        .login-lockout-sub {
+            margin: 0 0 18px;
+            font-size: 13px;
+            color: var(--login-text-muted);
+            line-height: 1.45;
+        }
+        .login-lockout-timer {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 132px;
+            padding: 10px 22px;
+            border-radius: 12px;
+            background: rgba(239, 68, 68, 0.08);
+            border: 1px solid rgba(239, 68, 68, 0.24);
+            color: #dc2626;
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            font-variant-numeric: tabular-nums;
+        }
+        .login-lockout-bar-wrap {
+            width: 100%;
+            height: 5px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.2);
+            overflow: hidden;
+            margin: 18px 0 14px;
+        }
+        .login-lockout-bar {
+            height: 100%;
+            width: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #ef4444, #f97316);
+            transition: width 0.8s linear;
+        }
+        .login-lockout-switch {
+            background: transparent;
+            border: none;
+            color: var(--login-text-muted);
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 6px;
+            transition: color 0.15s, background 0.15s;
+        }
+        .login-lockout-switch:hover {
+            color: var(--login-text);
+            background: rgba(148, 163, 184, 0.12);
+        }
     </style>
 </head>
 <body class="login-page-body" data-theme="dark">
@@ -353,6 +428,20 @@ if (!empty($_SESSION['user_id'])) {
             <div id="login-alert-box" class="login-alert">
                 <span id="login-alert-icon">⚠️</span>
                 <span id="login-alert-msg">Error message</span>
+            </div>
+
+            <!-- Security Lockout Countdown View -->
+            <div id="login-lockout-panel" class="login-lockout-panel">
+                <div class="login-lockout-icon">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </div>
+                <h2 class="login-lockout-title">Temporarily Locked</h2>
+                <p class="login-lockout-sub">Too many failed sign-in attempts.<br>Please wait before trying again.</p>
+                <div id="login-lockout-timer" class="login-lockout-timer">15:00</div>
+                <div class="login-lockout-bar-wrap">
+                    <div id="login-lockout-bar" class="login-lockout-bar"></div>
+                </div>
+                <button type="button" class="login-lockout-switch" onclick="switchLoginAccountFromLockout()">Use a different email</button>
             </div>
 
             <form id="dedicated-login-form" onsubmit="handleDedicatedLogin(event)">
@@ -391,10 +480,6 @@ if (!empty($_SESSION['user_id'])) {
                     <span id="btn-submit-text">Sign In to Dashboard</span>
                 </button>
             </form>
-
-            <div class="login-footer-text">
-                🌟 Discover Pakistan UHD TV • Teamwork & Excellence
-            </div>
         </div>
     </div>
 
@@ -414,7 +499,88 @@ if (!empty($_SESSION['user_id'])) {
             });
         }
 
-        // Pre-fill Remembered Email
+        // Pre-fill Remembered Email & Restore Active Lockout Countdown if present
+        let _lockoutTimerId = null;
+
+        function formatLockoutMMSS(secs) {
+            const s = Math.max(0, Math.ceil(secs));
+            const mins = Math.floor(s / 60);
+            const rem = s % 60;
+            return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+        }
+
+        function startLoginLockoutCountdown(retryAfterSecs, lockedEmail, totalSecsOpt) {
+            const formEl = document.getElementById('dedicated-login-form');
+            const panelEl = document.getElementById('login-lockout-panel');
+            const timerEl = document.getElementById('login-lockout-timer');
+            const barEl = document.getElementById('login-lockout-bar');
+            const subEl = document.querySelector('.login-subtitle');
+
+            hideAlert();
+            if (formEl) formEl.style.display = 'none';
+            if (subEl) subEl.style.display = 'none';
+            if (panelEl) panelEl.style.display = 'block';
+
+            const totalSecs = Math.max(1, totalSecsOpt || retryAfterSecs || 900);
+            const untilMs = Date.now() + (Math.max(1, retryAfterSecs) * 1000);
+            try {
+                localStorage.setItem('dp_login_lockout', JSON.stringify({
+                    until: untilMs,
+                    total: totalSecs,
+                    email: (lockedEmail || '').toLowerCase()
+                }));
+            } catch (e) {}
+
+            if (_lockoutTimerId) clearInterval(_lockoutTimerId);
+
+            const tick = () => {
+                const remSecs = Math.ceil((untilMs - Date.now()) / 1000);
+                if (remSecs <= 0) {
+                    endLoginLockoutView(true);
+                    return;
+                }
+                if (timerEl) timerEl.textContent = formatLockoutMMSS(remSecs);
+                if (barEl) {
+                    const pct = Math.max(0, Math.min(100, (remSecs / totalSecs) * 100));
+                    barEl.style.width = `${pct}%`;
+                }
+            };
+
+            tick();
+            _lockoutTimerId = setInterval(tick, 500);
+        }
+
+        function endLoginLockoutView(clearStorage = true) {
+            if (_lockoutTimerId) {
+                clearInterval(_lockoutTimerId);
+                _lockoutTimerId = null;
+            }
+            if (clearStorage) {
+                try { localStorage.removeItem('dp_login_lockout'); } catch (e) {}
+            }
+            const formEl = document.getElementById('dedicated-login-form');
+            const panelEl = document.getElementById('login-lockout-panel');
+            const subEl = document.querySelector('.login-subtitle');
+            const btnSubmit = document.getElementById('btn-submit');
+            const btnText = document.getElementById('btn-submit-text');
+            const btnIcon = document.getElementById('btn-submit-icon');
+
+            if (panelEl) panelEl.style.display = 'none';
+            if (formEl) formEl.style.display = 'block';
+            if (subEl) subEl.style.display = '';
+            if (btnSubmit) btnSubmit.disabled = false;
+            if (btnText) btnText.textContent = 'Sign In to Dashboard';
+            if (btnIcon) btnIcon.textContent = '🚀';
+        }
+
+        function switchLoginAccountFromLockout() {
+            endLoginLockoutView(true);
+            const emailInput = document.getElementById('login-email');
+            const passInput = document.getElementById('login-password');
+            if (emailInput) { emailInput.value = ''; emailInput.focus(); }
+            if (passInput) passInput.value = '';
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             const savedEmail = localStorage.getItem('worksheet_remembered_email');
             const emailInput = document.getElementById('login-email');
@@ -425,6 +591,19 @@ if (!empty($_SESSION['user_id'])) {
                 const passInput = document.getElementById('login-password');
                 if (passInput) passInput.focus();
             }
+
+            try {
+                const rawLock = localStorage.getItem('dp_login_lockout');
+                if (rawLock) {
+                    const lockObj = JSON.parse(rawLock);
+                    const remSecs = Math.ceil(((lockObj.until || 0) - Date.now()) / 1000);
+                    if (remSecs > 0) {
+                        startLoginLockoutCountdown(remSecs, lockObj.email || '', lockObj.total || 900);
+                    } else {
+                        localStorage.removeItem('dp_login_lockout');
+                    }
+                }
+            } catch (e) {}
         });
 
         // Show/Hide Password Toggle
@@ -498,6 +677,7 @@ if (!empty($_SESSION['user_id'])) {
                 const data = await res.json();
 
                 if (data.success && data.user) {
+                    try { localStorage.removeItem('dp_login_lockout'); } catch (e) {}
                     // Remember Email Preference
                     if (rememberMe) {
                         localStorage.setItem('worksheet_remembered_email', email);
@@ -515,6 +695,9 @@ if (!empty($_SESSION['user_id'])) {
                         window.location.href = destination;
                     }, 400);
 
+                } else if (res.status === 429 || data.locked) {
+                    const retrySecs = parseInt(data.retry_after || 900, 10);
+                    startLoginLockoutCountdown(retrySecs, email, 900);
                 } else {
                     showAlert(data.message || "Invalid email or password.", "error");
                     if (btnSubmit) btnSubmit.disabled = false;
@@ -528,11 +711,6 @@ if (!empty($_SESSION['user_id'])) {
                 if (btnIcon) btnIcon.textContent = "🚀";
             }
         }
-
-        // Opportunistic background punch sync on portal landing
-        setTimeout(() => {
-            fetch('api/zkteco_manage.php?action=trigger_auto_sync').catch(() => {});
-        }, 1500);
     </script>
 </body>
 </html>

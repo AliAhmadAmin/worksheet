@@ -203,19 +203,35 @@ class ZKTecoAttendanceService {
         $sn = trim($params['SN'] ?? ($params['sn'] ?? ''));
         $table = strtoupper(trim($params['table'] ?? ($params['TableName'] ?? 'ATTLOG')));
 
-        if (!empty($sn)) {
-            $this->updateDeviceStatus($sn, [
-                'status' => 'online',
-                'last_activity' => date('Y-m-d H:i:s')
-            ]);
+        // Reject anonymous/spoofed requests missing a valid device serial number
+        if ($sn === '' || !preg_match('/^[A-Za-z0-9_\-\.]{3,64}$/', $sn)) {
+            http_response_code(400);
+            return "ERROR: INVALID SN\n";
         }
 
-        // Always log raw payload for inspection & debugging
-        @file_put_contents(
-            __DIR__ . '/../scratch/zkteco_adms_requests.log', 
-            "[" . date('Y-m-d H:i:s') . "] SN: {$sn} | TABLE: {$table} | BODY: {$rawBody}\n", 
-            FILE_APPEND
-        );
+        // If strict device allowlist is enabled (ZKTECO_STRICT_SN=true), only accept pre-registered devices
+        if (strtolower((string)(getenv('ZKTECO_STRICT_SN') ?: '')) === 'true') {
+            $chkDev = $this->pdo->prepare("SELECT id FROM zkteco_devices WHERE serial_number = ? LIMIT 1");
+            $chkDev->execute([$sn]);
+            if (!$chkDev->fetch()) {
+                http_response_code(403);
+                return "ERROR: UNREGISTERED DEVICE\n";
+            }
+        }
+
+        $this->updateDeviceStatus($sn, [
+            'status' => 'online',
+            'last_activity' => date('Y-m-d H:i:s')
+        ]);
+
+        // Only write raw ADMS payloads to scratch log when explicitly debugging (APP_DEBUG=true)
+        if (strtolower((string)(getenv('APP_DEBUG') ?: '')) === 'true') {
+            @file_put_contents(
+                __DIR__ . '/../scratch/zkteco_adms_requests.log',
+                "[" . date('Y-m-d H:i:s') . "] SN: {$sn} | TABLE: {$table} | BODY: {$rawBody}\n",
+                FILE_APPEND
+            );
+        }
 
         if ($table === 'ATTLOG') {
             $processedCount = $this->processAttendanceLogLines($sn, $rawBody);

@@ -29,10 +29,21 @@ define('DB_USER', getenv('DB_USER') ?: 'root');
 define('DB_PASS', getenv('DB_PASS') !== false ? getenv('DB_PASS') : '');
 date_default_timezone_set('Asia/Karachi');
 
-// Configure persistent session lifetime with reverse-proxy & ngrok support
+// Production error hardening: never leak stack traces or SQL errors on live domains
+$dpHost = strtolower((string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
+$dpIsLocal = (strpos($dpHost, 'localhost') === 0 || strpos($dpHost, '127.0.0.1') === 0 || PHP_SAPI === 'cli');
+if (!$dpIsLocal) {
+    @ini_set('display_errors', '0');
+    @ini_set('display_startup_errors', '0');
+    @ini_set('log_errors', '1');
+}
+
+// Configure hardened persistent session lifetime with reverse-proxy & HTTPS support
 if (session_status() === PHP_SESSION_NONE) {
-    ini_set('session.gc_maxlifetime', 2592000); // 30 days
-    ini_set('session.cookie_lifetime', 2592000); // 30 days
+    @ini_set('session.use_strict_mode', '1');
+    @ini_set('session.use_only_cookies', '1');
+    @ini_set('session.gc_maxlifetime', 2592000); // 30 days
+    @ini_set('session.cookie_lifetime', 2592000); // 30 days
     
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') 
             || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https')
@@ -43,7 +54,7 @@ if (session_status() === PHP_SESSION_NONE) {
         'path' => '/',
         'httponly' => true,
         'secure' => $isHttps,
-        'samesite' => $isHttps ? 'None' : 'Lax'
+        'samesite' => 'Lax'
     ]);
     session_start();
 }
@@ -62,7 +73,8 @@ function getDbConnection() {
         PDO::ATTR_PERSISTENT => true
     ];
 
-    $passwordsToTry = array_unique([DB_PASS, '', 'root']);
+    $isLocalDb = in_array(strtolower(DB_HOST), ['localhost', '127.0.0.1'], true);
+    $passwordsToTry = $isLocalDb ? array_unique([DB_PASS, '', 'root']) : [DB_PASS];
     $lastException = null;
 
     // Fast path: Try connecting directly to existing database
@@ -107,7 +119,13 @@ function getDbConnection() {
 
     http_response_code(500);
     header('Content-Type: application/json');
-    echo json_encode(['error' => 'MySQL Database connection failed: ' . ($lastException ? $lastException->getMessage() : 'Unknown error')]);
+    $errHost = strtolower((string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
+    $showDetail = (strpos($errHost, 'localhost') === 0 || strpos($errHost, '127.0.0.1') === 0 || PHP_SAPI === 'cli');
+    echo json_encode([
+        'error' => $showDetail
+            ? ('MySQL Database connection failed: ' . ($lastException ? $lastException->getMessage() : 'Unknown error'))
+            : 'Service temporarily unavailable. Please contact IT support.'
+    ]);
     exit;
 }
 
@@ -642,6 +660,29 @@ function migratePermissionsSchema($pdo) {
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             INDEX idx_hist_emp_date (employee_id, event_date, id),
             FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        $pdo->exec("
+        CREATE TABLE IF NOT EXISTS auth_login_attempts (
+            attempt_key VARCHAR(64) PRIMARY KEY,
+            failed_count INT NOT NULL DEFAULT 0,
+            locked_until INT NOT NULL DEFAULT 0,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        $pdo->exec("
+        CREATE TABLE IF NOT EXISTS security_audit_logs (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            actor_id INT NULL,
+            actor_name VARCHAR(150) NULL,
+            action VARCHAR(80) NOT NULL,
+            target_type VARCHAR(50) NULL,
+            target_id INT NULL,
+            details TEXT NULL,
+            ip_address VARCHAR(64) NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_audit_created (created_at),
+            INDEX idx_audit_action_target (action, target_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
         $pdo->exec("

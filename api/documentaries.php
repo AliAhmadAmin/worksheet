@@ -9,9 +9,11 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/api_auth.php';
 
 $pdo = getDbConnection();
-$currentUserId = $_SESSION['user_id'] ?? 0;
+$dpAuthUser = dpRequireApiAuth($pdo);
+$currentUserId = (int)$dpAuthUser['id'];
 
 $stmtUser = $pdo->prepare("SELECT e.*, d.name as department_name FROM employees e LEFT JOIN departments d ON e.department_id = d.id WHERE e.id = ?");
 $stmtUser->execute([$currentUserId]);

@@ -8,9 +8,11 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 header('Content-Type: application/json');
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/api_auth.php';
 require_once __DIR__ . '/../includes/shift_late_helper.php';
 
 $pdo = getDbConnection();
+$dpAuthUser = dpRequireApiAuth($pdo);
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 
 $data = [];
@@ -1960,7 +1962,7 @@ switch ($action) {
 
             $uploadDir = __DIR__ . '/../uploads/notices/';
             if (!is_dir($uploadDir)) {
-                mkdir($uploadDir, 0777, true);
+                mkdir($uploadDir, 0755, true);
             }
 
             $safeFilename = 'notice_' . uniqid() . '.' . $ext;
@@ -1971,7 +1973,7 @@ switch ($action) {
                 $attachmentName = $origName;
             }
         }
-        // 2. Base64 attachment payload fallback
+        // 2. Base64 attachment payload fallback (strict 10MB decoded cap)
         elseif (!empty($data['attachment_base64']) && !empty($data['attachment_name'])) {
             $base64Data = $data['attachment_base64'];
             $attachmentName = basename($data['attachment_name']);
@@ -1982,11 +1984,16 @@ switch ($action) {
                 if (strpos($base64Data, ',') !== false) {
                     $base64Data = explode(',', $base64Data)[1];
                 }
-                $decoded = base64_decode($base64Data);
+                $decoded = base64_decode($base64Data, true);
                 if ($decoded !== false) {
+                    if (strlen($decoded) > 10 * 1024 * 1024) {
+                        http_response_code(400);
+                        echo json_encode(['success' => false, 'message' => 'Attachment exceeds 10MB limit.']);
+                        exit;
+                    }
                     $uploadDir = __DIR__ . '/../uploads/notices/';
                     if (!is_dir($uploadDir)) {
-                        mkdir($uploadDir, 0777, true);
+                        mkdir($uploadDir, 0755, true);
                     }
                     $safeFilename = 'notice_' . uniqid() . '.' . $ext;
                     file_put_contents($uploadDir . $safeFilename, $decoded);
@@ -2308,7 +2315,7 @@ switch ($action) {
 
             $uploadDir = __DIR__ . '/../uploads/showcause/';
             if (!is_dir($uploadDir)) {
-                mkdir($uploadDir, 0777, true);
+                mkdir($uploadDir, 0755, true);
             }
 
             $safeFilename = 'reply_' . uniqid() . '.' . $ext;
@@ -2328,11 +2335,16 @@ switch ($action) {
                 if (strpos($base64Data, ',') !== false) {
                     $base64Data = explode(',', $base64Data)[1];
                 }
-                $decoded = base64_decode($base64Data);
+                $decoded = base64_decode($base64Data, true);
                 if ($decoded !== false) {
+                    if (strlen($decoded) > 10 * 1024 * 1024) {
+                        http_response_code(400);
+                        echo json_encode(['success' => false, 'message' => 'Reply attachment exceeds 10MB limit.']);
+                        exit;
+                    }
                     $uploadDir = __DIR__ . '/../uploads/showcause/';
                     if (!is_dir($uploadDir)) {
-                        mkdir($uploadDir, 0777, true);
+                        mkdir($uploadDir, 0755, true);
                     }
                     $safeFilename = 'reply_' . uniqid() . '.' . $ext;
                     if (file_put_contents($uploadDir . $safeFilename, $decoded)) {

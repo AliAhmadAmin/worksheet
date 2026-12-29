@@ -10,8 +10,10 @@ if (!headers_sent()) {
     header('Content-Type: application/json');
 }
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/api_auth.php';
 
 $pdo = getDbConnection();
+$dpAuthUser = dpRequireApiAuth($pdo);
 $action = $_GET['action'] ?? $_POST['action'] ?? 'get';
 
 $data = [];

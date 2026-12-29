@@ -1,21 +1,59 @@
 <?php
 /**
- * Authentication API: Strict Email & Password Login
- * Default Password: DiscoverPakistan123
+ * Authentication API: Hardened Email & Password Login
  */
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 header('Content-Type: application/json');
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/api_auth.php';
+
+dpVerifySameOrigin();
 
 $pdo = getDbConnection();
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
+$data = [];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $rawInput = file_get_contents('php://input');
     $data = json_decode($rawInput, true) ?? $_POST;
     $action = $data['action'] ?? $action;
+}
+
+function dpGetLoginRateState(PDO $pdo, string $key): array {
+    try {
+        $stmt = $pdo->prepare("SELECT failed_count, locked_until FROM auth_login_attempts WHERE attempt_key = ? LIMIT 1");
+        $stmt->execute([$key]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row) {
+            return ['count' => (int)$row['failed_count'], 'locked_until' => (int)$row['locked_until']];
+        }
+    } catch (Throwable $e) {}
+    return ['count' => 0, 'locked_until' => 0];
+}
+
+function dpRecordFailedLogin(PDO $pdo, string $key, int $prevCount): int {
+    $nextCount = $prevCount + 1;
+    $lockedUntil = 0;
+    if ($nextCount >= 5) {
+        $lockedUntil = time() + (15 * 60); // 15-minute lockout
+        $nextCount = 0;
+    }
+    try {
+        $pdo->prepare("
+            INSERT INTO auth_login_attempts (attempt_key, failed_count, locked_until)
+            VALUES (?, ?, ?)
+            ON DUPLICATE KEY UPDATE failed_count = VALUES(failed_count), locked_until = VALUES(locked_until)
+        ")->execute([$key, $nextCount, $lockedUntil]);
+    } catch (Throwable $e) {}
+    return $lockedUntil;
+}
+
+function dpClearFailedLogin(PDO $pdo, string $key): void {
+    try {
+        $pdo->prepare("DELETE FROM auth_login_attempts WHERE attempt_key = ?")->execute([$key]);
+    } catch (Throwable $e) {}
 }
 
 switch ($action) {
@@ -35,19 +73,57 @@ switch ($action) {
             exit;
         }
 
+        // DB-backed brute-force rate limit (works even when attacker ignores cookies)
+        $clientIp = trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1')))[0]);
+        $rateLimitKey = hash('sha256', $clientIp . '|' . strtolower($email));
+        $attempts = dpGetLoginRateState($pdo, $rateLimitKey);
+
+        if ($attempts['locked_until'] > time()) {
+            $retryAfter = max(1, $attempts['locked_until'] - time());
+            $remaining = (int)ceil($retryAfter / 60);
+            http_response_code(429);
+            echo json_encode([
+                'success' => false,
+                'locked' => true,
+                'retry_after' => $retryAfter,
+                'locked_until' => $attempts['locked_until'],
+                'message' => "Too many failed login attempts. Please wait {$remaining} minute(s) before trying again."
+            ]);
+            exit;
+        }
+
         $stmt = $pdo->prepare("
             SELECT e.*, d.name as department_name, t.name as team_name 
             FROM employees e 
             LEFT JOIN departments d ON e.department_id = d.id 
             LEFT JOIN teams t ON e.team_id = t.id 
-            WHERE LOWER(e.email) = LOWER(?) AND e.is_active = 1
+            WHERE LOWER(e.email) = LOWER(?) AND e.is_active = 1 AND e.deleted_at IS NULL
+            LIMIT 1
         ");
         $stmt->execute([$email]);
         $user = $stmt->fetch();
 
-        if (!$user) {
+        // Uniform failure message to prevent account/email enumeration
+        $isValid = ($user && !empty($user['password_hash']) && password_verify($password, $user['password_hash']));
+
+        if (!$isValid) {
+            $newLockedUntil = dpRecordFailedLogin($pdo, $rateLimitKey, $attempts['count']);
+            if ($newLockedUntil > time()) {
+                dpLogSecurityAudit($pdo, null, 'login_locked', 'auth', null, "Email={$email}");
+                $retryAfter = max(1, $newLockedUntil - time());
+                $remaining = (int)ceil($retryAfter / 60);
+                http_response_code(429);
+                echo json_encode([
+                    'success' => false,
+                    'locked' => true,
+                    'retry_after' => $retryAfter,
+                    'locked_until' => $newLockedUntil,
+                    'message' => "Too many failed login attempts. Please wait {$remaining} minute(s) before trying again."
+                ]);
+                exit;
+            }
             http_response_code(401);
-            echo json_encode(['success' => false, 'message' => 'No employee account found with this email address.']);
+            echo json_encode(['success' => false, 'message' => 'Invalid email or password. Please check your credentials.']);
             exit;
         }
 
@@ -57,43 +133,8 @@ switch ($action) {
             exit;
         }
 
-        if (empty($user['password_hash'])) {
-            http_response_code(401);
-            echo json_encode(['success' => false, 'message' => 'No login password configured for this employee profile.']);
-            exit;
-        }
-
-        // Brute force rate-limiting check
-        $clientIp = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
-        $rateLimitKey = 'login_attempts_' . md5($clientIp . '_' . strtolower($email));
-        $attempts = $_SESSION[$rateLimitKey] ?? ['count' => 0, 'locked_until' => 0];
-
-        if ($attempts['locked_until'] > time()) {
-            $remaining = ceil(($attempts['locked_until'] - time()) / 60);
-            http_response_code(429);
-            echo json_encode(['success' => false, 'message' => "Too many failed login attempts. Please wait {$remaining} minute(s) before trying again."]);
-            exit;
-        }
-
-        // Strict Password Verification
-        $isValid = password_verify($password, $user['password_hash']);
-
-        if (!$isValid) {
-            // Increment failed attempts
-            $attempts['count'] = ($attempts['count'] ?? 0) + 1;
-            if ($attempts['count'] >= 5) {
-                $attempts['locked_until'] = time() + (15 * 60); // Lock for 15 minutes
-                $attempts['count'] = 0;
-            }
-            $_SESSION[$rateLimitKey] = $attempts;
-
-            http_response_code(401);
-            echo json_encode(['success' => false, 'message' => 'Invalid email or password. Please check your credentials.']);
-            exit;
-        }
-
         // Reset rate-limiting on success
-        unset($_SESSION[$rateLimitKey]);
+        dpClearFailedLogin($pdo, $rateLimitKey);
 
         // Regenerate Session ID to prevent Session Fixation Attacks
         session_regenerate_id(true);
@@ -135,6 +176,8 @@ switch ($action) {
         // Remove sensitive fields from output
         unset($user['password_hash']);
 
+        dpLogSecurityAudit($pdo, (int)$user['id'], 'login_success', 'auth', (int)$user['id'], "Role={$user['role']}", $user['name']);
+
         echo json_encode([
             'success' => true,
             'message' => 'Login successful',
@@ -155,7 +198,7 @@ switch ($action) {
             FROM employees e 
             LEFT JOIN departments d ON e.department_id = d.id 
             LEFT JOIN teams t ON e.team_id = t.id 
-            WHERE e.id = ? AND e.is_active = 1
+            WHERE e.id = ? AND e.is_active = 1 AND e.deleted_at IS NULL AND COALESCE(e.can_login, 1) = 1
         ");
         $stmt->execute([$userId]);
         $user = $stmt->fetch();

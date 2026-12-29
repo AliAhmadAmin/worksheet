@@ -899,13 +899,20 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                     <input type="email" id="add-emp-email" class="input-control" placeholder="e.g. employee@discoverpakistan.tv" autocomplete="username">
                                 </div>
                                 <div class="form-group">
-                                    <label class="form-label" for="add-emp-password">🔑 Initial Password <span style="color: #ef4444;">*</span></label>
+                                    <div class="pwd-label-row">
+                                        <label class="form-label" for="add-emp-password" style="margin: 0;">Initial Password <span style="color: #ef4444;">*</span></label>
+                                        <div class="pwd-label-actions">
+                                            <button type="button" class="pwd-inline-link" onclick="autoGenerateEmployeePassword('add-emp-password', 'add-emp-pwd-strength')" title="Generate a strong random password">Generate</button>
+                                            <button type="button" class="pwd-inline-link pwd-copy-link" id="add-emp-password-copy-btn" style="display: none;" onclick="copyEmployeePassword('add-emp-password')" title="Copy password">Copy</button>
+                                        </div>
+                                    </div>
                                     <div class="password-input-wrapper" style="position: relative; width: 100%; display: flex; align-items: center;">
-                                        <input type="password" id="add-emp-password" class="input-control" value="DiscoverPakistan123" placeholder="Enter initial password" autocomplete="new-password" style="width: 100%; padding-right: 38px; box-sizing: border-box;">
-                                        <button type="button" class="btn-eye-toggle" onclick="togglePasswordInputVisibility('add-emp-password', this)" title="Show/Hide Password">
-                                            👁️
+                                        <input type="password" id="add-emp-password" class="input-control" value="" placeholder="Min 8 chars (letters &amp; numbers)" autocomplete="new-password" oninput="updatePasswordStrengthUI('add-emp-password', 'add-emp-pwd-strength')" style="width: 100%; padding-right: 38px; box-sizing: border-box;">
+                                        <button type="button" class="btn-eye-toggle" onclick="togglePasswordInputVisibility('add-emp-password', this)" title="Show/Hide Password" aria-label="Toggle password visibility">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                                         </button>
                                     </div>
+                                    <div id="add-emp-pwd-strength" class="pwd-strength-wrap" style="display: none;"></div>
                                 </div>
                             </div>
                             <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--bg-card); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
@@ -1215,13 +1222,20 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                                     <input type="email" id="edit-emp-email" class="input-control" placeholder="e.g. employee@discoverpakistan.tv" autocomplete="username">
                                 </div>
                                 <div class="form-group">
-                                    <label class="form-label" for="edit-emp-password">🔑 Set / Reset Password <small style="color: var(--text-muted); font-weight: 400;">(Leave blank to keep)</small></label>
+                                    <div class="pwd-label-row">
+                                        <label class="form-label" for="edit-emp-password" style="margin: 0;">Reset Password <small style="color: var(--text-muted); font-weight: 400; text-transform: none;">(Optional)</small></label>
+                                        <div class="pwd-label-actions">
+                                            <button type="button" class="pwd-inline-link" onclick="autoGenerateEmployeePassword('edit-emp-password', 'edit-emp-pwd-strength')" title="Generate a strong random password">Generate</button>
+                                            <button type="button" class="pwd-inline-link pwd-copy-link" id="edit-emp-password-copy-btn" style="display: none;" onclick="copyEmployeePassword('edit-emp-password')" title="Copy password">Copy</button>
+                                        </div>
+                                    </div>
                                     <div class="password-input-wrapper" style="position: relative; width: 100%; display: flex; align-items: center;">
-                                        <input type="password" id="edit-emp-password" class="input-control" placeholder="Enter new password (optional)" autocomplete="new-password" style="width: 100%; padding-right: 38px; box-sizing: border-box;">
-                                        <button type="button" class="btn-eye-toggle" onclick="togglePasswordInputVisibility('edit-emp-password', this)" title="Show/Hide Password">
-                                            👁️
+                                        <input type="password" id="edit-emp-password" class="input-control" placeholder="Leave blank to keep current" autocomplete="new-password" oninput="updatePasswordStrengthUI('edit-emp-password', 'edit-emp-pwd-strength')" style="width: 100%; padding-right: 38px; box-sizing: border-box;">
+                                        <button type="button" class="btn-eye-toggle" onclick="togglePasswordInputVisibility('edit-emp-password', this)" title="Show/Hide Password" aria-label="Toggle password visibility">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                                         </button>
                                     </div>
+                                    <div id="edit-emp-pwd-strength" class="pwd-strength-wrap" style="display: none;"></div>
                                 </div>
                             </div>
                             <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--bg-card); padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
@@ -1908,8 +1922,15 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                         Set a new login password for <strong id="pwd-emp-name-label" style="color: var(--primary);">Employee</strong>:
                     </p>
                     <div class="form-group">
-                        <label class="form-label">New Password *</label>
-                        <input type="text" id="pwd-new-password" class="input-control" placeholder="Enter new password" required>
+                        <div class="pwd-label-row">
+                            <label class="form-label" for="pwd-new-password" style="margin: 0;">New Password <span style="color: #ef4444;">*</span></label>
+                            <div class="pwd-label-actions">
+                                <button type="button" class="pwd-inline-link" onclick="autoGenerateEmployeePassword('pwd-new-password', 'pwd-modal-strength')" title="Generate a strong random password">Generate</button>
+                                <button type="button" class="pwd-inline-link pwd-copy-link" id="pwd-new-password-copy-btn" style="display: none;" onclick="copyEmployeePassword('pwd-new-password')" title="Copy password">Copy</button>
+                            </div>
+                        </div>
+                        <input type="text" id="pwd-new-password" class="input-control" placeholder="Min 8 chars (letters &amp; numbers)" oninput="updatePasswordStrengthUI('pwd-new-password', 'pwd-modal-strength')" required>
+                        <div id="pwd-modal-strength" class="pwd-strength-wrap" style="display: none;"></div>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -2085,21 +2106,22 @@ $canViewSalaryModal = in_array($userRoleModal, ['super_admin', 'admin', 'hr']) |
                         </div>
                     </div>
 
-                    <!-- Optional Password Update -->
+                    <!-- Optional Password Update (Clean Modern Single-Field Pattern) -->
                     <div class="mp-sec-box">
-                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 9px;">
-                            <span style="font-size: 11.5px; font-weight: 800; color: var(--text-main); letter-spacing: 0.02em;">🔒 CHANGE PASSWORD</span>
-                            <span style="font-size: 10.5px; color: var(--text-muted); font-weight: 600;">Optional</span>
-                        </div>
-                        <div class="mp-grid-2">
-                            <div class="form-group mp-field">
-                                <input type="password" id="my-profile-new-password" class="input-control" placeholder="New password" autocomplete="new-password">
-                            </div>
-                            <div class="form-group mp-field">
-                                <input type="password" id="my-profile-confirm-password" class="input-control" placeholder="Confirm password" autocomplete="new-password">
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;">
+                            <span style="font-size: 11.5px; font-weight: 800; color: var(--text-main); letter-spacing: 0.02em;">CHANGE PASSWORD <small style="font-weight: 500; color: var(--text-muted); text-transform: none;">(Optional)</small></span>
+                            <div class="pwd-label-actions">
+                                <button type="button" class="pwd-inline-link" onclick="autoGenerateEmployeePassword('my-profile-new-password', 'my-profile-pwd-strength')" title="Generate a strong password">Generate</button>
+                                <button type="button" class="pwd-inline-link pwd-copy-link" id="my-profile-new-password-copy-btn" style="display: none;" onclick="copyEmployeePassword('my-profile-new-password', this)" title="Copy password">Copy</button>
                             </div>
                         </div>
-                        <small style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 7px;">Leave blank to keep your current password.</small>
+                        <div class="password-input-wrapper" style="position: relative; width: 100%; display: flex; align-items: center;">
+                            <input type="password" id="my-profile-new-password" class="input-control" placeholder="Enter new password (leave blank to keep current)" autocomplete="new-password" oninput="updatePasswordStrengthUI('my-profile-new-password', 'my-profile-pwd-strength')" style="width: 100%; padding-right: 38px; box-sizing: border-box;">
+                            <button type="button" class="btn-eye-toggle" onclick="togglePasswordInputVisibility('my-profile-new-password', this)" title="Show/Hide Password" aria-label="Toggle password visibility">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                        </div>
+                        <div id="my-profile-pwd-strength" class="pwd-strength-wrap" style="display: none; margin-top: 8px;"></div>
                     </div>
                 </div>
                 <div class="modal-footer mp-footer">

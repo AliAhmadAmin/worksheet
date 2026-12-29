@@ -7,8 +7,10 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 header('Content-Type: application/json');
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/api_auth.php';
 
 $pdo = getDbConnection();
+$dpAuthUser = dpRequireApiAuth($pdo);
 $action = $_GET['action'] ?? $_POST['action'] ?? 'list';
 
 $data = [];
@@ -18,7 +20,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $action = $data['action'] ?? $action;
 }
 
-$currentUserId = $_SESSION['user_id'] ?? 0;
+$currentUserId = (int)$dpAuthUser['id'];
 $stmtUserCheck = $pdo->prepare("SELECT * FROM employees WHERE id = ?");
 $stmtUserCheck->execute([$currentUserId]);
 $currentUserObj = $stmtUserCheck->fetch() ?: [];
@@ -450,6 +452,8 @@ switch ($action) {
             $_SESSION['role'] = $role;
         }
 
+        dpLogSecurityAudit($pdo, $currentUserId, 'permissions_updated', 'employee', $targetId, "Role={$role}");
+
         echo json_encode([
             'success' => true,
             'message' => 'Role & permissions updated successfully!'
@@ -466,7 +470,7 @@ switch ($action) {
         $name = trim($data['name'] ?? '');
         $canLogin = !empty($data['can_login']) ? 1 : 0;
         $email = !empty(trim($data['email'] ?? '')) ? trim($data['email']) : null;
-        $password = trim($data['password'] ?? 'DiscoverPakistan123');
+        $password = trim($data['password'] ?? '');
         $role = $canLogin ? ($data['role'] ?? 'employee') : 'employee';
         $designation = trim($data['designation'] ?? '');
         $deptId = (!empty($data['department_id']) && (int)$data['department_id'] > 0) ? (int)$data['department_id'] : null;
@@ -538,19 +542,33 @@ switch ($action) {
             exit;
         }
 
-        // Handle Base64 avatar upload (strict 500 KB max)
+        if ($canLogin) {
+            $pwdErr = dpValidateStrongPassword($password);
+            if ($pwdErr !== null) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => $pwdErr]);
+                exit;
+            }
+        }
+
+        // Handle Base64 avatar upload (strict 500 KB max + real image byte verification)
         if (!empty($avatar) && preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,/i', $avatar, $type)) {
             $dataImg = substr($avatar, strpos($avatar, ',') + 1);
-            $dataImg = base64_decode($dataImg);
+            $dataImg = base64_decode($dataImg, true);
             if ($dataImg !== false) {
                 if (strlen($dataImg) > 500 * 1024) {
                     http_response_code(400);
                     echo json_encode(['success' => false, 'message' => 'Profile photo must be under 500 KB.']);
                     exit;
                 }
+                if (@getimagesizefromstring($dataImg) === false) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Invalid image file uploaded.']);
+                    exit;
+                }
                 $uploadDir = __DIR__ . '/../uploads/avatars/';
                 if (!is_dir($uploadDir)) {
-                    mkdir($uploadDir, 0777, true);
+                    mkdir($uploadDir, 0755, true);
                 }
                 $ext = strtolower($type[1]) === 'jpeg' ? 'jpg' : strtolower($type[1]);
                 $filename = 'avatar_' . uniqid() . '.' . $ext;
@@ -701,16 +719,21 @@ switch ($action) {
             $finalAvatar = null;
         } elseif (!empty($avatar) && preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,/i', $avatar, $type)) {
             $dataImg = substr($avatar, strpos($avatar, ',') + 1);
-            $dataImg = base64_decode($dataImg);
+            $dataImg = base64_decode($dataImg, true);
             if ($dataImg !== false) {
                 if (strlen($dataImg) > 500 * 1024) {
                     http_response_code(400);
                     echo json_encode(['success' => false, 'message' => 'Profile photo must be under 500 KB.']);
                     exit;
                 }
+                if (@getimagesizefromstring($dataImg) === false) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Invalid image file uploaded.']);
+                    exit;
+                }
                 $uploadDir = __DIR__ . '/../uploads/avatars/';
                 if (!is_dir($uploadDir)) {
-                    mkdir($uploadDir, 0777, true);
+                    mkdir($uploadDir, 0755, true);
                 }
                 $ext = strtolower($type[1]) === 'jpeg' ? 'jpg' : strtolower($type[1]);
                 $filename = 'avatar_' . $userId . '_' . uniqid() . '.' . $ext;
@@ -721,6 +744,12 @@ switch ($action) {
 
         // Build update query
         if (!empty($password)) {
+            $pwdErr = dpValidateStrongPassword($password);
+            if ($pwdErr !== null) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => $pwdErr]);
+                exit;
+            }
             $passwordHash = password_hash($password, PASSWORD_DEFAULT);
             $stmt = $pdo->prepare("
                 UPDATE employees 
@@ -728,6 +757,7 @@ switch ($action) {
                 WHERE id = ?
             ");
             $stmt->execute([$name, $email, $designation, $finalAvatar, $passwordHash, $userId]);
+            dpLogSecurityAudit($pdo, (int)$userId, 'password_changed', 'employee', (int)$userId, 'Self profile password update');
         } else {
             $stmt = $pdo->prepare("
                 UPDATE employees 
@@ -972,19 +1002,33 @@ switch ($action) {
             exit;
         }
 
-        // Handle Base64 avatar upload (strict 500 KB max)
+        if (!empty($data['password'])) {
+            $pwdErr = dpValidateStrongPassword(trim($data['password']));
+            if ($pwdErr !== null) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => $pwdErr]);
+                exit;
+            }
+        }
+
+        // Handle Base64 avatar upload (strict 500 KB max + real image byte verification)
         if (!empty($avatar) && preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,/i', $avatar, $type)) {
             $dataImg = substr($avatar, strpos($avatar, ',') + 1);
-            $dataImg = base64_decode($dataImg);
+            $dataImg = base64_decode($dataImg, true);
             if ($dataImg !== false) {
                 if (strlen($dataImg) > 500 * 1024) {
                     http_response_code(400);
                     echo json_encode(['success' => false, 'message' => 'Profile photo must be under 500 KB.']);
                     exit;
                 }
+                if (@getimagesizefromstring($dataImg) === false) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'message' => 'Invalid image file uploaded.']);
+                    exit;
+                }
                 $uploadDir = __DIR__ . '/../uploads/avatars/';
                 if (!is_dir($uploadDir)) {
-                    mkdir($uploadDir, 0777, true);
+                    mkdir($uploadDir, 0755, true);
                 }
                 $ext = strtolower($type[1]) === 'jpeg' ? 'jpg' : strtolower($type[1]);
                 $filename = 'avatar_' . uniqid() . '.' . $ext;
@@ -1179,6 +1223,7 @@ switch ($action) {
                         1,
                         $currentUserId
                     );
+                    dpLogSecurityAudit($pdo, $currentUserId, 'salary_updated', 'employee', (int)$id, "PKR " . number_format($oldSal, 0) . " -> PKR " . number_format($newSal, 0));
                 }
             }
         }
@@ -1523,6 +1568,13 @@ switch ($action) {
             exit;
         }
 
+        $pwdErr = dpValidateStrongPassword($newPassword);
+        if ($pwdErr !== null) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => $pwdErr]);
+            exit;
+        }
+
         if (!$isSuperAdmin && !$isHr) {
             if ($isItAdmin) {
                 // IT Admin can reset passwords across departments EXCEPT Super Admin / Admin / HR accounts
@@ -1554,6 +1606,8 @@ switch ($action) {
         $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
         $stmt = $pdo->prepare("UPDATE employees SET password_hash = ? WHERE id = ?");
         $stmt->execute([$passwordHash, $id]);
+
+        dpLogSecurityAudit($pdo, $currentUserId, 'password_changed', 'employee', $id, 'Admin/HR/IT password reset');
 
         echo json_encode(['success' => true, 'message' => 'Password updated successfully!']);
         break;
@@ -2156,6 +2210,8 @@ switch ($action) {
             );
         }
 
+        dpLogSecurityAudit($pdo, $currentUserId, 'employee_offboarded', 'employee', $empId, "Status={$exitStatus}, ExitDate={$exitDate}");
+
         echo json_encode([
             'success' => true,
             'message' => $wasAlreadyOffboarded
@@ -2230,6 +2286,8 @@ switch ($action) {
             $currentUserId
         );
 
+        dpLogSecurityAudit($pdo, $currentUserId, 'employee_rehired', 'employee', $empId, "RehireDate={$rehireDate}");
+
         echo json_encode([
             'success' => true,
             'message' => "{$tRow['name']} has been rehired back into Active Staff with full previous history preserved."
@@ -2283,6 +2341,8 @@ switch ($action) {
         $stmtFetchL = $pdo->prepare("SELECT l.*, ib.name as issued_by_name FROM hr_employee_letters l LEFT JOIN employees ib ON l.issued_by = ib.id WHERE l.id = ?");
         $stmtFetchL->execute([$letterId]);
         $savedLetter = $stmtFetchL->fetch(PDO::FETCH_ASSOC);
+
+        dpLogSecurityAudit($pdo, $currentUserId, 'letter_issued', 'employee', $empId, "Type={$letterType}, Ref={$refNo}");
 
         echo json_encode([
             'success' => true,

@@ -9,9 +9,11 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 header('Content-Type: application/json');
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/api_auth.php';
 require_once __DIR__ . '/../includes/notifications_helper.php';
 
 $pdo = getDbConnection();
+$dpAuthUser = dpRequireApiAuth($pdo);
 
 // Parse action cleanly for GET, JSON POST, and multipart/form-data POST (voice/file uploads)
 $action = $_GET['action'] ?? $_POST['action'] ?? 'list';
